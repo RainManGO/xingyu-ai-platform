@@ -1,6 +1,6 @@
 # 架构总览导读（architecture-overview）
 
-> 状态：**W2 初版（v0.2，2026-12-21；v0.2 同步 templateVersion 示例）**（大乔；公开文档 B）。面向新读者 / 评审 / 贡献者：**一页看懂全局 + 按图索骥**；不替代 `docs/architecture.md`（唯一架构基线，v1.0-draft.5）与 `docs/architecture/adr/ADR-01..12`。本文与基线不一致时以 `architecture.md` 与契约为准并反馈 PM。
+> 状态：**W2 初版（v0.3，2026-12-21；v0.3 同步 W1-16 runner 骨架与 7 服务 Compose 进度）**（大乔；公开文档 B）。面向新读者 / 评审 / 贡献者：**一页看懂全局 + 按图索骥**；不替代 `docs/architecture.md`（唯一架构基线，v1.0，2026-12-21 定稿冻结）与 `docs/architecture/adr/ADR-01..12`。本文与基线不一致时以 `architecture.md` 与契约为准并反馈 PM。
 > 术语表不单列，并入本文 §2 核心概念速查。
 
 ## 1. 一页图：五段闭环 → 七个 Compose 服务
@@ -59,7 +59,7 @@ caddy ── 静态托管 ──► web-dev（/dev/*） · web-portal（/portal/
 
 **网络**：`default`（bridge）承载全部平台服务，只有 caddy 对外；`xingyu-apps`（`internal: true`）成员仅 api、deploy-runner、postgres、各业务应用容器；沙箱临时网络 `xingyu-test-<runId>` 每次一建、跑完即删。
 
-> **当前进度（2026-12-21，如实标注）**：仓库 `docker/compose.yml` 目前是 W1 最小 **5 服务草稿**（`postgres`、`migrate`、`api`、`worker`、`caddy`；网络名 `xingyu-net`），仅做过 `docker compose config` 语法校验、**尚未实跑**；`deploy-runner`、`sandbox-runner` 与 `xingyu-apps` 网络在 W2–W5 合入。7 服务为最终态，以 `architecture.md` §5.2 为准。
+> **当前进度（2026-12-21，如实标注）**：仓库 `docker/compose.yml` 已扩为 **7 服务**（`postgres`、`migrate`、`api`、`worker`、`sandbox-runner`、`deploy-runner`、`caddy`；网络 `xingyu-net` + internal `xingyu-apps`；卷 `xingyu-data`；postgres / api 已加入 `xingyu-apps`），仅做过 `docker compose config` 语法校验、**尚未实跑**。两个 runner 目前是 W1-16 骨架（`RUNNER_ROLE=sandbox|deploy`：队列 claim / 条件更新 / 对账 / docker 参数白名单），实际构建 / 部署 / 沙箱执行 handler 在 W3–W6 落库。Caddy 未加 `request_body` 限额（由 Fastify 全局 `GATEWAY_MAX_BODY_MB=20` 承担）；业务拓扑以 `architecture.md` §5.2 为准。
 
 **启动顺序**：`postgres` → `migrate`（一次性）→ `api` / `worker` / `deploy-runner` / `sandbox-runner` → `caddy` → 首次种子数据（部门 / 用户 / 角色权限 + demo 数据，`prisma/seed.ts` / `demo-reset`）。
 
@@ -257,3 +257,4 @@ ModuleSpec ──G1──► DesignPlan ──G2──► CodeVersion ──G3�
 |---|---|---|
 | 2026-12-21 | W2 初版 v0.1 | 首版架构导读（提纲 B）：五段闭环 → 7 服务拓扑、核心概念速查（术语表并入）、门户请求生命周期、数据与隔离、版本链与护栏、推荐阅读顺序、ADR-01..12 索引；依据 `architecture.md` v1.0-draft.5 与已落 ADR |
 | 2026-12-21 | v0.2 | templateVersion 示例改为当前实际 `0.1.0+sha256.7f55b01f6e3a`（固定 fixture 注明）；ADR-10 状态改为已采纳（W1-10 签字 2026-12-21） |
+| 2026-12-21 | v0.3 | 同步 W1-16 runner 骨架 + 7 服务 `docker/compose.yml`（`sandbox-runner` / `deploy-runner`、`xingyu-data` 卷、internal `xingyu-apps` 网络）进度；架构基线改称 v1.0（2026-12-21 定稿冻结）；注明 Caddy 未加 `request_body` 限额（Fastify 20MB 承担） |

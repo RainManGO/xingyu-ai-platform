@@ -37,20 +37,23 @@ docker compose up -d          # postgres → migrate（一次性 + 种子）→ 
 
 **已落库**
 
-- W1 基线：monorepo 骨架与 workspace、文档基线（PRD v1.3、`architecture.md` v1.0-draft.5、`development.md`）、W1-10 契约评审定稿（2026-12-21，C1–C8 + W1-04 + ADR-10 冻结；见 [`architecture/W1-10-signoff.md`](architecture/W1-10-signoff.md)）、OS1–OS8 文档、`.env.example`、`docker/` 草稿（`compose.yml`、`Caddyfile`、`Dockerfile.api`、`init-db.sql`、占位静态页）、`.github/workflows/ci.yml`、`assets/brand/`；
+- W1 基线：monorepo 骨架与 workspace、文档基线（PRD v1.3、`architecture.md` v1.0、`development.md`）、W1-10 契约评审定稿（2026-12-21，C1–C8 + W1-04 + ADR-10 冻结；见 [`architecture/W1-10-signoff.md`](architecture/W1-10-signoff.md)）、OS1–OS8 文档、`.env.example`、`docker/`（`compose.yml`、`Caddyfile`、`Dockerfile.api`、`init-db.sql`）、`.github/workflows/ci.yml`、`assets/brand/`；
 - **W2 第一批（PR #164，CI 绿）**：
-  - `apps/api`：C4 手写迁移 3 个（`prisma/migrations/`：建表 / RLS 索引与 GRANT / pgboss schema）、`prisma/seed.ts` + `scripts/demo-reset.ts`（根 `pnpm demo:reset`）、认证 / 会话 / CSRF（`auth/`）、开发会话（`dev-sessions/`）、文件上传下载（`files/`）、队列 outbox（`queue/`）、健康检查、C7 错误过滤器；`test/` 9 个 spec（含 `rls.integration.spec.ts`、`seed.integration.spec.ts`、`queue.integration.spec.ts` 等）；
+  - `apps/api`：C4 手写迁移 3 个（`prisma/migrations/`：建表 / RLS 索引与 GRANT / pgboss schema）、`prisma/seed.ts` + `scripts/demo-reset.ts`（根 `pnpm demo:reset`）、认证 / 会话 / CSRF（`auth/`）、开发会话（`dev-sessions/`）、文件上传下载（`files/`）、队列 outbox（`queue/`）、健康检查、C7 错误过滤器；`test/` 8 个 spec（含 `rls.integration.spec.ts`、`seed.integration.spec.ts`、`queue.integration.spec.ts` 等）；
   - `packages/app-sdk`：headers / context / audit / notify / todo / migrate 等实现与单测；
   - `packages/generator-core`：hash / schema / validate-spec / render / artifact-validator / alias / cli；
   - `templates/app-base`：基础应用（api / web / gateway guard / health）与 `tests/critical/api-guard.test.ts`、`tests/business/health.test.ts`；
   - 前端：`apps/web-dev`（`/dev/*` 首页、会话详情、管理只读页）；`apps/web-portal`（`/login`、门户首页五态、只读页）；`packages/ui` 的 `PageRenderer` 契约对齐 + 单测；
   - 桌面端：`apps/desktop` 壳增量（地址页 / 错误页 / 导航与安全基线）与 3 个测试文件；
   - 脚本与 CI：`scripts/template-version.mjs`、`build-template-images.sh`、`offline-images.sh`、`verify-offline-build.sh`；`ci.yml` 的 `quality` 接真迁移（`prisma migrate deploy` ×2）与 `REQUIRE_RLS_TESTS / REQUIRE_QUEUE_TESTS / REQUIRE_APP_SDK_TESTS / REQUIRE_SEED_TESTS / REQUIRE_API_TESTS=1`。
+- **W2 第二批（2026-12-21）**：
+  - `apps/api` W1-16 runner 骨架：`src/runner.ts`（`node dist/runner.js`，`RUNNER_ROLE=sandbox|deploy`）+ `src/runner/{service,docker,reconcile}.ts`（队列 claim / 条件更新幂等 / docker 参数白名单 / 启动与定时对账；`scripts/write-runner-shim.mjs` 生成 `dist/runner.js`）；新增 `test/runner.spec.ts`（16 用例）、`test/runner-docker.spec.ts`（37 用例），`apps/api/test/` 共 10 个 spec；
+  - `docker/compose.yml` 扩为 **7 服务**（+ `sandbox-runner` / `deploy-runner`；卷 `xingyu-data`；内部网络 `xingyu-apps`），`.env.example` 增 `RUNNER_ROLE` / `RUNNER_RECONCILE_INTERVAL_MS` / `RUNNER_RECONCILE_DISABLED`。
 - 契约与 ADR：C1–C8 + W1-04 已定稿冻结（W1-10，2026-12-21），ADR-01..12 已落（ADR-10 已采纳）。
 
 **尚未完成（不要当成已有功能）**
 
-- `docker compose up -d` **尚未实跑验证**：`docker/compose.yml` 仍是 W1 最小 **5 服务草稿**（postgres / migrate / api / worker / caddy，网络 `xingyu-net`），仅做过 `docker compose config` 语法校验；最终态 7 服务（+ `deploy-runner`、`sandbox-runner`、`xingyu-apps` 网络）在 W2–W5 合入；`scripts/quickstart.sh` 未落库；
+- `docker compose up -d` **尚未实跑验证**：`docker/compose.yml` 现为 **7 服务**（postgres / migrate / api / worker / sandbox-runner / deploy-runner / caddy；网络 `xingyu-net` + internal `xingyu-apps`；卷 `xingyu-data`），仅做过 `docker compose config` 语法校验；两个 runner 目前是骨架（队列 claim / 条件更新 / 对账 / docker 参数白名单），实际构建 / 部署 / 沙箱执行 handler 待 W3–W6 落库；Caddy 未加 `request_body` 限额（由 Fastify 全局 `GATEWAY_MAX_BODY_MB=20` 承担）；`scripts/quickstart.sh` 未落库；
 - 业务功能未全量：F17 AI 对话开发、F18 方案、F21 review、F22 沙箱测试、F23 报告、F16 部署 / 回滚 / 下线、网关 `/app/:appKey/*` 签名与反代联调、门户五态真实路由联调、通知 / 待办页；`eval/`、`tests/e2e/` 仍为空；`desktop-package` job 目前只做最小壳 typecheck + build + 图标检查（双平台打包按 ADR-12 W3–W4）。
 
 **现在就能跑的**（W2 第一批；部分集成测试需本地 PostgreSQL，无 PG 时集成 spec 显式 skip，CI 设 `REQUIRE_*=1` 强制真跑）：
@@ -71,9 +74,9 @@ node scripts/template-version.mjs   # 当前实际模板版本：0.1.0+sha256.7f
 
 | 我想改 / 我想看 | 目录 / 文件 | 现状（2026-12-21） |
 |---|---|---|
-| 平台 REST、网关、护栏、鉴权 | `apps/api/src/`（`main.ts`、`app.module.ts`、`health.controller.ts`、`auth/`、`dev-sessions/`、`files/`、`queue/`、`common/`） | W2 第一批：健康检查、认证 / 会话 / CSRF、文件、开发会话、队列；网关 / 护栏 / 部署 / 门户路由待后续 |
+| 平台 REST、网关、护栏、鉴权、runner | `apps/api/src/`（`main.ts`、`bootstrap.ts`、`app.module.ts`、`health.controller.ts`、`auth/`、`dev-sessions/`、`files/`、`queue/`、`runner.ts` + `runner/`、`common/`） | W2：健康检查、认证 / 会话 / CSRF、文件、开发会话、队列；W1-16 runner 骨架（`RUNNER_ROLE=sandbox\|deploy`）；网关 / 护栏 / 部署 / 门户路由待后续 |
 | 数据模型 / 枚举 / 索引 | `apps/api/prisma/schema.prisma`；迁移、RLS 在 `apps/api/prisma/migrations/` | schema 已落；3 个手写迁移（建表 / RLS + GRANT / pgboss）已落，CI 真跑 |
-| 后端测试 | `apps/api/test/`（`errors.spec.ts`、`auth-files.spec.ts`、`queue*.spec.ts`、`rls.integration.spec.ts`、`seed*.spec.ts`、`api.integration.spec.ts`） | 已落 9 个 spec |
+| 后端测试 | `apps/api/test/`（`errors.spec.ts`、`auth-files.spec.ts`、`queue*.spec.ts`、`rls.integration.spec.ts`、`seed*.spec.ts`、`api.integration.spec.ts`、`runner.spec.ts`、`runner-docker.spec.ts`） | 已落 10 个 spec（runner.spec 16 用例 + runner-docker.spec 37 用例） |
 | 开发端前端（`/dev/*`） | `apps/web-dev/src/`（`App.tsx`、`Layout.tsx`、`api/client.ts`、`pages/{HomePage,SessionDetailPage,AdminPages}.tsx`） | W2：首页、会话详情、管理只读页；对话开发联调待后续 |
 | 运行端前端（`/portal/*`、`/login*`） | `apps/web-portal/src/`（`App.tsx`、`api/client.ts`、`pages/{LoginPage,PortalHome,PortalPages}.tsx`） | W2：登录、门户首页五态（mock 单测）、只读页 |
 | 共享组件 / 页面渲染器 | `packages/ui/src/`（`PageRenderer.tsx`、`components.tsx`、`permissions.ts`、`cn.ts`） | W2：PageRenderer 契约对齐 + 单测 |
@@ -82,7 +85,7 @@ node scripts/template-version.mjs   # 当前实际模板版本：0.1.0+sha256.7f
 | 应用 SDK `@xingyu/app-sdk` | `packages/app-sdk/` | W2 第一批已落（headers / context / audit / notify / todo / migrate 等） |
 | 代码生成器（F20） | `packages/generator-core/` | W2 第一批已落（hash / validate-spec / render / artifact-validator / alias / cli） |
 | 应用模板 | `templates/app-base/` | W2 第一批已落（基础应用 + critical / business 测试） |
-| Compose、镜像、Caddy、初始化 SQL | `docker/`（`compose.yml`、`Caddyfile`、`Dockerfile.api`、`init-db.sql`、`www/`） | 5 服务草稿，未实跑 |
+| Compose、镜像、Caddy、初始化 SQL | `docker/`（`compose.yml`、`Caddyfile`、`Dockerfile.api`、`init-db.sql`、`www/`） | 7 服务已落（含 `sandbox-runner` / `deploy-runner`；`xingyu-data` 卷 + internal `xingyu-apps` 网络），未实跑；Caddy 未加 `request_body` 限额（Fastify 全局 20MB 承担） |
 | 契约 C1–C8 与示例 | `docs/architecture/contracts/`（`examples/`） | 已落（W1-10 定稿冻结 2026-12-21） |
 | ADR | `docs/architecture/adr/` | ADR-01..12 已落（ADR-10 已采纳） |
 | 产品 / 架构 / 开发基线 | `docs/prd.md`、`docs/architecture.md`、`docs/development.md` | 已落，**不要手改**，走变更流程 |
@@ -171,7 +174,7 @@ pnpm -r build
 | **L1 单元** | 纯函数：错误码、哈希、签名、生成器规则、权限判定 | Vitest（node）；如 `apps/api/test/errors.spec.ts` | 每个 PR |
 | **L2 集成 / DB + RLS** | 真 PostgreSQL 17；RLS 策略、GUC 上下文、迁移 | Vitest + `pg`；`apps/api/test/rls.integration.spec.ts`；本地 `TEST_DATABASE_URL` | 每个 PR（CI postgres service）；W2 起 `REQUIRE_RLS_TESTS=1` 强制真跑 |
 | **L3 API 关键用例** | P1-M 的 8 条关键 API 用例（护栏、越权、幂等、状态机等，见 `development.md` §9.2） | Vitest + Fastify `inject` | 每个 PR（W2 起） |
-| **L4 沙箱 E2E** | 关键用例 + 业务用例在一次性隔离容器组跑通并出 `report.json` | `sandbox-runner`（W2–W5 落） | CI / W3 门禁 |
+| **L4 沙箱 E2E** | 关键用例 + 业务用例在一次性隔离容器组跑通并出 `report.json` | `sandbox-runner`（骨架 W2 已落；执行 handler W3–W6） | CI / W3 门禁 |
 | **L5 UI 冒烟** | 1–2 条：登录落地 + 门户首页 | Playwright | W2–W3 起 |
 | **L6 门户 golden set** | ≥20 条离线语句 → 期望五态（含 denied 不泄露、降级） | `eval/portal_golden.jsonl` | 改门户 pipeline 必跑 |
 | **L7 桌面端** | 2 平台 × 10 条验收项（窗口 / 外链 / 加载 / 图标等） | CI `desktop-package` + 人工清单 | W4 门禁 |
@@ -182,7 +185,7 @@ pnpm -r build
 - **关键 API 用例由模板 / 契约维护，不由 AI 生成**；契约里的正 / 反样例逐条变成单测（契约 README §约定 3）。
 - 不能伪装通过：RLS 测试在没有 schema 时显式 `skip`（W1 现状），W2 起 `REQUIRE_RLS_TESTS=1` 时 skip 即失败。
 - 本地跑 L1 / L2：`pnpm --filter @xingyu/api test`；需要数据库时设 `TEST_DATABASE_URL`（指向 `xingyu_app` 角色）并保证 `docker/init-db.sql` 已执行。
-- 沙箱（L4）在本地目前没有 `sandbox-runner`，不要用本机进程「模拟通过」；等 W2–W5 落库后按 `docs/deploy.md` 起 runner。
+- 沙箱（L4）目前只有 `sandbox-runner` 骨架（队列 claim / 条件更新 / 对账 / docker 参数白名单），实际沙箱执行 handler 未实现；不要用本机进程「模拟通过」，待 W3–W6 落库后按 `docs/deploy.md` 起 runner。
 - 缺陷分级与 SLA：P0 当天 / 触发再砍清单、P1 在 W3 / W4 门禁前、P2 当周、P3 进 W5–W6 缓冲；安全与越权问题一律按 P0。
 
 ## 7. 常见坑
@@ -228,3 +231,4 @@ pnpm -r build
 |---|---|---|
 | 2026-12-21 | W2 初版 v0.1 | 首版贡献者上手指引（提纲 C）：能贡献什么、10 分钟本地跑起来（最终态 3 步 + 当前进度如实标注）、仓库地图、开发工作流（DCO / CI 5 job）、契约驱动、测试 L0–L8、常见坑、第一个 PR 清单 |
 | 2026-12-21 | v0.2 | 同步 W2 第一批已落库进度（PR #164）、W1-10 定稿与当前实际模板版本 `0.1.0+sha256.7f55b01f6e3a`；仓库地图现状列更新 |
+| 2026-12-21 | v0.3 | W1-16 runner 合入前同步：compose 服务口径 5 → 7（`sandbox-runner` / `deploy-runner`、`xingyu-data` 卷、internal `xingyu-apps` 网络）、apps/api 10 个 spec（runner 16 + runner-docker 37 用例）、`RUNNER_*` env、Caddy 未加 `request_body` 限额注明；架构基线改称 v1.0 |

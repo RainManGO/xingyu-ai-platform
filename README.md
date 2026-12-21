@@ -6,7 +6,7 @@
 
 *Open-source AI development base for SMBs — build by conversation, deploy in one click, find any feature by asking.*
 
-> **状态：开发中（W2 · 基座身份 / 对话开发 / 规约 / 应用清单）**。W1 已落库并完成 W1-10 契约评审定稿（2026-12-21，C1–C8 / W1-04 / ADR-10 冻结）：文档基线（`docs/`）、契约与 ADR（`docs/architecture/`）、品牌资源（`assets/brand/`）、OS1–OS8 开源文档与 monorepo 脚手架。W2 第一批已合入 main（PR #164，CI 绿）：C4 手写迁移与 RLS、认证 / 会话 / CSRF、文件上传、种子与 `demo:reset`、队列 outbox、`@xingyu/app-sdk`、`generator-core`、`templates/app-base`（含 critical / business 测试）、两端前端登录落地与门户五态、桌面端增量；F17 对话开发、网关 / 部署 / 沙箱与 7 服务 Compose 运行链路在 W2–W6 陆续合入，**尚未发布首个可运行版本**。本 README 的快速开始为最终形态口径（对齐 `docs/development.md` §2 与 `docs/architecture.md` §12.5），落地后即可照此 10 分钟跑起平台。
+> **状态：开发中（W2 · 基座身份 / 对话开发 / 规约 / 应用清单）**。W1 已落库并完成 W1-10 契约评审定稿（2026-12-21，C1–C8 / W1-04 / ADR-10 冻结）：文档基线（`docs/`）、契约与 ADR（`docs/architecture/`）、品牌资源（`assets/brand/`）、OS1–OS8 开源文档与 monorepo 脚手架。W2 第一批已合入 main（PR #164，CI 绿）：C4 手写迁移与 RLS、认证 / 会话 / CSRF、文件上传、种子与 `demo:reset`、队列 outbox、`@xingyu/app-sdk`、`generator-core`、`templates/app-base`（含 critical / business 测试）、两端前端登录落地与门户五态、桌面端增量；W2 第二批已落库（2026-12-21）：W1-16 runner 骨架（`apps/api/src/runner.ts` + `runner/`）与 7 服务 `docker/compose.yml`（`sandbox-runner` / `deploy-runner` + `xingyu-data` 卷 + internal `xingyu-apps` 网络，未实跑）。F17 对话开发、网关 / 部署 / 沙箱实际运行链路在 W3–W6 合入，**尚未发布首个可运行版本**。本 README 的快速开始为最终形态口径（对齐 `docs/development.md` §2 与 `docs/architecture.md` §12.5），落地后即可照此 10 分钟跑起平台。
 
 ## 这是什么
 
@@ -75,7 +75,7 @@ xingyu-ai-platform/
 ├── packages/        # app-sdk、generator-core、ui、api-types
 ├── templates/app-base/
 ├── eval/portal_golden.jsonl
-├── scripts/         # quickstart.sh、demo-reset、offline-images.sh
+├── scripts/         # template-version.mjs、build-template-images.sh、offline-images.sh、verify-offline-build.sh、fixtures/（quickstart.sh 待落库）
 └── tests/e2e/
 ```
 

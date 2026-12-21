@@ -45,7 +45,8 @@
 | `FILE_MAX_SIZE_MB` / `FILE_MIME_ALLOWLIST` / `ATTACHMENT_MAX_COUNT_PER_REF` / `TENANT_FILE_QUOTA_MB` / `FILE_STORAGE_BACKEND` | 附件限额与白名单（默认 10MB / jpg,png,webp,pdf / 单业务对象 ≤5 / 租户 1GB / P1 仅 `local`） |
 | `XINGYU_DATA_DIR` / `DEPLOY_BACKUP_KEEP` | `/data`；部署前备份保留份数默认 3 |
 | `DEV_MESSAGE_RETENTION_DAYS` | 对话消息保留天数（可配置） |
-| `GATEWAY_MAX_BODY_MB` | 网关请求体上限，默认 20（超限 413 `file_too_large`） |
+| `GATEWAY_MAX_BODY_MB` | 网关请求体上限，默认 20（由 Fastify 全局 body limit 承担，超限 413 `file_too_large`；Caddy 未加 `request_body` 限额） |
+| `RUNNER_ROLE` / `RUNNER_RECONCILE_INTERVAL_MS` / `RUNNER_RECONCILE_DISABLED` | runner 角色（`sandbox` / `deploy`，必填，缺失 fail closed）、对账周期默认 60000 ms（`0` 仅启动跑一次）、设 `1` 关闭对账 |
 | `SANDBOX_*` | 沙箱开关、并发 = 1、超时（总 600000 / build 240000 / test 300000 ms）、CPU / 内存限额、日志截断 ≤1MB |
 | `DEMO_SEED` / `DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD` | 仅本地演示；**生产务必 `DEMO_SEED=false` 并替换 demo 账号与口令** |
 | `XINGYU_PLATFORM_URL` | 仅桌面端用，默认 `http://localhost:8080` |

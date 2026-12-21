@@ -55,7 +55,7 @@ xingyu-ai-platform/
 └── tests/e2e/                  # e2e 用例（待落库）
 ```
 
-**新增部分展开（架构 §5.1，W2 第一批已落库 + runner 工作区在途）**：
+**新增部分展开（架构 §5.1，W2 第一批 + W1-16 runner 已落库）**：
 
 ```
 packages/app-sdk/src/         # context（withUserContext / withSystemContext）/ headers / types / audit / notify / todo / health / migrate / index
@@ -66,7 +66,7 @@ templates/app-base/           # package.json + pnpm-lock.yaml（锁定依赖预�
                               # tests/critical/api-guard.test.ts（固定关键用例）、tests/business/health.test.ts
 apps/api/src/runner.ts        # W1-16 runner 入口（node dist/runner.js；RUNNER_ROLE=sandbox|deploy）
 apps/api/src/runner/          # service.ts / docker.ts / reconcile.ts（队列 claim、docker 参数白名单、孤儿/超时对账；见 §4.6）
-docker/                       # 4 个 Dockerfile（api / app-builder / app-runtime / sandbox-test）+ builder-entry.sh / runtime-entry.sh + init-db.sql + compose.yml（runner 合入后 7 服务）
+docker/                       # 4 个 Dockerfile（api / app-builder / app-runtime / sandbox-test）+ builder-entry.sh / runtime-entry.sh + init-db.sql + compose.yml（7 服务：postgres / migrate / api / worker / sandbox-runner / deploy-runner / caddy；卷 xingyu-data；网络 xingyu-net + internal xingyu-apps）
 ```
 
 生成应用**不提交进平台仓库**：CodeVersion 存 DB；F0 CLI 可输出任意目录（如 `examples/trip-request/`，可选）。
@@ -94,7 +94,7 @@ docker compose up -d                      # migrate 一次性 + 种子
 ```bash
 pnpm install --frozen-lockfile
 pnpm -r lint | typecheck | test | build   # 覆盖两应用与共享包
-pnpm gen:types                            # openapi-typescript 生成 packages/api-types/openapi.d.ts
+pnpm --filter @xingyu/api-types gen:types # openapi-typescript 生成 packages/api-types/openapi.d.ts（根脚本待补，由后羿后续加）
 pnpm demo:reset  # 或 docker compose run --rm api node dist/scripts/demo-reset.js
 scripts/quickstart.sh                     # 检查 Docker/内存/磁盘/端口
 scripts/offline-images.sh save|load       # 模板镜像离线导入导出
@@ -118,7 +118,7 @@ scripts/offline-images.sh save|load       # 模板镜像离线导入导出
 | LLM | `LLM_API_KEY` | `local-deepseek-key-placeholder` | — |
 | LLM | `LLM_MODEL` | `deepseek-chat` | — |
 | LLM | `LLM_TIMEOUT_MS` | `20000` | — |
-| 网关 | `GATEWAY_MAX_BODY_MB` | `20` | 请求体上限 |
+| 网关 | `GATEWAY_MAX_BODY_MB` | `20` | 请求体上限（由 Fastify 全局 body limit 承担；Caddy 未加 `request_body` 限额） |
 | 网关 | `GATEWAY_CACHE_TTL_MS` | `2000` | 路由缓存 TTL |
 | 网关 | `GATEWAY_PROXY_TIMEOUT_MS` | `30000` | 代理响应超时 |
 | 网关 | `GATEWAY_TOOL_TIMEOUT_MS` | `5000` | 内部 tool 超时 |
@@ -128,6 +128,9 @@ scripts/offline-images.sh save|load       # 模板镜像离线导入导出
 | 沙箱/部署 | `SANDBOX_APP_CPUS` / `APP_MEM_MB` | `1` / `1024` | — |
 | 沙箱/部署 | `SANDBOX_LOG_MAX_BYTES` | `1048576` | 日志截断 ≤1MB |
 | 沙箱/部署 | `XINGYU_DATA_DIR` / `DEPLOY_BACKUP_KEEP` | `/data` / `3` | — |
+| 沙箱/部署 | `RUNNER_ROLE` | 必填 `sandbox` / `deploy` | runner 角色：`sandbox` 消费 `dev.test.run`、`deploy` 消费 `app.deploy`；缺失/未知 fail closed（启动失败） |
+| 沙箱/部署 | `RUNNER_RECONCILE_INTERVAL_MS` | `60000` | 启动对账 + 定时对账周期（ms）；`0` 仅启动时跑一次，非法值启动失败 |
+| 沙箱/部署 | `RUNNER_RECONCILE_DISABLED` | 未设（设 `1` 关闭） | `1` 时关闭启动对账与定时对账 |
 | 文件/附件 | `FILE_MAX_SIZE_MB` | `10` | D6 默认，env 可覆盖 |
 | 文件/附件 | `FILE_MIME_ALLOWLIST` | `image/jpeg,image/png,image/webp,application/pdf` | — |
 | 文件/附件 | `ATTACHMENT_MAX_COUNT_PER_REF` / `TENANT_FILE_QUOTA_MB` | `5` / `1024` | 单业务对象附件上限（通用名，不写死出差）；由 ModuleSpec / capability 可参数化 |
@@ -216,6 +219,7 @@ signature = lower_hex_hmac_sha256(appSecret, UTF-8(canonical))
 - `canonical` 首行 `appKey` 防跨应用重放；验签时校验首行 == 自身 appKey；时间戳 ±60s 窗口；失败 → 401 `unauthorized`。
 - 网关**先剥离全部客户端 `X-Xingyu-*` 头**（大小写不敏感）再附加签名头；转发到应用容器时**同时剥离 `Cookie` 与 `Authorization`**（应用不需要平台会话，且已有签名头携带完整上下文），防平台会话令牌暴露给生成代码。
 - 密钥轮换 master 后必须**全量重部署**（已部署容器 env 仍是旧派生值）；架构 §2.3 约定双密钥窗口 5 分钟。
+- **请求体上限**：由 Fastify 全局 `GATEWAY_MAX_BODY_MB`（默认 20MB）承担；**Caddy 未加 `request_body` 限额**（入口不提前截断，统一由 api 返回业务错误）。
 - 沙箱不注入真实密钥，用固定 fixture `testing-gateway-master-0001`；测试向量已独立重算验证正确（附 C2 完整向量表）。
 
 ### 4.5 同事务审计 / 通知 / 待办
@@ -321,7 +325,7 @@ apps/
       api/              # 薄封装（同 §7.3，各自一份）
 packages/
   ui/             # shadcn/ui 原语 + 主题 + 状态组件 + Layout + PageRenderer（W1-04 渲染器）
-  api-types/      # openapi.d.ts（pnpm gen:types 由 openapi-typescript 生成，CI 校验无 diff）
+  api-types/      # openapi.d.ts（`pnpm --filter @xingyu/api-types gen:types` 由 openapi-typescript 生成，CI 校验无 diff；根脚本待补）
 ```
 
 职责边界（ADR-11 D-1/D-2/D-6）：
@@ -388,7 +392,7 @@ fetch(url, {
 ```
 
 - **CSRF**：登录/退出/CSRF 接口在 `/api/v1/auth/*`；写方法（POST/PUT/PATCH/DELETE）带 `X-CSRF-Token`（与 session 绑定），网关校验，失败 403 `csrf_failed`；前端不重复校验。
-- **类型**：请求/响应类型从 `packages/api-types/openapi.d.ts` 引入（`pnpm gen:types` 生成，CI 校验无 diff）。
+- **类型**：请求/响应类型从 `packages/api-types/openapi.d.ts` 引入（`pnpm --filter @xingyu/api-types gen:types` 生成，CI 校验无 diff；根脚本待补）。
 - **RFC7807 错误映射**：错误体 `{ type, title, status, detail, code, requestId, errors? }`（`Content-Type: application/problem+json`）。封装统一解析为 `{ code, message, requestId, fieldErrors? }`：`code` 用于 §7.4 的 `notice tone=danger` 文案映射；`requestId` 与响应头 `X-Request-Id` 一致，错误提示可附带便于排查；`errors[]` 仅 422/400 展开为字段级提示。
 - **401 跳转**：任一请求 401 → 跳 `/login?next=<当前 URL>`（编码后，G-03：含路径与查询串），并在登录页显示「登录已过期」提示；**未完成表单不自动保存**。避免死循环——`/login` 页自身的 `/me` 401 不跳转。
 - **幂等**：部署/回滚/确认门/门户执行等写请求带 `Idempotency-Key`（**C7 §3**）；同 key 不同 body → 409 `conflict`，前端按冲突提示，不自动重试。
@@ -557,6 +561,8 @@ pnpm --filter @xingyu/desktop dist:win    # Windows nsis（x64），本地 macOS
 | L6 门户 golden set | ≥20 条（越权/歧义/写诱导/提示注入），五态 + 降级 | 离线评估脚本 | top1 ≥90%、recall@5 ≥95%、误跳率 ≤2%、**错误执行率 = 0** | 后羿（路由）/ 大乔+盾山（语料） |
 | L7 桌面端两平台 | macOS（arm64/x64）+ Windows（x64），10 条 × 两平台（§9.5） | 手动 + `electron-builder` 产物断言；CI `desktop-package` job | 两平台各一份验收记录（W4 门禁 6） | 张良（打包）/ 盾山（验收） |
 | L8 全链路 / UAT | W3/W4 门禁、内部自测（团队扮演申请人/审批人/需求方） | `scripts/quickstart.sh` + `demo:reset` + W1-26 | 门禁签字表、内部自测基线 | 盾山 / 大乔+PM / 全体 |
+
+**apps/api 当前 spec（2026-12-21）**：`apps/api/test/` 共 10 个 spec 文件（含 W1-16 新增 `runner.spec.ts` 16 用例、`runner-docker.spec.ts` 37 用例）；集成测试需 PostgreSQL（CI 用 `REQUIRE_*` 强制真跑）。
 
 ### 9.2 关键 API 用例清单（P1-M 8 条）
 
@@ -782,7 +788,7 @@ passed = exitCode === 0
 | W1-13 | Prisma 基线 + init-db.sql + RLS 集成测试 | 后羿+盾山 | W1-12、05 | P0/1.5 | 必做 |
 | W1-14 | pg-boss 初始化 + outbox 骨架 + 幂等测试 | 后羿 | W1-12、13 | P0/1 | **顺延 W2 D2** |
 | W1-15 | Compose 初版 + `.env.example`（双前端 + `/`→302 `/login`） | 后羿+曹操 | W1-12/13 | P0/1 | 必做 |
-| W1-16 | runner 骨架（`RUNNER_ROLE=sandbox|deploy`）+ compose 两服务 | 后羿 | W1-15 | P1/1 | 顺延 W2 前半 |
+| W1-16 | runner 骨架（`RUNNER_ROLE=sandbox\|deploy`）+ compose 两服务 | 后羿 | W1-15 | P1/1 | 已落库（W2 2026-12-21；`runner.ts` + `runner/` + 2 个 spec + compose 两服务；M-1..M-6 已修） |
 | W1-17 | 模板镜像骨架 + templateVersion 脚本 + 离线验证 | 后羿+盾山 | W1-11、06 | P1/1.5 | 顺延 W2 前半（最高优先） |
 | W1-18 | `@xingyu/app-sdk` 骨架 + 单测 | 后羿 | W1-02、13 | P1/1.5 | 顺延 W2 前半 |
 | W1-19 | `templates/app-base` 骨架 | 后羿+鲁班 | W1-11、03/04 | P1/1.5 | 顺延 W2 前半 |
@@ -858,3 +864,4 @@ passed = exitCode === 0
 | 2026-12-20 | §0 加产品定位（平台是主体、出差仅是验收用例）、§3 加平台零业务硬编码约束、基线 md5 → `f36d3ac1…` | 老板 2026-12-20 群定位澄清，PRD §1/§14 已同步 | 全体 |
 | 2026-12-20 | 按追溯核对改 DG-01..DG-13（关窗不清会话/env 去业务前缀/门户入口通用判定/F01 状态码/missingItems/NFR2/3/4/6/8/DG-11 元信息/F8/缺陷 SLA 已确认/生产 healthz 60s）；基线 PRD → `6f4bb47e…`、架构 → `f7ae470d…` | 大乔追溯核对，PM 裁定 | 大乔、鲁班、张良、盾山、曹操、后羿 |
 | 2026-12-21 | W2 文档-实现一致性同步：§1/§2 目录树（`runner/`、`bootstrap.ts`、`templates/app-base`、app-sdk、generator-core、scripts、docker）；§8 桌面端（state/pages/pure/security/tests、地址页预填不自动连、产物 `out/`、5xx 待 W3）；§10 CI 现状；需求基线 PRD md5 → `40ea8cb2…`（974 行 / 189,418 字节，F1 scrypt） | PM 2026-12-21 指示（一致性核对 + scrypt 同步） | 大乔、后羿、张良、鲁班、PM |
+| 2026-12-21 | W1-16 runner 合入前同步：§2 env 补 `RUNNER_ROLE` / `RUNNER_RECONCILE_INTERVAL_MS` / `RUNNER_RECONCILE_DISABLED`、去掉 runner「工作区在途」、compose 记 7 服务；`gen:types` 改 filter 命令（根脚本待补）；§4.4 注明 Caddy 未加 `request_body` 限额（Fastify 20MB 承担）；§9.1 记 api 10 个 spec（runner 16 + runner-docker 37 用例）；§11 W1-16 标已落库 | PM 2026-12-21 handoff（W1-16 合入前 docs 同步） | 大乔、后羿、PM |
