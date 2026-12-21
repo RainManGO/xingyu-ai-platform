@@ -9,6 +9,8 @@
 - **不判权限、不深链、不记上次端**：登录落地由 Web 登录页按 D-A 处理，壳零后端改动。
 - **运行时依赖 0**：devDependencies 仅 `electron`（精确版本）+ `electron-builder` + `electron-vite` + `typescript`；P1 不引入 `@electron/fuses`（移 P1.5）。
 - **W2 D1 填实**：本目录是占位壳，单实例锁、平台地址解析、安全基线 D-4、地址页/错误页/窗口记忆骨架齐备；W2 D1 填实加载与交互细节。
+- **地址配置（D-2）**：地址页用无 JS 的原生 GET 表单提交到 `xingyu-local://local/connect?platformUrl=...`，主进程在 `will-navigate` 拦截并校验（仅 http/https、归一为单一 origin），保存到 `userData/config.json` 后连接。env `XINGYU_PLATFORM_URL` 优先于 `config.json`；两者都无合法地址时首屏直接显示地址页（默认预填 `http://localhost:8080` 但不自动连接）。启动阶段尚未连上时的失败回地址页并给出通用「连接失败」提示；成功连上后的运行期主框架失败（及重试失败）进错误页，错误页提供「重试」（重连当前 origin）与「修改地址」两个无 JS 入口；重试时若从未连上过则回地址页。证书错误仍走 `/certificate-error`。
+- **测试**：`tests/` 用 Node 内置 `node:test` 覆盖导航白名单、外链 scheme、权限默认拒、单实例决策；纯判断在 `src/main/pure.mjs`（无 Electron 依赖）。
 
 ## 开发命令（需先有根 workspace 的 node_modules）
 
@@ -16,6 +18,7 @@
 pnpm --filter @xingyu/desktop build       # electron-vite build → dist/
 pnpm --filter @xingyu/desktop dev         # 本地开发，可开 devtools
 pnpm --filter @xingyu/desktop typecheck   # tsc --noEmit
+pnpm --filter @xingyu/desktop test        # node --test（无需 Electron）
 pnpm --filter @xingyu/desktop dist:mac    # macOS dmg + zip（arm64/x64）
 pnpm --filter @xingyu/desktop dist:win    # Windows nsis（x64）
 ```

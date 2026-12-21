@@ -1,52 +1,410 @@
 import * as React from 'react';
-import { Alert, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, hasDevPermission } from '@xingyu/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  hasDevPermission,
+} from '@xingyu/ui';
+import type {
+  ConfirmExecuteRequest,
+  PortalConfirmation,
+  PortalMenuItem,
+  PortalRouteRequest,
+  PortalRouteResult,
+} from '@xingyu/api-types';
 import { useAuth } from '../auth';
+import { apiFetch, ApiError, ERROR_MESSAGES } from '../api/client';
+import {
+  MOCK_EXAMPLES,
+  MOCK_MENU,
+  PORTAL_MOCK_DEFAULT,
+  mockPortalExecute,
+  mockPortalRoute,
+} from './portalMock';
 
-/** 门户首页：⌘K 搜索占位 + 菜单兜底占位 + 最近使用空态 + D-C 切换入口。 */
+function newIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `idem-${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`;
+}
+
+function isSafeRoute(route?: string): boolean {
+  return typeof route === 'string' && route.startsWith('/') && !route.startsWith('//') && !route.includes('\\');
+}
+
+/** 门户首页：⌘K 命令框 + 五态结果 + 授权菜单兜底 + D-C 切换入口。 */
 export function PortalHome() {
   const { permissions } = useAuth();
-  const [searchOpen, setSearchOpen] = React.useState(false);
   const showDev = hasDevPermission(permissions);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const [mock, setMock] = React.useState(PORTAL_MOCK_DEFAULT);
+  const [query, setQuery] = React.useState('');
+  const [loading, setLoading] = React.useState(false);
+  const [result, setResult] = React.useState<PortalRouteResult | null>(null);
+  const [routeError, setRouteError] = React.useState<string | null>(null);
+  const [success, setSuccess] = React.useState<string | null>(null);
+  const [menu, setMenu] = React.useState<PortalMenuItem[]>(mock ? MOCK_MENU : []);
+  const [commandOpen, setCommandOpen] = React.useState(false);
+
+  // 授权菜单兜底（真实接口失败不阻塞命令框）。
+  React.useEffect(() => {
+    if (mock) {
+      setMenu(MOCK_MENU);
+      return;
+    }
+    let active = true;
+    apiFetch<PortalMenuItem[] | { items: PortalMenuItem[] }>('/api/v1/portal/menu')
+      .then((r) => { if (active) setMenu(Array.isArray(r) ? r : r.items ?? []); })
+      .catch(() => { if (active) setMenu([]); });
+    return () => { active = false; };
+  }, [mock]);
+
+  // ⌘K / Ctrl+K 唤起，Esc 关闭。
+  React.useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen(true);
+        inputRef.current?.focus();
+        return;
+      }
+      if (e.key === 'Escape') {
+        setCommandOpen(false);
+        setResult((prev) => (prev?.kind === 'confirm_action' ? prev : null));
+        setRouteError(null);
+        inputRef.current?.blur();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // navigate：提示后跳应用页壳 / 目标路由。
+  React.useEffect(() => {
+    if (result?.kind !== 'navigate') return;
+    if (!isSafeRoute(result.route)) return;
+    const timer = window.setTimeout(() => location.assign(result.route as string), 600);
+    return () => window.clearTimeout(timer);
+  }, [result]);
+
+  async function routeQuery(text: string, mockOverride?: boolean) {
+    const q = text.trim();
+    if (!q || loading) return;
+    const useMock = mockOverride ?? mock;
+    setQuery(q);
+    setLoading(true);
+    setRouteError(null);
+    setSuccess(null);
+    setResult(null);
+    try {
+      const res: PortalRouteResult = useMock
+        ? mockPortalRoute(q)
+        : await apiFetch<PortalRouteResult>('/api/v1/portal/route', {
+            method: 'POST',
+            body: JSON.stringify({ query: q } satisfies PortalRouteRequest),
+          });
+      setResult(res);
+    } catch (err) {
+      setRouteError(err instanceof ApiError ? err.message : '服务暂不可用，请稍后重试');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    void routeQuery(query);
+  }
+
+  function closeConfirm() {
+    setResult(null);
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">星宇AI · 门户</h1>
           <p className="mt-1 text-sm text-muted-foreground">找到你要用的业务能力</p>
         </div>
-        {showDev && (
-          <Button variant="outline" size="sm" onClick={() => location.assign('/dev/')}>
-            开发工作台
+        <div className="flex items-center gap-2">
+          {mock && <Badge tone="warning">MOCK 演示模式</Badge>}
+          <Button variant="ghost" size="sm" onClick={() => { setMock((v) => !v); setResult(null); setRouteError(null); }}>
+            {mock ? '切换到真实接口' : '切回 MOCK 演示'}
           </Button>
-        )}
+          {showDev && (
+            <Button variant="outline" size="sm" onClick={() => location.assign('/dev/')}>
+              开发工作台
+            </Button>
+          )}
+        </div>
       </div>
 
-      <button
-        type="button"
-        aria-label="搜索应用与能力"
-        className="flex w-full items-center gap-2 rounded-md border border-input bg-card px-3 py-3 text-left text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => setSearchOpen(true)}
-      >
-        <span aria-hidden="true">⌕</span>
-        <span>搜索应用与能力…</span>
-        <kbd className="ml-auto rounded border px-1.5 py-0.5 text-xs">⌘K</kbd>
-      </button>
-      {searchOpen && <Alert tone="info" title="搜索">⌘K 命令面板占位，待交互稿与检索接口就绪后实现。</Alert>}
+      <form onSubmit={submit} className="space-y-2" role="search">
+        <div className="flex items-center gap-2 rounded-md border border-input bg-card px-3 py-2 focus-within:ring-2 focus-within:ring-ring">
+          <span aria-hidden="true">⌕</span>
+          <input
+            ref={inputRef}
+            aria-label="描述你想做的事"
+            className="w-full bg-transparent text-sm outline-none"
+            placeholder="说出你想做的事，例如：我想看我的出差申请 / 通过一下这张出差申请"
+            value={query}
+            maxLength={500}
+            onFocus={() => setCommandOpen(true)}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <kbd className="rounded border px-1.5 py-0.5 text-xs">⌘K</kbd>
+        </div>
+        {commandOpen && (
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>{loading ? '正在理解…' : ''}</span>
+            <span>Enter 发送 · Esc 关闭（最多 500 字）</span>
+          </div>
+        )}
+      </form>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle>常用菜单</CardTitle></CardHeader>
-          <CardContent>
-            <EmptyState title="暂无常用应用" description="菜单兜底占位，后续按使用频率生成。" />
-          </CardContent>
+      {commandOpen && !result && !loading && !routeError && !success && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">试试：</span>
+          {MOCK_EXAMPLES.map((example) => (
+            <Button key={example} variant="outline" size="sm" onClick={() => { setQuery(example); void routeQuery(example); }}>
+              {example}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {loading && (
+        <p role="status" aria-busy="true" className="text-sm text-muted-foreground">正在理解…</p>
+      )}
+
+      {routeError && <Alert tone="danger" title="操作失败">{routeError}</Alert>}
+
+      {success && <Alert tone="success" title={success} />}
+
+      {result?.kind === 'navigate' && (
+        isSafeRoute(result.route) ? (
+          <Alert tone="info" title={`已找到：${result.capability?.name ?? '目标页面'} → 正在打开`} />
+        ) : (
+          <div className="space-y-2">
+            <Alert tone="danger" title={ERROR_MESSAGES.app_unavailable} />
+            <Button variant="outline" size="sm" onClick={() => setResult(null)}>返回门户</Button>
+          </div>
+        )
+      )}
+
+      {result?.kind === 'clarify' && (
+        <Card className="space-y-3 p-4">
+          <p className="text-sm font-medium">请选择你要使用的功能</p>
+          {result.missingParams && result.missingParams.length > 0 && (
+            <Alert tone="warning" title={`还需要补充：${result.missingParams.join('、')}`} />
+          )}
+          <div className="flex flex-wrap gap-2">
+            {(result.options ?? []).slice(0, 3).map((option) => (
+              <Button key={option.label} variant="outline" onClick={() => void routeQuery(option.label)}>
+                {option.label}
+              </Button>
+            ))}
+          </div>
         </Card>
-        <Card>
-          <CardHeader><CardTitle>最近使用</CardTitle></CardHeader>
-          <CardContent>
-            <EmptyState title="暂无最近使用" description="访问业务应用后会在此显示。" />
-          </CardContent>
-        </Card>
+      )}
+
+      {result?.kind === 'denied' && (
+        <Alert tone="warning" title="你没有权限使用该功能，可从下方菜单进入你有权的功能" />
+      )}
+
+      {result?.kind === 'fallback' && (
+        <Alert
+          tone="info"
+          title="没找到对应功能，试试下面的菜单"
+        >
+          {result.degraded ? '智能匹配暂不可用，已切换到菜单' : undefined}
+        </Alert>
+      )}
+
+      {result?.kind === 'confirm_action' && result.confirmation && (
+        <ConfirmDialog
+          confirmation={result.confirmation}
+          mock={mock}
+          onCancel={closeConfirm}
+          onSuccess={() => {
+            setResult(null);
+            setSuccess('已通过');
+          }}
+        />
+      )}
+
+      {(!result || result.kind !== 'confirm_action') && (
+        <MenuSection menu={menu} />
+      )}
+    </div>
+  );
+}
+
+function MenuSection({ menu }: { menu: PortalMenuItem[] }) {
+  return (
+    <Card>
+      <CardHeader><CardTitle>授权菜单</CardTitle></CardHeader>
+      <CardContent>
+        {menu.length === 0 ? (
+          <p className="text-sm text-muted-foreground">暂无可用的授权菜单</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {menu.map((item) => (
+              <li key={item.key} className="flex items-center gap-2">
+                {item.type === 'page' && item.route ? (
+                  <a
+                    className="rounded text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    href={item.route}
+                  >
+                    {item.name}
+                  </a>
+                ) : (
+                  <>
+                    <span>{item.name}</span>
+                    <Badge tone="neutral">仅展示，不直接执行</Badge>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** confirm_action 确认弹窗：能力名 + 参数摘要 + 审批意见 + 5 分钟有效期倒计时。 */
+function ConfirmDialog({
+  confirmation,
+  mock,
+  onCancel,
+  onSuccess,
+}: {
+  confirmation: PortalConfirmation;
+  mock: boolean;
+  onCancel: () => void;
+  onSuccess: () => void;
+}) {
+  const expiresAtMs = React.useMemo(() => {
+    const parsed = confirmation.expiresAt ? new Date(confirmation.expiresAt).getTime() : NaN;
+    return Number.isNaN(parsed) ? Date.now() + 5 * 60 * 1000 : parsed;
+  }, [confirmation.expiresAt]);
+  const [remaining, setRemaining] = React.useState(() => Math.max(0, Math.ceil((expiresAtMs - Date.now()) / 1000)));
+  const [comment, setComment] = React.useState('');
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  // 同一确认单失败重试复用同一个 Idempotency-Key（服务端按 key 重放/去重）。
+  const idempotencyKeyRef = React.useRef(newIdempotencyKey());
+
+  React.useEffect(() => {
+    const tick = () => setRemaining(Math.max(0, Math.ceil((expiresAtMs - Date.now()) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer); // 卸载清理，避免定时器泄漏
+  }, [expiresAtMs]);
+
+  const expired = remaining <= 0;
+
+  function cancel() {
+    if (!mock) {
+      // 取消无副作用：只让确认单失效，失败也不阻塞关闭。
+      void apiFetch(`/api/v1/portal/actions/confirmations/${encodeURIComponent(confirmation.confirmationId)}/cancel`, {
+        method: 'POST',
+      }).catch(() => undefined);
+    }
+    onCancel();
+  }
+
+  React.useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') cancel();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  async function execute() {
+    if (expired) {
+      setError('确认已过期，请重新发起');
+      return;
+    }
+    if (confirmation.commentRequired && !comment.trim()) {
+      setError('请填写审批意见');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    const trimmed = comment.trim();
+    const body: ConfirmExecuteRequest = {
+      confirmationId: confirmation.confirmationId,
+      ...(trimmed ? { comment: trimmed } : {}),
+    };
+    try {
+      if (mock) {
+        await mockPortalExecute(body);
+      } else {
+        await apiFetch('/api/v1/portal/actions/execute', {
+          method: 'POST',
+          body: JSON.stringify(body),
+        }, { idempotencyKey: idempotencyKeyRef.current });
+      }
+      onSuccess();
+    } catch (err) {
+      // 失败不核销确认单：保持弹窗打开可重试（同 Idempotency-Key）。
+      if (err instanceof ApiError) {
+        setError(err.code === 'conflict' ? '已被审批，请刷新后查看最新状态' : err.message);
+      } else {
+        setError('执行结果未确认，请到出差申请详情核对后再试');
+      }
+      setSubmitting(false);
+    }
+  }
+
+  const minutes = String(Math.floor(remaining / 60)).padStart(2, '0');
+  const seconds = String(remaining % 60).padStart(2, '0');
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+        className="w-full max-w-md space-y-4 rounded-lg border bg-card p-6 shadow-lg"
+      >
+        <h2 id="confirm-dialog-title" className="text-base font-semibold">
+          {confirmation.capabilityName ?? confirmation.capabilityKey}
+        </h2>
+        <div className="space-y-1 text-sm">
+          <p className="text-muted-foreground">参数摘要</p>
+          <p>{confirmation.summary ?? JSON.stringify(confirmation.params ?? {}, null, 2)}</p>
+        </div>
+        <label className="block space-y-1 text-sm">
+          <span>
+            审批意见{confirmation.commentRequired ? ' *' : '（可选）'}
+          </span>
+          <textarea
+            className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            maxLength={500}
+            placeholder={confirmation.commentRequired ? '请填写驳回意见，最多 500 字' : '可选，最多 500 字'}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+          />
+        </label>
+        <p className="text-xs text-muted-foreground">
+          有效期 5 分钟内有效（剩余 {minutes}:{seconds}）
+        </p>
+        {expired && <Alert tone="danger" title="确认已过期，请重新发起" />}
+        {error && <Alert tone="danger">{error}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={cancel} disabled={submitting}>取消</Button>
+          <Button onClick={() => void execute()} disabled={submitting || expired}>
+            {submitting ? '执行中…' : '确认执行'}
+          </Button>
+        </div>
       </div>
     </div>
   );

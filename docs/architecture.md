@@ -836,7 +836,7 @@ erDiagram
 | 数据模型 | C8（W1-09） | 29 表 + 1 视图 + 2 应用表、字段、枚举、索引、事件名 | `docs/architecture/contracts/data-model.md` | 曹操 + 后羿（盾山 review） |
 | 线框 DSL | W1-04 | 4 类固定页面、7 块白名单、`PageRenderer` 约定 | `docs/architecture/contracts/wireframe-dsl.md` | 小乔 + 鲁班 + 曹操 |
 
-> 契约状态均为 **W1 草稿（待周五 W1-10 冻结）**；本文档下一节给出摘要，字段级实现以各契约为准。
+> 契约状态均为 **W1 已冻结（2026-12-21 W1-10 提前评审签字；C1–C8 + W1-04 冻结，ADR-10 采纳、ADR-11 / ADR-12 确认）**；本文档下一节给出摘要，字段级实现以各契约为准。
 
 ### 7.2 C1：应用清单与能力清单
 
@@ -1843,9 +1843,9 @@ sequenceDiagram
 | ADR-07 | 站内通知 + 通用待办，事务内写入与幂等去重 | 已定（架构 v1.1） |
 | ADR-08 | 门户 P1：别名快路径 + pg_trgm 词法 + LLM 仅在授权候选内选（含 denied） | 已定（架构 v1.1） |
 | ADR-09 | 服务端护栏（G1–G4）与不可变产物 / hash 绑定 | 已定（架构 v1.1） |
-| ADR-10 | 每应用派生 HMAC 网关密钥 | W1 草稿（W1-10 确认） |
-| ADR-11 | P1 前端拆分为两个应用（`apps/web-dev` + `apps/web-portal`）；同域单 Caddy；共享 `packages/ui` + `packages/api-types` | 已定（W1-10 确认；正文见 `w1-contracts/ADR-11-frontend-split.md` 待落库） |
-| ADR-12 | P1 Electron 桌面端：`apps/desktop` 单壳加载平台 Web 两端；安全基线 D-4；未签名内部测试包；fuses P1.5 | 已定（W1-10 Q16；正文见 `w1-contracts/ADR-12-desktop-electron.md` 待落库） |
+| ADR-10 | 每应用派生 HMAC 网关密钥 | 已采纳（W1-10 签字 2026-12-21；正文 `docs/architecture/adr/ADR-10-per-app-hmac-key.md`） |
+| ADR-11 | P1 前端拆分为两个应用（`apps/web-dev` + `apps/web-portal`）；同域单 Caddy；共享 `packages/ui` + `packages/api-types` | 已定（W1-10 确认；正文 `docs/architecture/adr/ADR-11-frontend-split.md`） |
+| ADR-12 | P1 Electron 桌面端：`apps/desktop` 单壳加载平台 Web 两端；安全基线 D-4；未签名内部测试包；fuses P1.5 | 已定（W1-10 Q16；正文 `docs/architecture/adr/ADR-12-desktop-electron.md`） |
 
 ### 13.3 契约冻结清单（W1-10，周五签字）
 

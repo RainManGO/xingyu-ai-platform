@@ -6,7 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { ZodError } from 'zod';
+import { ZodError, type ZodIssue } from 'zod';
 import { ERROR_CODES, type ErrorCode, type FieldErrorCode, type ProblemDocument } from './codes';
 import { ApiError } from './api-error';
 import { requestIdOf } from '../request-context';
@@ -30,13 +30,33 @@ function fieldErrorsFromValidation(response: unknown): ProblemDocument['errors']
     }));
 }
 
-/**
- * 全局异常过滤器（C7 §1）：
- * - ApiError：用单一来源表的 status/title；
- * - ZodError / ValidationPipe(HttpException 400/422)：422 + errors[]（字段路径）；
- * - HttpException：按状态码映射已知 code，未知映射 internal_error；
- * - 未预期异常：500 internal_error，日志留 requestId，响应不露堆栈/SQL。
- */
+/** Zod issue → C7 §1 字段级错误码（数字区间 gte/lte；字符串长度 min_length/max_length）。 */
+export function fieldErrorCodeForZod(issue: ZodIssue): FieldErrorCode {
+  switch (issue.code) {
+    case 'invalid_type':
+      return issue.received === 'undefined' ? 'required' : 'invalid_type';
+    case 'too_small':
+      return ['number', 'bigint', 'date'].includes(issue.type) ? 'gte' : 'min_length';
+    case 'too_big':
+      return ['number', 'bigint', 'date'].includes(issue.type) ? 'lte' : 'max_length';
+    case 'invalid_string':
+      return 'format';
+    case 'invalid_enum_value':
+      return 'enum';
+    default:
+      return 'invalid';
+  }
+}
+
+export function zodErrorsToProblemErrors(issues: readonly ZodIssue[]): NonNullable<ProblemDocument['errors']> {
+  return issues.map((issue) => ({
+    field: issue.path.join('.') || '(root)',
+    code: fieldErrorCodeForZod(issue),
+    message: issue.message,
+  }));
+}
+
+/** 全局异常过滤器（C7 §1）：描述见 catch。 */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -61,28 +81,29 @@ export class AllExceptionsFilter implements ExceptionFilter {
       status = ERROR_CODES.validation_failed.status;
       code = 'validation_failed';
       detail = ERROR_CODES.validation_failed.title;
-      errors = exception.issues.map((issue) => ({
-        field: issue.path.join('.') || '(root)',
-        code: (['required', 'invalid_type', 'too_small', 'too_big', 'invalid_string', 'invalid_enum_value'].includes(
-          issue.code,
-        )
-          ? issue.code === 'too_small'
-            ? 'min_length'
-            : issue.code === 'too_big'
-              ? 'max_length'
-              : issue.code === 'invalid_string'
-                ? 'format'
-                : issue.code === 'invalid_enum_value'
-                  ? 'enum'
-                  : issue.code
-          : 'invalid') as FieldErrorCode,
-        message: issue.message,
-      }));
+      errors = zodErrorsToProblemErrors(exception.issues);
     } else if (exception instanceof HttpException) {
-      status = exception.getStatus();
-      code = status === 400 || status === 422 ? 'validation_failed' : this.codeForStatus(status);
-      detail = ERROR_CODES[code].title;
-      if (status === 400 || status === 422) errors = fieldErrorsFromValidation(exception.getResponse());
+      const rawStatus = exception.getStatus();
+      // C7：入参校验失败统一 422 validation_failed（HttpException 400 / 422 同口径）。
+      if (rawStatus === 400 || rawStatus === 422) {
+        status = ERROR_CODES.validation_failed.status;
+        code = 'validation_failed';
+        detail = ERROR_CODES.validation_failed.title;
+        errors = fieldErrorsFromValidation(exception.getResponse());
+      } else if (rawStatus === 503) {
+        const response = exception.getResponse();
+        const isModel =
+          response !== null &&
+          typeof response === 'object' &&
+          (response as { code?: unknown }).code === 'model_unavailable';
+        code = isModel ? 'model_unavailable' : 'app_unavailable';
+        status = ERROR_CODES[code].status;
+        detail = ERROR_CODES[code].title;
+      } else {
+        status = rawStatus;
+        code = this.codeForStatus(rawStatus);
+        detail = ERROR_CODES[code].title;
+      }
     } else {
       logger.error({ requestId, err: exception }, 'Unhandled exception');
       status = ERROR_CODES.internal_error.status;
@@ -107,11 +128,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
       401: 'unauthorized',
       403: 'forbidden',
       404: 'not_found',
+      410: 'not_found',
       409: 'conflict',
       413: 'file_too_large',
       429: 'rate_limited',
       500: 'internal_error',
-      503: 'app_unavailable',
     };
     return byStatus[status] ?? 'internal_error';
   }

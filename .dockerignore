@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+dist
+**/dist
+build
+coverage
+.git
+.github
+apps/desktop/out
+.env
+.env.*
+*.log
+.DS_Store

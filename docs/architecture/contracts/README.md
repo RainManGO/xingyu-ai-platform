@@ -1,6 +1,6 @@
 # 星宇 AI 开发平台 · W1 契约（C1–C8 + 线框 DSL）
 
-- 状态：W1 草稿（已落库，待 W1-10 评审签字冻结）；依据 `docs/prd.md` v1.3 与 `docs/architecture.md` v1.0-draft.5
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字；C1–C8 + W1-04 冻结，ADR-10 采纳、ADR-11 / ADR-12 确认）**；依据 `docs/prd.md` v1.3 与 `docs/architecture.md` v1.0-draft.5
 - 主笔：曹操；评审：后羿、鲁班、小乔、大乔、盾山；签字：W1-10（PM 主持）
 - 契约变更走变更记录（日期 / 条款 / 原因 / 影响方）并知会 PM
 

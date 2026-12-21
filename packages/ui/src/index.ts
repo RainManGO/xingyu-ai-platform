@@ -25,6 +25,11 @@ export {
   PageRenderer,
   render,
   shouldRenderAction,
+  validateWireframe,
+  formatCell,
+  findActionDialog,
+  ACTION_BUTTON_VARIANT,
+  STATE_TONE,
 } from './PageRenderer';
 export type {
   WireframePage,
@@ -33,10 +38,12 @@ export type {
   Column,
   ColumnFormat,
   ActionRef,
+  ActionVariant,
   StatusState,
-  TransitionSpec,
-  ActionSpec,
-  RenderContext,
   PageType,
   Tone,
+  FieldDef,
+  RenderContext,
+  ActionSpec,
+  TransitionSpec,
 } from './PageRenderer';

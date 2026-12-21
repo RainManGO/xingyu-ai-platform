@@ -8,7 +8,9 @@
     "start": "node dist/src/main.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "prisma:validate": "prisma validate --schema prisma/schema.prisma"
+    "prisma:validate": "prisma validate --schema prisma/schema.prisma",
+    "seed": "node dist/prisma/seed.js",
+    "demo:reset": "node dist/scripts/demo-reset.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",
@@ -19,6 +21,7 @@
     "class-validator": "^0.14.1",
     "fastify": "^4.29.1",
     "nestjs-pino": "^4.1.0",
+    "pg-boss": "12.43.0",
     "pino": "^9.5.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",

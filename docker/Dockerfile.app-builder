@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+# W1-17 app-builder：Node 22 + pnpm 9 + 模板锁定依赖。
+# 依赖在镜像构建期预烘到 /opt/xingyu/deps/node_modules；容器运行期离线（--network none）构建，不执行 npm/pnpm install。
+ARG ORG=RainManGO
+FROM node:22-bookworm-slim
+
+ARG ORG
+ARG TEMPLATE_VERSION=dev
+LABEL org.opencontainers.image.title="xingyu-app-builder" \
+      xingyu.org="${ORG}" \
+      xingyu.template.version="${TEMPLATE_VERSION}"
+
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
+    XDG_CACHE_HOME=/tmp/.cache \
+    npm_config_cache=/tmp/.npm
+
+RUN npm install -g pnpm@9.15.9 \
+ && mkdir -p /opt/xingyu/deps /opt/xingyu/sdk
+
+# 模板锁定依赖（templates/app-base/package.json + 可选 pnpm-lock.yaml）预烘进镜像。
+WORKDIR /opt/xingyu/deps
+COPY templates/app-base/ ./
+RUN if [ -f pnpm-lock.yaml ]; then \
+      pnpm install --frozen-lockfile --ignore-scripts --shamefully-hoist; \
+    else \
+      pnpm install --ignore-scripts --shamefully-hoist; \
+    fi \
+ && mkdir -p /opt/xingyu/deps/node_modules
+
+# @xingyu/app-sdk 预装（生成应用离线引用）。
+COPY packages/app-sdk /opt/xingyu/sdk/app-sdk
+RUN npm install --prefix /opt/xingyu/sdk/app-sdk --ignore-scripts \
+ && /opt/xingyu/sdk/app-sdk/node_modules/.bin/tsc -p /opt/xingyu/sdk/app-sdk/tsconfig.json \
+ && npm prune --prefix /opt/xingyu/sdk/app-sdk --omit=dev --ignore-scripts \
+ && rm -rf /opt/xingyu/sdk/app-sdk/src /opt/xingyu/sdk/app-sdk/test \
+ && mkdir -p /opt/xingyu/deps/node_modules/@xingyu \
+ && ln -sfn /opt/xingyu/sdk/app-sdk /opt/xingyu/deps/node_modules/@xingyu/app-sdk
+
+COPY docker/builder-entry.sh /usr/local/bin/xingyu-builder-entry
+RUN chmod 0755 /usr/local/bin/xingyu-builder-entry
+
+USER node
+WORKDIR /workspace
+ENTRYPOINT ["/usr/local/bin/xingyu-builder-entry"]
+CMD ["pnpm", "build"]

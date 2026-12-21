@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+# W1-17 app-runtime：Node 22 + @xingyu/app-sdk + 模板运行时依赖（预烘，离线运行）。
+# 入口：默认启动 /workspace/dist 挂载下的 APP_ENTRY（默认 server.js）；`migrate` 子命令为迁移入口。
+ARG ORG=RainManGO
+FROM node:22-bookworm-slim
+
+ARG ORG
+ARG TEMPLATE_VERSION=dev
+LABEL org.opencontainers.image.title="xingyu-app-runtime" \
+      xingyu.org="${ORG}" \
+      xingyu.template.version="${TEMPLATE_VERSION}"
+
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
+    XDG_CACHE_HOME=/tmp/.cache \
+    npm_config_cache=/tmp/.npm \
+    NODE_ENV=production
+
+RUN npm install -g pnpm@9.15.9 \
+ && mkdir -p /opt/xingyu/deps /opt/xingyu/sdk
+
+# 运行时依赖（模板 package.json 的生产依赖）预烘进镜像。
+WORKDIR /opt/xingyu/deps
+COPY templates/app-base/ ./
+RUN if [ -f pnpm-lock.yaml ]; then \
+      pnpm install --prod --frozen-lockfile --ignore-scripts --shamefully-hoist; \
+    else \
+      pnpm install --prod --ignore-scripts --shamefully-hoist; \
+    fi \
+ && mkdir -p /opt/xingyu/deps/node_modules
+
+COPY packages/app-sdk /opt/xingyu/sdk/app-sdk
+RUN npm install --prefix /opt/xingyu/sdk/app-sdk --ignore-scripts \
+ && /opt/xingyu/sdk/app-sdk/node_modules/.bin/tsc -p /opt/xingyu/sdk/app-sdk/tsconfig.json \
+ && npm prune --prefix /opt/xingyu/sdk/app-sdk --omit=dev --ignore-scripts \
+ && rm -rf /opt/xingyu/sdk/app-sdk/src /opt/xingyu/sdk/app-sdk/test \
+ && mkdir -p /opt/xingyu/deps/node_modules/@xingyu \
+ && ln -sfn /opt/xingyu/sdk/app-sdk /opt/xingyu/deps/node_modules/@xingyu/app-sdk
+
+COPY docker/runtime-entry.sh /usr/local/bin/xingyu-runtime-entry
+RUN chmod 0755 /usr/local/bin/xingyu-runtime-entry
+
+USER node
+WORKDIR /workspace
+EXPOSE 3000
+ENTRYPOINT ["/usr/local/bin/xingyu-runtime-entry"]

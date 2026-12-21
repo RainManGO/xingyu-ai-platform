@@ -10,7 +10,7 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
-		Content-Security-Policy "default-src 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		-Server
 	}
 
@@ -19,6 +19,19 @@
 	# API 反代：保留 /api 前缀转发到 api:3000（api 路由为 /api/v1/*、/api/openapi.json）。
 	# 用 handle 而非 handle_path，避免剥掉前缀后路由 404。
 	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	# 应用反代（C6）：/app/:appKey/* 原样转发（不剥前缀，不暴露内部路径；internal 由 api 网关返回 404）。
+	handle /app/* {
+		reverse_proxy api:3000
+	}
+
+	# 探针（C6 §1 / 架构 §5.5）：存活 / 就绪。
+	handle /healthz {
+		reverse_proxy api:3000
+	}
+	handle /readyz {
 		reverse_proxy api:3000
 	}
 

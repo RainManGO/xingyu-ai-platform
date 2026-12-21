@@ -1,6 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
+import { AuthController, MeController } from './auth/auth.controller';
+import { AuthService } from './auth/auth.service';
+import { AuthGuard } from './common/auth/auth.guard';
+import { DatabaseService } from './database/database.service';
+import { DevSessionsController } from './dev-sessions/dev-sessions.controller';
+import { DevSessionsService } from './dev-sessions/dev-sessions.service';
+import { FilesController } from './files/files.controller';
+import { FilesService } from './files/files.service';
+import { FILE_STORAGE, LocalDiskStorage } from './files/storage';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -18,6 +28,20 @@ import { HealthController } from './health.controller';
       },
     }),
   ],
-  controllers: [HealthController],
+  controllers: [
+    HealthController,
+    AuthController,
+    MeController,
+    DevSessionsController,
+    FilesController,
+  ],
+  providers: [
+    DatabaseService,
+    AuthService,
+    DevSessionsService,
+    FilesService,
+    { provide: FILE_STORAGE, useFactory: () => new LocalDiskStorage() },
+    { provide: APP_GUARD, useClass: AuthGuard },
+  ],
 })
 export class AppModule {}

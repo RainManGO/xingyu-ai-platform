@@ -1,0 +1,9 @@
+// 占位：generator-core 按 ModuleSpec 渲染模型（DB 列 snake_case，Prisma 字段用 @map）。
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
