@@ -4,10 +4,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { applySecurityBaseline, loadLocalPage, openExternal } from './security.js'
 import { getWindowBounds, saveWindowBounds } from './windows.js'
-import { LOCAL_ORIGIN, LOCAL_SCHEME, localPageHtml } from './pages.js'
-import { normalizePlatformOrigin, shouldTakeSingleInstanceLock } from './pure.mjs'
+import { DEFAULT_URL, LOCAL_ORIGIN, LOCAL_SCHEME, localPageHtml } from './pages.js'
+import { isPlatformOrigin, normalizePlatformOrigin, shouldTakeSingleInstanceLock } from './pure.mjs'
 
-const DEFAULT_URL = 'http://localhost:8080'
 // Built main lives at apps/desktop/out/main/ → 4 levels up reaches the workspace root.
 const iconPath = fileURLToPath(new URL('../../../../assets/brand/desktop-512.png', import.meta.url))
 
@@ -22,7 +21,10 @@ function configPath(): string {
   return join(app.getPath('userData'), 'config.json')
 }
 
-/** env XINGYU_PLATFORM_URL → userData/config.json → default. */
+/**
+ * env XINGYU_PLATFORM_URL → userData/config.json. Returns null when neither is
+ * configured or valid, so first launch shows the address page instead of guessing.
+ */
 function resolvePlatformUrl(): string | null {
   const fromEnv = process.env.XINGYU_PLATFORM_URL?.trim()
   if (fromEnv) return normalizePlatformOrigin(fromEnv)
@@ -30,9 +32,9 @@ function resolvePlatformUrl(): string | null {
     const saved = JSON.parse(readFileSync(configPath(), 'utf8')) as { platformUrl?: string }
     if (saved.platformUrl) return normalizePlatformOrigin(saved.platformUrl)
   } catch {
-    // Missing or invalid config falls through to the default.
+    // Missing or invalid config falls through to the address page.
   }
-  return DEFAULT_URL
+  return null
 }
 
 function savePlatformUrl(url: string): void {
@@ -65,21 +67,37 @@ function createWindow(): void {
   })
 
   const wc = mainWindow.webContents
-  let currentOrigin = resolvePlatformUrl() ?? DEFAULT_URL
-  applySecurityBaseline(wc, () => currentOrigin)
+  let currentOrigin: string | null = resolvePlatformUrl()
+  let connected = false
+  applySecurityBaseline(wc, () => currentOrigin ?? '')
+
+  const showAddress = (prefill?: string, failed?: boolean): void => {
+    loadLocalPage(wc, '/address', prefill ?? currentOrigin ?? DEFAULT_URL, failed)
+  }
+
+  // Startup failure → address page (with a generic failure notice); failure
+  // after a successful connect → error page (retry / change address).
+  const showLoadFailure = (): void => {
+    if (connected) loadLocalPage(wc, '/error')
+    else showAddress(undefined, true)
+  }
 
   const connectTo = (origin: string): void => {
     currentOrigin = origin
     void wc.loadURL(origin).catch((err: unknown) => {
       // Certificate errors keep the dedicated certificate page.
-      if (!/CERT/i.test(String(err))) loadLocalPage(wc, '/address')
+      if (!/CERT/i.test(String(err))) showLoadFailure()
     })
   }
+
+  wc.on('did-finish-load', () => {
+    if (currentOrigin && isPlatformOrigin(wc.getURL(), currentOrigin)) connected = true
+  })
 
   wc.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
     // Certificate errors (-200..-219) are handled by the certificate-error page.
     const isCertError = code <= -200 && code >= -219
-    if (isMainFrame && code !== -3 && !isCertError) loadLocalPage(wc, '/address')
+    if (isMainFrame && code !== -3 && !isCertError) showLoadFailure()
   })
 
   // Intercept the JS-free local form routes (xingyu-local://local/connect?...).
@@ -88,27 +106,34 @@ function createWindow(): void {
     event.preventDefault()
     const { pathname, searchParams } = new URL(url)
     if (pathname === '/connect') {
-      const candidate = normalizePlatformOrigin(searchParams.get('platformUrl') ?? '')
+      const raw = searchParams.get('platformUrl') ?? ''
+      const candidate = normalizePlatformOrigin(raw)
       if (candidate) {
         savePlatformUrl(candidate)
+        // Switching address counts as a fresh connect: failure lands on the address page.
+        connected = false
         connectTo(candidate)
         return
       }
-    } else if (pathname === '/retry') {
-      const platformUrl = resolvePlatformUrl() ?? DEFAULT_URL
-      savePlatformUrl(platformUrl)
-      connectTo(platformUrl)
+      showAddress(raw || DEFAULT_URL)
       return
     }
-    loadLocalPage(wc, '/address')
+    if (pathname === '/retry') {
+      if (currentOrigin) {
+        connectTo(currentOrigin)
+        return
+      }
+      showAddress(DEFAULT_URL)
+      return
+    }
+    showAddress()
   })
 
-  const platformUrl = resolvePlatformUrl()
-  if (platformUrl) {
-    savePlatformUrl(platformUrl)
-    connectTo(platformUrl)
+  if (currentOrigin) {
+    savePlatformUrl(currentOrigin)
+    connectTo(currentOrigin)
   } else {
-    loadLocalPage(wc, '/address')
+    showAddress(DEFAULT_URL)
   }
 
   mainWindow.on('close', () => {
@@ -134,8 +159,10 @@ if (!shouldTakeSingleInstanceLock(app.requestSingleInstanceLock())) {
   app.whenReady().then(() => {
     // Serve the shell-local pages over the privileged local scheme.
     protocol.handle(LOCAL_SCHEME, (request) => {
-      const { pathname } = new URL(request.url)
-      return new Response(localPageHtml(pathname), {
+      const url = new URL(request.url)
+      const value = url.searchParams.get('value') ?? undefined
+      const failed = url.searchParams.get('failed') === '1'
+      return new Response(localPageHtml(url.pathname, value, failed), {
         status: 200,
         headers: { 'content-type': 'text/html; charset=utf-8' },
       })

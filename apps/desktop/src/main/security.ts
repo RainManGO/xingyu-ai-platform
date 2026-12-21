@@ -3,8 +3,19 @@ import { LOCAL_ORIGIN } from './pages.js'
 import { isAllowedExternal, isAllowedNavigation, isPermissionAllowed } from './pure.mjs'
 
 /** Load a shell-local page served by the privileged xingyu-local scheme. */
-export function loadLocalPage(webContents: WebContents, pathname: string): void {
-  void webContents.loadURL(`${LOCAL_ORIGIN}${pathname.startsWith('/') ? pathname : `/${pathname}`}`)
+export function loadLocalPage(
+  webContents: WebContents,
+  pathname: string,
+  prefill?: string,
+  failed?: boolean,
+): void {
+  const path = pathname.startsWith('/') ? pathname : `/${pathname}`
+  const params = new URLSearchParams()
+  if (prefill !== undefined) params.set('value', prefill)
+  if (failed) params.set('failed', '1')
+  const qs = params.toString()
+  const query = qs ? `?${qs}` : ''
+  void webContents.loadURL(`${LOCAL_ORIGIN}${path}${query}`)
 }
 
 /** Allow only http/https/mailto/tel to be handed to the OS; reject file/javascript/data. */
