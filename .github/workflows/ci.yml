@@ -114,6 +114,8 @@ jobs:
                                      -c "ALTER ROLE xingyu_app PASSWORD 'ci-test-password';"
       - name: Migrate database
         # W1 仅初始化角色/扩展（init-db.sql）；W2 接 prisma migrate deploy / 手写 RLS 迁移。
+        # W1 的 RLS 集成测试在 public.audit_events 不存在时显式 skip（不伪装通过）；
+        # W2 落 C4 手写迁移后CI 设 REQUIRE_RLS_TESTS=1 强制真跑，skip 即失败。
         run: |
           echo "W1: migrations pending (W2 will run prisma migrate deploy)"
       - run: pnpm -r test
