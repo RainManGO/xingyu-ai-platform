@@ -30,7 +30,7 @@
 ### 1.2 W2 合入后（run `50764753264`，head `e00fbf88`，PR #164 合并 `bd4bc9d`）
 
 - 全部 check SUCCESS：DCO sign-off / gitleaks / License allowlist / desktop build check / **lint·typecheck·test·build（quality）**。
-- quality 日志汇总（`gh run view 50764753264 --log` 核对原文）：apps/api 8 files **47 passed**（含 rls 10 / api 5 / queue 5 / seed 4 集成）；desktop **10 pass / 0 skipped**（合并前 head 计数；`fc2065f` 后为 **28**：security 10 + pages 8 + state 10，本地实跑 28 pass / 0 skipped，见 §8）；app-sdk 2 files **21 passed**（headers.spec + context.integration 9）；generator-core 5 files **27 passed**；ui 2 files **49 passed**；web-dev 1 file **3 passed**；web-portal 2 files **9 passed**。**全量 0 skip**（`REQUIRE_RLS_TESTS/REQUIRE_QUEUE_TESTS/REQUIRE_APP_SDK_TESTS/REQUIRE_SEED_TESTS/REQUIRE_API_TESTS=1` 生效，skip 即失败）。
+- quality 日志汇总（`gh run view 50764753264 --log` 核对原文）：apps/api 8 files **47 passed**（含 rls 10 / api 5 / queue 5 / seed 4 集成）；desktop **10 pass / 0 skipped**（合并前 head 计数；`fc2065f` 后为 **28**：security 10 + pages 8 + state 10，本地实跑 28 pass / 0 skipped，见 §8）；app-sdk 2 files **21 passed**（headers.spec + context.integration 9）；generator-core 5 files **27 passed**；ui 2 files **49 passed**；web-dev 1 file **3 passed**；web-portal 2 files **9 passed**。**全量 0 skip**（**历史：W2 第一批计数；PR #165 合并后最新计数以 §9 为准**）（`REQUIRE_RLS_TESTS/REQUIRE_QUEUE_TESTS/REQUIRE_APP_SDK_TESTS/REQUIRE_SEED_TESTS/REQUIRE_API_TESTS=1` 生效，skip 即失败）。
 - CI 步骤实测：`init-db.sql`（含 `GRANT CREATE ON DATABASE`、`ALTER SCHEMA public OWNER TO xingyu_migrator`、sdk RLS 角色）→ `prisma migrate deploy` ×2（幂等）→ Q14 fixture → 独立 `xingyu_seed_test` 库建库+迁移 → 全量 test → build。
 
 ## 2. S0–S12 逐项结果（W2 合入后状态）
@@ -95,10 +95,12 @@ W1 现状（main `ec7d34e9`）：`apps/api/test/rls.integration.spec.ts` 只有 
 ## 7. 纳入的材料（2026-12-21 PM 转来，已纳入 W1/W2 计划）
 
 - **曹操《W2 架构澄清》**（`chat-scratch/e08d693da710036d21cf3b4f23395d5f/w2-arch-clarifications.md`）：§1 outbox/队列写入顺序与幂等、§2 sandbox-runner 一次 TestRun 步骤与不注入清单、§3 模板镜像/templateVersion 与 `--network none`、§4 网关签名头与 C7 §3 写接口路径、§5 PageRenderer 两处偏差。已逐节映射为 W2 测试项，见 `docs/qa/w2-test-plan.md` §4–§7；冲突以契约为准（澄清文件 §0 规则）。
-- **大乔《出差申请单端到端验收用例清单》v0.4**（`docs/acceptance-trip-request.md`，70 新 + 31 引用，映射 E1–E21 / PRD §5.4-27 / W3/W4 门禁）：作为 W3/W4 门禁**唯一用例集**；`docs/qa/w2-e2e-cases.md`（K01–K08 + G01–G03）是其 K/G 编号的可执行草稿。Q-01（仅 dev.* 访问 `/portal/*` → NoAccess）、Q-02（K03 用现有 admin 覆盖，不新增 demo 账号）按裁定执行。
+- **大乔《出差申请单端到端验收用例清单》v0.4**（`docs/acceptance-trip-request.md`，71 新 + 31 引用（v0.4；TRIP-07），映射 E1–E21 / PRD §5.4-27 / W3/W4 门禁）：作为 W3/W4 门禁**唯一用例集**；`docs/qa/w2-e2e-cases.md`（K01–K08 + G01–G03）是其 K/G 编号的可执行草稿。Q-01（仅 dev.* 访问 `/portal/*` → NoAccess）、Q-02（K03 用现有 admin 覆盖，不新增 demo 账号）按裁定执行。
 - **`docs/copy-guide.md`**（22 错误码文案 + 字段级文案）：UI 层错误/文案断言直接取该文件 §2/§3，不自行编造（见 `docs/qa/w2-test-plan.md` §7）。
 
 ## 8. 本地临时 PG15 实跑（2026-12-21，对应 S5/S11 及验收脚本）
+
+> 历史说明：本节为 W2 第一批（HEAD `7ce2229`）实跑计数；PR #165 合并后最新计数与实跑见 §9。
 
 - 环境：Node v22.16.0 / pnpm 10.13.1 / 本地临时 PostgreSQL 15.12（独立 data dir，端口 55432，执行后已停止并清理）；Docker daemon 不可用。
 - 执行位置：HEAD `7ce2229` 的干净 worktree（主工作树含其他 worker 未提交改动，未触碰），命令 `bash scripts/qa/acceptance.sh`（Issue #152 交付物，可重复执行，逐步 PASS/FAIL/SKIP 汇总 + exit code）。
@@ -117,7 +119,7 @@ W1 现状（main `ec7d34e9`）：`apps/api/test/rls.integration.spec.ts` 只有 
 
 - PR #165 **已合并**（merge `a51f7c2`，head `94ef820`）；CI run **`50773619058`** 5/5 全绿；#142 / #152 已关闭。
 - 新增/变更：后羿 outbox F-01/F-02 + Q-01..Q-09（`apps/api/src/worker.ts`、`queue/invalid-payload-audit.ts`、compose worker/sandbox-runner/deploy-runner）、W1-16 runner 骨架（`runner.ts` + `runner/`）、鲁班/小乔前端测试与 UI 组件、张良桌面 5xx→错误页。
-- 测试计数（CI run 50773619058 与本地 `689c796` `bash scripts/qa/acceptance.sh` 一致，`REQUIRE_*=1` 0 skip）：apps/api **117**（10 files：queue.integration 15、queue.spec 10、rls 10、runner 16、runner-docker 37、errors 9、auth-files 6、seed.integration 4、seed.spec 5、api 5）；desktop **34**；app-sdk 21；generator-core 27；ui **53**（3 files）；web-dev **15**（3 files）；web-portal **18**（3 files）；模板 critical/business 6。迁移 ×2 幂等、Q14 夹具、独立种子库、demo:reset 全部 PASS。
+- 测试计数（CI run 50773619058 与本地 `689c796` `bash scripts/qa/acceptance.sh` 一致，`REQUIRE_*=1` 0 skip；**PR #165 合并后最新计数**）：apps/api **117**（10 files：queue.integration 15、queue.spec 10、rls 10、runner 16、runner-docker 37、errors 9、auth-files 6、seed.integration 4、seed.spec 5、api 5）；desktop **40**（当前 main `77f7bcb` 后本地 40/40；CI run 50773619058 head `94ef820` 为 34，差异 6 条来自 `77f7bcb` 新增 `artifact.test.mjs`）；app-sdk 21；generator-core 27；ui **53**（3 files）；web-dev **15**（3 files）；web-portal **18**（3 files）；模板 critical/business 6。迁移 ×2 幂等、Q14 夹具、独立种子库、demo:reset 全部 PASS。
 - e2e：`scripts/qa/e2e.sh` exit 0，PASS 5（平台基线 P01–P05）/ FAIL 0 / SKIP 11（K/G 路由未实装）。
-- 仍未验证（不变）：Docker daemon 不可用 → Compose/Caddy 运行期、`docker/Dockerfile.api` 仍 W1 占位、模板镜像离线构建；桌面双平台打包（W3）；OpenAPI / `gen:types`；K01–K08 + G01–G03 e2e；负向 CI 门禁（`docs/qa/ci-negative-gates.md`）。
+- 仍未验证（不变）：Docker daemon 不可用 → Compose/Caddy 运行期、`docker/Dockerfile.api` 仍 W1 占位、模板镜像离线构建；runner 骨架已随 `a51f7c2` 落库但执行 handler 未实装、未实跑；桌面双平台打包（W3）；OpenAPI / `gen:types`；K01–K08 + G01–G03 e2e；负向 CI 门禁（`docs/qa/ci-negative-gates.md`）。
 - 明细见 `docs/qa/w2-test-plan.md` §12、`docs/qa/queue-outbox-gaps.md` §4、`docs/qa/w2-acceptance-report.md` §1/§4。
