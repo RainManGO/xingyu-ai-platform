@@ -361,6 +361,67 @@ export class FilesService {
     });
   }
 
+  /** 管理端只读文件列表：复用对象访问规则，仅返回当前用户可访问的非删除文件。 */
+  async listAccessible(
+    auth: AuthContext,
+    query: { limit?: unknown; cursor?: unknown },
+  ): Promise<{ items: FileDto[]; nextCursor: string | null }> {
+    const page = parsePageQuery(query ?? {});
+    return this.db.withUserContext(auth, async (client) => {
+      const auditRead = auth.permissions.includes('platform.audit.read');
+      const tripRead = hasAny(auth, [
+        'trip.request.create',
+        'trip.request.approve',
+        'trip.request.reject',
+        'trip.request.read_all',
+      ]);
+      const devAny = auth.permissions.some((p) => p.startsWith('dev.'));
+      const params: unknown[] = [auth.tenantId, auth.userId, auditRead, tripRead, devAny];
+      const conditions = [
+        'f.tenant_id = $1',
+        'f.deleted_at IS NULL',
+        `(
+          ((f.ref_type IS NULL OR f.ref_id IS NULL) AND (f.uploaded_by = $2 OR $3::boolean))
+          OR (f.ref_type = 'trip_request' AND $4::boolean)
+          OR (f.ref_type = 'dev_session' AND $5::boolean AND ($3::boolean OR EXISTS (
+                SELECT 1 FROM dev_sessions ds WHERE ds.id = f.ref_id AND ds.created_by = $2)))
+          OR (f.ref_type = 'design_plan' AND $5::boolean AND ($3::boolean OR EXISTS (
+                SELECT 1 FROM design_plans p JOIN dev_sessions ds ON ds.id = p.session_id
+                WHERE p.id = f.ref_id AND ds.created_by = $2)))
+          OR (f.ref_type = 'test_report' AND $5::boolean AND ($3::boolean OR EXISTS (
+                SELECT 1 FROM test_reports r JOIN test_runs t ON t.id = r.test_run_id
+                JOIN dev_sessions ds ON ds.id = t.session_id
+                WHERE r.id = f.ref_id AND ds.created_by = $2)))
+        )`,
+      ];
+      if (page.cursor) {
+        params.push(page.cursor.createdAt, page.cursor.id);
+        conditions.push(
+          `(f.created_at, f.id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`,
+        );
+      }
+      params.push(page.limit + 1);
+      const { rows } = await client.query<FileRow & { created_at_cursor: string }>(
+        `SELECT f.id, f.tenant_id, f.root_id, f.storage_key, f.storage_backend, f.name, f.mime, f.size,
+                f.version, f.parent_file_id, f.ref_type, f.ref_id, f.uploaded_by, f.status::text AS status,
+                f.created_at, f.deleted_at,
+                to_char(f.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_cursor
+         FROM file_objects f
+         WHERE ${conditions.join(' AND ')}
+         ORDER BY f.created_at DESC, f.id DESC
+         LIMIT $${params.length}`,
+        params,
+      );
+      const hasMore = rows.length > page.limit;
+      const pageRows = hasMore ? rows.slice(0, page.limit) : rows;
+      const last = pageRows[pageRows.length - 1];
+      return {
+        items: pageRows.map(toDto),
+        nextCursor: hasMore && last ? encodeCursor(last.created_at_cursor, last.id) : null,
+      };
+    });
+  }
+
   async download(auth: AuthContext, rawId: string): Promise<{ file: FileDto; streamPath: string }> {
     if (!UUID_RE.test(rawId)) throw new ApiError('not_found');
     const result = await this.db.withUserContext(auth, async (client) => {

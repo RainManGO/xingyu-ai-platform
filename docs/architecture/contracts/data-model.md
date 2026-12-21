@@ -1,7 +1,7 @@
 # C8 · 数据模型与枚举定稿（W1-09）
 
 - owner：曹操 + 后羿（review：盾山；W1-10 签字）
-- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**；契约变更记录见 §7（1 条：C8-2026-12-21-01 `action_confirmations` 增 `params` / `summary`）
 - 落点：`docs/architecture/contracts/data-model.md`；Prisma 基线：`apps/api/prisma/schema.prisma`；手写 SQL 迁移：`apps/api/prisma/migrations/`（平台自身迁移，不与应用迁移 `app_schema_migrations` 混）
 - 对齐：`docs/architecture.md` v1.0（W1-10 定稿冻结） §4.2 / §9 / §10；`docs/prd.md` v1.3 §10
 
@@ -114,6 +114,8 @@
 | `user_id` | uuid not null | 发起确认的用户（核销时必须等于当前用户） |
 | `capability_key` | text not null | 动作对应能力 key |
 | `params_hash` | text not null | `sha256_hex(canonicalJson(params))`（C3 §4.1） |
+| `params` | jsonb not null default `'{}'` | 服务端生成的 prepare 参数快照（C8-2026-12-21-01；execute 从本列读取并调 tool，不接受客户端改参；`comment` 不入本列 / 不入 `params_hash`，见 C7 §3） |
+| `summary` | text not null default `''` | 服务端生成的确认摘要（弹窗展示用；C8-2026-12-21-01） |
 | `status` | enum `ActionConfirmationStatus`: `pending \| used \| expired` | 一次性；`pending → used`（成功调用后同事务核销）或 `pending → expired` |
 | `expires_at` | timestamptz not null | 默认 `created_at + interval '5 minutes'`（PRD v1.3 F5；PM 2026-12-20 裁定）；过期 → 不可用（`expired`） |
 | `created_at` | timestamptz not null | — |
@@ -190,3 +192,10 @@
 7. `action_confirmations`：过期/已使用/参数 hash 不符/非本人 均不可用；成功调用后同事务 `used`；`idempotency_keys` 同 `(tenant_id, key)` 二次插入冲突、同 key 不同 request_hash 拒绝。
 8. `test_reports.content_hash` = 原始 report.json 字节 sha256（单测固定样例）；`test_runs.report_id` 与 report 行同事务写入；`dev.sandbox.failed` 审计 `params.reason` ∈ 9 枚举。
 9. `code_reviews.acting_role`、`dev_confirmations.acting_role` 写入并同步审计 `params.actingRole`；均不在唯一键中。
+10. `action_confirmations.params` / `summary`（C8-2026-12-21-01）：prepare 写入 `params`（与 `params_hash` 自洽）与 `summary`；execute 从 `params` 读取调 tool，客户端 body 仅 `confirmationId` + 可选 `comment`（C7 §3）。
+
+## 7. 变更记录
+
+| 编号 | 日期 | 条款 | 原因 | 影响方 |
+|---|---|---|---|---|
+| C8-2026-12-21-01 | 2026-12-21 | §2.8 `action_confirmations` 增列 `params jsonb not null default '{}'`、`summary text not null default ''` | W3 门户动作确认实装（PR #166）：`execute` 只能从服务端存值读取 `params` 调 tool（F5「不接受客户端改参」），并需服务端生成摘要展示；原表仅有 `params_hash` 无原始 `params` | 平台迁移 `20261221000200_action_confirmation_params`（加法：`ADD COLUMN IF NOT EXISTS ... NOT NULL DEFAULT`，对存量行安全）；Prisma `schema.prisma` `ActionConfirmation`；`apps/api` portal actions 服务；不影响应用迁移白名单（C4 只管 `app_<key>` schema）与 RLS（沿用 `action_confirmations` 租户策略） |

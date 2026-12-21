@@ -11,7 +11,7 @@
     }
   },
   "scripts": {
-    "gen:types": "openapi-typescript http://localhost:8080/api/openapi.json -o src/openapi.d.ts",
+    "gen:types": "pnpm -w gen:types",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint \"src/**/*.ts\""

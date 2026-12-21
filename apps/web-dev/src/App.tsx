@@ -5,7 +5,7 @@ import { Layout } from './Layout';
 import { HomePage } from './pages/HomePage';
 import { SessionDetailPage } from './pages/SessionDetailPage';
 import {
-  AppsPage, AppDetailPage, AdminUsersPage, AdminCapabilitiesPage,
+  AppsPage, AppDetailPage, AdminUsersPage, AdminRolesPage, AdminCapabilitiesPage,
   AdminAuditPage, AdminSessionsPage, AdminTodosPage, AdminFilesPage, SettingsPage,
 } from './pages/AdminPages';
 
@@ -21,7 +21,7 @@ export default function App() {
           <Route path="/apps" element={<AppsPage />} />
           <Route path="/apps/:key" element={<AppDetailPage />} />
           <Route path="/admin/users" element={<AdminUsersPage />} />
-          <Route path="/admin/roles" element={<AdminUsersPage />} />
+          <Route path="/admin/roles" element={<AdminRolesPage />} />
           <Route path="/admin/capabilities" element={<AdminCapabilitiesPage />} />
           <Route path="/admin/audit" element={<AdminAuditPage />} />
           <Route path="/admin/sessions" element={<AdminSessionsPage />} />

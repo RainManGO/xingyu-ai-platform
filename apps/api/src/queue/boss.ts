@@ -10,14 +10,23 @@ import { ALL_QUEUES, type QueueConfig, type QueueDefinition } from './queues';
  */
 export const PG_BOSS_SCHEMA = 'pgboss';
 
+const bossSchemas = new WeakMap<object, string>();
+
+export function schemaOfBoss(boss: PgBoss | undefined): string {
+  const schema = boss ? bossSchemas.get(boss) : undefined;
+  return schema && /^[a-z_][a-z0-9_]*$/.test(schema) ? schema : PG_BOSS_SCHEMA;
+}
+
 export function createPgBoss(connectionString: string, schema: string = PG_BOSS_SCHEMA): PgBoss {
   // schema 由平台迁移创建并授权（澄清 §1.6）；运行期角色无 CREATE DATABASE，避免 pg-boss 自建 schema。
-  return new PgBoss({
+  const boss = new PgBoss({
     connectionString,
     schema,
     application_name: 'xingyu-queue',
     createSchema: false,
   });
+  bossSchemas.set(boss, schema);
+  return boss;
 }
 
 export async function ensureQueues(
