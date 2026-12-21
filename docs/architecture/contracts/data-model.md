@@ -1,9 +1,9 @@
 # C8 · 数据模型与枚举定稿（W1-09）
 
 - owner：曹操 + 后羿（review：盾山；W1-10 签字）
-- 状态：W1 草稿（待周五 W1-10 冻结）
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**
 - 落点：`docs/architecture/contracts/data-model.md`；Prisma 基线：`apps/api/prisma/schema.prisma`；手写 SQL 迁移：`apps/api/prisma/migrations/`（平台自身迁移，不与应用迁移 `app_schema_migrations` 混）
-- 对齐：`docs/architecture.md` v1.0-draft.5 §4.2 / §9 / §10；`docs/prd.md` v1.3 §10
+- 对齐：`docs/architecture.md` v1.0（W1-10 定稿冻结） §4.2 / §9 / §10；`docs/prd.md` v1.3 §10
 
 ## 1. 表清单（P1，**共 29 张新建/改造平台表（含 `idempotency_keys`）** + 1 视图 + 2 张应用自有表）
 
@@ -160,7 +160,7 @@
 | `ActionConfirmationStatus` | `pending \| used \| expired` |
 | `AuditResult` | `success \| failure` |
 
-> 状态机允许的 `DevSessionState` 转移、部署状态转移、动作/护栏矩阵：以 `docs/architecture.md` v1.0-draft.5 **§8.1（状态机）/ §8.2（部署）/ §6.2（RLS）**为准，不在本文件重复。
+> 状态机允许的 `DevSessionState` 转移、部署状态转移、动作/护栏矩阵：以 `docs/architecture.md` v1.0（W1-10 定稿冻结） **§8.1（状态机）/ §8.2（部署）/ §6.2（RLS）**为准，不在本文件重复。
 
 ## 4. 索引与约束（必建）
 

@@ -1,7 +1,7 @@
 # W1-04 · 线框 DSL 定稿（4 类固定页面 + 块/组件白名单）
 
 - owner：小乔 + 鲁班 + 曹操（W1-10 三方确认）
-- 状态：**W1 草稿（2026-12-20 会前评审意见已并入：鲁班 4 P0 + 2 P1；小乔 2 阻断 + 6 建议 / 大乔 2 阻断 + PM 口径；待周五 W1-10 逐条确认冻结）**
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**（2026-12-20 会前评审意见已并入：鲁班 4 P0 + 2 P1；小乔 2 阻断 + 6 建议 / 大乔 2 阻断 + PM 口径）
 - 落点：`docs/architecture/contracts/wireframe-dsl.md`；Zod：`packages/generator-core/src/schema.ts`；渲染器：`packages/ui` 的 `PageRenderer`（从 `apps/web` 移入，ADR-11；只读；供 web-portal 应用页壳与模板共用）
 - 正样例：`examples/wireframe-trip.json`（出差申请单：3 页 + 待审批 list + action-dialog）；配套 Spec 样例：`examples/module-spec-trip.json`
 

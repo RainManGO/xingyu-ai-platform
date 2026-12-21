@@ -1,7 +1,7 @@
 # C2 · 网关 → 应用上下文 + `@xingyu/app-sdk` 接口 + 内部 tool 协议（W1-02）
 
 - owner：曹操 + 后羿（review，W1-10 签字）
-- 状态：W1 草稿（待周五 W1-10 冻结）
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**
 - 落点：`docs/architecture/contracts/gateway-app-sdk.md`；类型：`packages/app-sdk/src/types.ts`；测试向量：`packages/app-sdk/test/headers.spec.ts`
 
 ## 1. 网关 → 应用请求头（仅内部网络 `xingyu-apps`）
