@@ -43,7 +43,7 @@
 
 ## 6. 认证、授权与网关边界
 
-- 认证：本地账号（argon2id）+ Cookie 会话 `xingyu_session`（HttpOnly / Secure / SameSite=Lax / Path=/）；写方法校验 `X-CSRF-Token`，失败 403 `csrf_failed`；未登录 HTML 请求 302 `/login?next=<原路径>`（`next` 必须相对路径，`/` 开头且非 `//`），API 请求 401 `unauthorized`。
+- 认证：本地账号（Node 内置 scrypt；P1 偏差记录见 PRD F1，PRD 原写 argon2id）+ Cookie 会话 `xingyu_session`（HttpOnly / Secure / SameSite=Lax / Path=/）；写方法校验 `X-CSRF-Token`，失败 403 `csrf_failed`；未登录 HTML 请求 302 `/login?next=<原路径>`（`next` 必须相对路径，`/` 开头且非 `//`），API 请求 401 `unauthorized`。
 - 授权：24 权限码 / 5 角色种子（C3 §3）；**每请求从 DB 加载权限**（不做长缓存），撤权立即生效；数据范围由业务规则 + RLS 双重实现；P1 单部门模型（`users.department_id`），不支持跨部门兼职。
 - 网关（`/app/:appKey/*`）：先**剥离**客户端传入的 `X-Xingyu-*`（大小写不敏感）、`Cookie`、`Authorization`，再附加平台签发的上下文头并签名；`X-Xingyu-Timestamp` ±60s；应用只接受有效签名请求（`/healthz` 除外），验签必须校验 canonical 首行 == 自身 `appKey`；`/app/:appKey/internal/*` 外部一律 404。
 - 派生密钥：`appSecret = lower_hex_hmac_sha256(key = GATEWAY_MASTER_SECRET, msg = "xingyu-gateway-v1:" + appKey)`；`canonical = "<appKey>\n<timestamp>\n<requestId>\n<userId>\n<tenantId>\n<permissions>"`；`signature = lower_hex_hmac_sha256(key = appSecret, msg = UTF-8(canonical))`；`appSecret` 作 HMAC key 用 64 字符 ASCII 字节（**禁止先 hex 解码**）。
@@ -93,6 +93,6 @@
 ## 11. 提交、PR 与文档基线
 
 - DCO：`git commit -s`；1–2 maintainer review；PR 走 CI（`dco` / `secrets` / `licenses` / `quality` / `desktop-package`）。
-- 文档基线：`docs/prd.md` v1.3（唯一需求基线，含 E1–E21，974 行 / md5 `6f4bb47e…`）、`docs/architecture.md` v1.0-draft.5（md5 `f7ae470d…`）、`docs/development.md` 最终稿（848 行 / md5 `7d9d83d5…`）；契约为 `docs/architecture/contracts/`（C1–C8 + wireframe-dsl，W1 冻结）。
+- 文档基线：`docs/prd.md` v1.3（唯一需求基线，含 E1–E21，974 行 / md5 `40ea8cb2…`）、`docs/architecture.md` v1.0（2026-12-21 定稿冻结，md5 以当前文件为准）、`docs/development.md` 最终稿（md5 以当前文件为准）；契约为 `docs/architecture/contracts/`（C1–C8 + wireframe-dsl，W1 冻结）。
 - 改行为或对外接口时同步更新对应文档与 [`CHANGELOG.md`](../CHANGELOG.md)；术语与口径以已冻结契约为准，发现冲突在 PR / issue 里指出，不各自改口径。
 - 部署与运维见 [`deploy.md`](deploy.md)；能力接入见 [`capability-guide.md`](capability-guide.md)。

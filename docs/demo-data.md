@@ -1,6 +1,6 @@
 # 演示数据与重置说明（OS3 · demo-data）
 
-> 状态：**W2 草案 v0.4**（2026-12-21，大乔；v0.4 同步 templateVersion 口径：当前实际模板版本，固定 fixture 不变）。依据：PRD v1.3 §5.2 / §7.1 OS3、`docs/architecture/contracts/permissions-roles.md`（C3 §3）、`docs/architecture/contracts/data-model.md`、`docs/architecture.md` §12.5、`docs/development.md` §2 / §5.3 / §9.6。
+> 状态：**W2 草案 v0.5**（2026-12-21，大乔；v0.5 同步密码哈希为 Node 内置 scrypt，见 PRD F1 P1 偏差记录）。依据：PRD v1.3 §5.2 / §7.1 OS3、`docs/architecture/contracts/permissions-roles.md`（C3 §3）、`docs/architecture/contracts/data-model.md`、`docs/architecture.md` §12.5、`docs/development.md` §2 / §5.3 / §9.6。
 > **与 W1-22 对齐状态**：W1-22 种子骨架已落库（`apps/api/prisma/seed.ts`、`apps/api/scripts/demo-reset.ts`、根 `pnpm demo:reset`，commit `8930f96` / `e4ee537`）；§7 核对清单仍待逐项实跑后回填（示例应用 / 应用业务数据 / 待办通知样例以实际实现为准）。
 
 ## 1. 目的与原则
@@ -21,7 +21,7 @@
 | 申请人 | `employee@example.local`（建议，待 W1-22 定） | `employee` | 部门 A | `/portal/` | 提交 / 查看 / 撤回自己的出差申请；门户「我想看我的出差申请」 |
 | 审批人 | `approver@example.local`（建议，待 W1-22 定） | `approver` | 部门 A（部门负责人） | `/portal/` | 待我审批；门户「通过一下这张出差申请」→ `confirm_action` |
 
-- 口令：**只经 env 提供**（`DEMO_ADMIN_PASSWORD` 等；`prisma/seed.ts` 读 env，缺省取 `.env.example` 的本地占位；仓库不写真实口令）；以 argon2id 哈希入库。
+- 口令：**只经 env 提供**（`DEMO_ADMIN_PASSWORD` 等；`prisma/seed.ts` 读 env，缺省取 `.env.example` 的本地占位；仓库不写真实口令）；以 Node 内置 scrypt 哈希入库（`apps/api/src/common/auth/password.ts`，格式 `scrypt$N$r$p$salt$hash`；P1 偏差记录见 PRD F1：PRD 原写 argon2id，因 lockfile 冻结以 Node 内置 scrypt 实现，W3 评估 argon2id）。
 - 部门：2 个（建议名称「产品部」= 部门 A、`市场部` = 部门 B；最终名称待 W1-22 定）；P1 单部门模型（`users.department_id`），不做跨部门兼职。
 - 跨部门用例 K03 的「B 部门审批人」：**不新增 demo 账号**（PM 2026-12-21 裁定 Q-02）——用现有 `admin`（部门 B、`read_all`、跨部门按 404 语义）直连部门 A 申请详情 → 404 / 列表 0 行；盾山 e2e 如需独立测试账号，放 `tests/e2e` 测试夹具 / 独立测试种子，不进 demo 账号列表。
 
@@ -146,3 +146,4 @@
 | 2026-12-21 | v0.2 | Q-02 已裁定（K03 用 `admin` 覆盖，不新增 demo 账号；e2e 测试账号放测试夹具 / 独立测试种子） |
 | 2026-12-21 | v0.3 | L-02 已裁定（方案 B）：§2.2 增审批授权口径说明；§6 TRIP-01..06 → TRIP-01..07（TRIP-07 需夹具 `approver2`）；§7 增第 10 项 |
 | 2026-12-21 | v0.4 | templateVersion 口径：示例应用取当前实际模板版本（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`），固定 2 文件 fixture `0.1.0+sha256.a4d54d27d0f1` 仅作测试向量；W1-22 落库状态同步 |
+| 2026-12-21 | v0.5 | 密码哈希同步 PM 2026-12-21 裁决 / PRD F1：Node 内置 scrypt（`scrypt$N$r$p$salt$hash`），argon2id 记 P1 偏差、W3 评估 |

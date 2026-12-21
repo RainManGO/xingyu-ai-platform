@@ -461,7 +461,7 @@ stateDiagram-v2
 
 | 功能域 | 编号 | 功能名 | 迭代 | 需求要点 | 验收 |
 |---|---|---|---|---|---|
-| 基座 | F1 | 租户与身份权限 | P1 | 多租户（首期单租户部署，字段与 RLS 先留好）；用户 / 角色 / 权限 / 会话；本地账号密码会话（argon2id），OIDC / IdP 后置 P3；登录 / 退出 / `/me`；Cookie `HttpOnly/Secure/SameSite=Lax` + CSRF；服务端权威鉴权；RLS（`xingyu_app` 非表 owner，事务内 `set_config`）；新增开发链路角色与权限点（§2.5） | 撤销权限后缓存刷新即拒绝；越权测试通过；跨租户查询 0 行 |
+| 基座 | F1 | 租户与身份权限 | P1 | 多租户（首期单租户部署，字段与 RLS 先留好）；用户 / 角色 / 权限 / 会话；本地账号密码会话（scrypt（P1 偏差记录：PRD 原写 argon2id，因 lockfile 冻结以 Node 内置 scrypt 实现，前缀 scrypt$ 支持后续平滑迁移；W3 评估 argon2id）），OIDC / IdP 后置 P3；登录 / 退出 / `/me`；Cookie `HttpOnly/Secure/SameSite=Lax` + CSRF；服务端权威鉴权；RLS（`xingyu_app` 非表 owner，事务内 `set_config`）；新增开发链路角色与权限点（§2.5） | 撤销权限后缓存刷新即拒绝；越权测试通过；跨租户查询 0 行 |
 | 基座 | F3 | 能力注册表 | P1 | `page`/`tool` 两类能力；key / 名称 / 描述 / 示例 / 输入输出 schema / 权限码 / 绑定 / 版本；发布 / 下线；别名（确定性快路径）；能力管理 API（admin）；**应用部署成功并发布后其能力自动写入本表**（手工登记仅作补充 / 种子）；**出差申请不得为门户开特例** | 每个能力仅一个 published；未发布 / 无权限能力不可见不可执行；第二个模块走同一套表即可被门户识别 |
 | 基座 | F6 | 审计 | P1 | append-only `audit_events`；记录 actor、request_id、event_type、capability、脱敏参数、before / after、结果；应用角色只 INSERT / SELECT；管理端查询（`platform.audit.read`）；**覆盖 AI 开发链路全部确认 / 驳回 / 部署事件（绑定版本与 hash）** | 每次写操作 / 动作 / 路由 / 部署 / 确认可追溯；审计完整率 100% |
 | 基座 | F7 | 管理后台 | P1 | **归属开发端**（§1 端规划，`/dev/*`；桌面端 Electron 壳同用开发端入口）；**P1-M：只读最小页**——应用 / 部署日志、能力列表、审计查询、开发会话列表、AI 开发流程列表与待确认待办、**待确认单改派（留痕）**；编辑 / 复杂筛选 / 完整管理页顺延 P1.5 | 只读页按 `/me.permissions` 控制显隐，服务端仍兜底；无权限访问管理接口 403；应用 / 部署日志、能力列表、审计查询、开发会话列表可查 |
