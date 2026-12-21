@@ -2,7 +2,7 @@
 
 本文件记录星宇AI 开发平台的重要变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本（SemVer）](https://semver.org/lang/zh-CN/)。
 
-> 当前状态：开发中（W1 契约冻结 / 脚手架搭建阶段），尚未发布首个可运行版本。首个版本将从 `0.1.0` 起。
+> 当前状态：开发中（W2 · 基座身份 / 对话开发 / 规约 / 应用清单起步阶段），尚未发布首个可运行版本。首个版本将从 `0.1.0` 起。
 
 ## [Unreleased]
 
@@ -17,6 +17,14 @@
   - `README.md`（定位、五段闭环、快速开始、技术栈、文档地图、路线图）
   - `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、`CHANGELOG.md`
   - `docs/deploy.md`（部署与运维）、`docs/dev-standard.md`（开发标准）、`docs/capability-guide.md`（能力接入）、`docs/faq.md`（常见问题）
+- **W2 产品 / 文档草案（大乔，2026-12-21）**
+  - `docs/acceptance-trip-request.md`：出差申请单端到端验收用例清单（70 条新增 + 31 条引用；映射 E1–E21、PRD §5.3 / §5.4、W3 / W4 门禁）
+  - `docs/copy-guide.md`：用户可见文案规范（22 错误码中文文案 + 下一步建议、字段级模板、门户五态、空态 / 登录 / 状态徽标、禁用词）
+  - `docs/demo-data.md`：演示数据与重置说明（OS3；3 账号 / 2 部门 / 24 权限码 / 5 角色 / 7 能力 / 出差申请书签 / 与 W1-22 对齐清单）
+  - `docs/w3-gate-record-template.md`：W3 门禁演练验收记录表模板（W3 末门禁 6 条 → 用例 / 判定证据 / 缺陷登记 / 结论签字）
+  - `docs/user-guide.md`：用户指南（公开文档 A；登录与落地、运行端门户五态与确认框、出差申请、开发端 G1 → 部署分阶段、待办 / 通知 / 文件、权限白话、桌面端、术语小抄）
+  - `docs/architecture-overview.md`：架构总览导读（公开文档 B；五段闭环 → 7 服务拓扑、核心概念速查 / 术语表并入、门户请求生命周期、数据与隔离、版本链与护栏、推荐阅读顺序、ADR-01..12 索引）
+  - `docs/contributor-guide.md`：贡献者上手指引（公开文档 C；能贡献什么、10 分钟本地跑起来（最终态 3 步 + 当前进度如实标注）、仓库地图、开发工作流与 CI 5 job、契约驱动、测试 L0–L8、常见坑、第一个 PR 清单）
 - **品牌资源（Logo A1，2026-12-21 定稿）**
   - `assets/brand/`：图标 / 横向组合 / favicon / 桌面图标（SVG / PNG / ICO）与使用规范 `assets/brand/README.md`
 
@@ -30,5 +38,5 @@
 
 ### 尚未包含（开发中）
 
-- 应用代码、Compose 与 CI（`apps/` 业务代码、`docker-compose.yml`、`scripts/` 脚本、`.github/workflows/ci.yml`、`.github/ISSUE_TEMPLATE/`、`PULL_REQUEST_TEMPLATE.md`）将在 W1–W6 陆续合入；`package.json`、`pnpm-workspace.yaml`、`tsconfig.base.json`、`.env.example` 与目录骨架已随 W1 脚手架落库。
+- 应用功能与运行链路（`apps/` 业务代码、`docker/compose.yml` 可运行编排、`scripts/` 脚本如 `quickstart.sh` / `demo-reset`、`.github/workflows/ci.yml`、`.github/ISSUE_TEMPLATE/`、`PULL_REQUEST_TEMPLATE.md`）将在 W2–W6 陆续合入；W1 已落库 monorepo 骨架、`.env.example`、`docker/`（Caddyfile / Dockerfile.api / compose.yml / init-db.sql 草稿）、契约与 ADR。
 - 首个可运行版本发布时再补 `0.1.0` 条目与日期。

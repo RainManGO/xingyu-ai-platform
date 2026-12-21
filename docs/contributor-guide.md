@@ -1,0 +1,225 @@
+# 贡献者上手指引（contributor-guide）
+
+> 状态：**W2 初版（v0.1）**（2026-12-21，大乔；公开文档 C）。这是一份 **walkthrough**：带你从 clone 到第一个 PR。流程与强制规则见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)，编码规范见 [`dev-standard.md`](dev-standard.md)，实现详解见 [`development.md`](development.md)，全局见 [`architecture-overview.md`](architecture-overview.md)。
+> 诚实声明：平台处于 W2 开发中，文中的「最终态」与「当前进度」分开写；**不写未实现的功能**。核对时间 2026-12-21。
+
+## 1. 你能贡献什么
+
+| 类型 | 例子 | P1 开发期 |
+|---|---|---|
+| 文档与文案 | 错别字、示例修正、空态 / 错误文案对照 `docs/copy-guide.md`、FAQ 条目 | 欢迎 |
+| 契约测试向量 | C2 签名向量、C3 `content_hash` 向量、C5 `report.json` 样例、边界输入 | 欢迎 |
+| Bug 与复现用例 | 带最小复现步骤 / 期望 vs 实际 / 版本信息；越权与安全问题走私密渠道（[`SECURITY.md`](../SECURITY.md)） | 欢迎 |
+| 门户 golden set | `eval/portal_golden.jsonl` 的话语样本与期望五态（≥20 条离线集） | 欢迎（文件 W2–W5 落） |
+| 模板与生成器修复 | `templates/app-base`、`packages/generator-core` 的缺陷修复与小改进 | 欢迎，先开 issue |
+| 前端小修 | 空态、可访问性、样式细节（不改路由与权限口径） | 欢迎 |
+| 契约 / 数据模型 / 权限码变更 | C1–C8、29+1+2 表、24 权限码、22 错误码 | **先开 issue 讨论**，不接受静默修改 |
+| P1 非目标功能 | RAG、向量召回、K8s、SSO、对象存储实现、桌面端签名 / 自动更新等 | 暂不接，见 [`README.md`](../README.md) 路线图 |
+
+## 2. 10 分钟本地跑起来
+
+### 2.1 前提
+
+- 运行平台：Linux + Docker Compose v2（`docker compose version` ≥ 2.20）；主机最低 **4C / 8GB / 40GB SSD**（macOS 可用 Docker Desktop 做本地开发）。
+- 参与开发：Node.js **22** + pnpm **9**（`corepack enable` 即可，`packageManager` 锁定 `pnpm@9.15.9`）。
+
+### 2.2 最终态：3 步（对齐 `README.md` 与 `architecture.md` §12.5）
+
+```bash
+git clone https://github.com/RainManGO/xingyu-ai-platform.git && cd xingyu-ai-platform
+cp .env.example .env          # 可填 LLM_BASE_URL / LLM_MODEL / LLM_API_KEY；留空则门户走降级、F18 走模板
+docker compose up -d          # postgres → migrate（一次性 + 种子）→ api / worker / runners → caddy
+```
+
+浏览器打开 **http://localhost:8080** → 302 `/login` → 用 demo 账号登录（测试数据，账号说明见 [`demo-data.md`](demo-data.md)）。
+
+### 2.3 当前进度（2026-12-21 核对，别踩空）
+
+**已落库**
+
+- monorepo 骨架与 workspace（`apps/api`、`apps/web-dev`、`apps/web-portal`、`apps/desktop`、`packages/{app-sdk,generator-core,ui,api-types}`、`templates/app-base`、`scripts/`、`tests/e2e/`、`eval/`）；
+- `apps/api` 基础：Fastify 启动、健康检查、请求上下文、错误过滤器（22 错误码）、`prisma/schema.prisma`（模型与枚举）、2 个测试文件；
+- 两端前端与桌面端占位骨架、`packages/ui` 的 `PageRenderer` 骨架、`packages/api-types` 类型占位；
+- 文档基线（PRD v1.3、`architecture.md` v1.0-draft.5、`development.md`）、契约 C1–C8 + 线框 DSL、ADR-01..12、OS1–OS8 文档；
+- `.env.example`、`docker/` 草稿（`compose.yml`、`Caddyfile`、`Dockerfile.api`、`init-db.sql`、占位静态页）、`.github/workflows/ci.yml`、`assets/brand/`。
+
+**尚未完成（不要当成已有功能）**
+
+- `docker compose up -d` **尚未实跑验证**：当前 `docker/compose.yml` 是 W1 最小 **5 服务草稿**（postgres / migrate / api / worker / caddy，网络 `xingyu-net`），仅做过 `docker compose config` 语法校验；最终态 7 服务（+ `deploy-runner`、`sandbox-runner`、`xingyu-apps` 网络）在 W2–W5 合入；
+- 种子与脚本：`apps/api/prisma/seed.ts`、`demo-reset`、`scripts/quickstart.sh`、`scripts/demo-reset` 尚未落库，`package.json` 暂无 `demo:reset`；
+- 业务实现：prisma 迁移、RLS 策略、鉴权 / 权限 / 开发链路 / 网关 / 门户 / 部署 / 沙箱尚未实现；`templates/app-base` 只有 `.gitkeep`；`packages/app-sdk`、`packages/generator-core` 只有 `package.json`；`eval/`、`tests/e2e/` 只有 `.gitkeep`；
+- CI：`quality` 的迁移步骤目前是占位（W1 只初始化角色 / 扩展），RLS 集成测试在无表时显式 skip，W2 接迁移后设 `REQUIRE_RLS_TESTS=1` 强制真跑；`desktop-package` 目前只做最小壳 typecheck + build + 图标检查。
+
+**现在就能跑的**（W1 骨架）：
+
+```bash
+corepack enable && pnpm install
+pnpm -r lint          # 目前部分包无 lint 脚本，W2 补最小 eslint
+pnpm -r typecheck
+pnpm -r test          # apps/api：errors.spec.ts + rls.integration.spec.ts（无迁移时显式 skip）
+pnpm -r build
+pnpm --filter @xingyu/desktop build
+```
+
+> 完整平台可运行目标在 W3（最小闭环）；按 3 步跑起的那一刻起，本节的「尚未完成」会随之更新。
+
+## 3. 仓库地图：我想改 X → 去哪个目录
+
+| 我想改 / 我想看 | 目录 / 文件 | 现状（2026-12-21） |
+|---|---|---|
+| 平台 REST、网关、护栏、鉴权 | `apps/api/src/`（`main.ts`、`app.module.ts`、`health.controller.ts`、`common/`） | 骨架（健康检查 + 错误过滤器 + 请求上下文） |
+| 数据模型 / 枚举 / 索引 | `apps/api/prisma/schema.prisma`；迁移、RLS 在 `apps/api/prisma/`（W2 起） | 模型骨架已落；迁移未落 |
+| 后端测试 | `apps/api/test/`（`errors.spec.ts`、`rls.integration.spec.ts`） | 已落 2 个 |
+| 开发端前端（`/dev/*`） | `apps/web-dev/src/`（`App.tsx`、`Layout.tsx`、`api/client.ts`、`pages/`） | 路由与页面骨架 |
+| 运行端前端（`/portal/*`、`/login*`） | `apps/web-portal/src/`（`App.tsx`、`api/client.ts`、`pages/{LoginPage,PortalPages,PortalHome}.tsx`） | 骨架 |
+| 共享组件 / 页面渲染器 | `packages/ui/src/`（`PageRenderer.tsx`、`components.tsx`、`permissions.ts`、`cn.ts`） | 骨架 |
+| 前端 API 类型 | `packages/api-types/src/`（`index.ts`、`openapi.d.ts`） | 占位，待由 OpenAPI 生成 |
+| 桌面端（Electron 壳） | `apps/desktop/src/`（`main/`、`preload/`）、`apps/desktop/README.md`、`electron-builder.yml` | W1 最小壳（加载与交互 W2–W5 补） |
+| 应用 SDK `@xingyu/app-sdk` | `packages/app-sdk/` | 仅 `package.json`（W2 落） |
+| 代码生成器（F20） | `packages/generator-core/` | 仅 `package.json`（W2 落） |
+| 应用模板 | `templates/app-base/` | 仅 `.gitkeep`（W2 落） |
+| Compose、镜像、Caddy、初始化 SQL | `docker/`（`compose.yml`、`Caddyfile`、`Dockerfile.api`、`init-db.sql`、`www/`） | 5 服务草稿，未实跑 |
+| 契约 C1–C8 与示例 | `docs/architecture/contracts/`（`examples/`） | 已落（W1 草稿，待签字冻结） |
+| ADR | `docs/architecture/adr/` | ADR-01..12 已落 |
+| 产品 / 架构 / 开发基线 | `docs/prd.md`、`docs/architecture.md`、`docs/development.md` | 已落，**不要手改**，走变更流程 |
+| 用户文档与公开文档 | `README.md`、`docs/{deploy,dev-standard,capability-guide,faq,user-guide,architecture-overview,contributor-guide,copy-guide,demo-data,acceptance-trip-request,w3-gate-record-template}.md`、`CHANGELOG.md` | 已落 |
+| 脚本（quickstart / demo-reset / 离线镜像） | `scripts/` | 空（W2–W5 落） |
+| 端到端测试 | `tests/e2e/` | 空（W2–W5 落） |
+| 门户 golden set | `eval/portal_golden.jsonl` | 未落 |
+| CI | `.github/workflows/ci.yml` | 草稿（5 个 job） |
+| 品牌资源 | `assets/brand/` | 已落（Logo A1 定稿） |
+
+目录边界规则见 [`dev-standard.md`](dev-standard.md) §2：平台不出现业务特例（零业务硬编码），业务字段 / 能力 / 权限由清单与规约驱动。
+
+## 4. 开发工作流
+
+```text
+issue（描述 / 复现 / 期望） → 分支 feat/<short> 或 fix/<short> → 本地改 → pnpm -r lint / typecheck / test / build
+  → git commit -s（DCO Signed-off-by） → PR 到 main → CI 5 个 job 全绿 → 1–2 名维护者 review → 合并
+```
+
+**提交前本地四条**（与 CI `quality` 对齐）：
+
+```bash
+pnpm -r lint
+pnpm -r typecheck
+pnpm -r test
+pnpm -r build
+```
+
+常用单包命令：
+
+| 命令 | 作用 |
+|---|---|
+| `pnpm --filter @xingyu/api dev` | 本地起 api（`tsx watch src/main.ts`） |
+| `pnpm --filter @xingyu/api test` | 跑 Vitest（`apps/api/test/`） |
+| `pnpm --filter @xingyu/api typecheck` | `tsc --noEmit` |
+| `pnpm --filter @xingyu/api prisma:validate` | 校验 `prisma/schema.prisma` |
+| `pnpm --filter @xingyu/desktop typecheck` / `build` / `dev` | 桌面端壳（打包 `dist:mac` / `dist:win` 见 `apps/desktop/README.md`） |
+
+**CI 的 5 个 job**（`.github/workflows/ci.yml`，push / PR 触发；`desktop-package` 可手动触发）：
+
+| job | 检查 | 备注 |
+|---|---|---|
+| `dco` | 每个 PR commit 必须有 `Signed-off-by: 名字 <邮箱>` | 用 `git commit -s`；仅 PR 触发 |
+| `secrets` | gitleaks 扫描密钥泄露 | 不提交 `.env`、真实口令、模型 key |
+| `licenses` | 生产依赖许可证白名单 | 见 §7 许可证 |
+| `quality` | `pnpm -r lint` → `typecheck` → `init-db.sql` + 角色口令 → `test` → `build` | 起 `postgres:17` service；W1 迁移步骤为占位，W2 接 `prisma migrate deploy` + RLS 迁移后设 `REQUIRE_RLS_TESTS=1` |
+| `desktop-package` | `@xingyu/desktop` typecheck + build + 图标检查 | 最终两平台打包在 macos-latest / windows-latest（`architecture.md` §5.6） |
+
+**提交规范**：每个 commit 带 `Signed-off-by`（DCO）；提交信息说清「为什么」；涉及行为 / API / 契约的改动必须同步文档与 `CHANGELOG.md`（[`CONTRIBUTING.md`](../CONTRIBUTING.md) §7）。
+
+**评审**：PR 需 1–2 名维护者通过；触及契约、权限码、数据模型、迁移、护栏、网关的改动，还需对应 owner（见契约 README 表格）与 PM 确认。
+
+## 5. 契约驱动：先读契约，再写代码
+
+契约目录 [`docs/architecture/contracts/`](architecture/contracts/README.md) 是 W1 冻结对象，W2 起的实现依据：
+
+| 契约 | 管什么 |
+|---|---|
+| **C1** `app-manifest.md` | `xingyu.app.json`、`capability-manifest.json` schema 与校验 |
+| **C2** `gateway-app-sdk.md` | 网关签名头、每应用派生密钥、`@xingyu/app-sdk`、内部 tool 协议 |
+| **C3** `module-spec.md` / `design-plan.md` / `permissions-roles.md` | ModuleSpec、DesignPlan、`content_hash`、24 权限码 + 5 角色种子 |
+| **C4** `migrations-rls.md` | 每应用 schema / 角色、迁移约定、RLS GUC、GRANT |
+| **C5** `jobs-and-images.md` | 队列 payload、`report.json`、9 失败枚举、`templateVersion`、容器与目录 |
+| **C6** `gateway.md` | 路由表、认证 / CSRF / 响应头 / 缓存 / 错误 / 验收 |
+| **C7** `errors.md` | RFC 7807、22 错误码、游标分页、`Idempotency-Key`、OpenAPI |
+| **C8** `data-model.md` | 29 平台表 + 1 视图 + 2 应用表、字段、枚举、索引、事件名 |
+| **W1-04** `wireframe-dsl.md` | 4 类固定页面、7 块白名单、`PageRenderer` 约定 |
+
+**改行为 / 改契约的流程**：
+
+1. 先读对应契约与 `examples/`（正 / 反样例就是测试向量）；
+2. 改动前开 issue，说明动机、影响面（前端 / 后端 / 生成器 / 测试 / 文档）；
+3. 契约变更必须在契约文件顶部「变更记录」追加行（日期 / 条款 / 原因 / 影响方）并知会 PM；冻结后不静默修改；
+4. 同步更新实现 + 把契约样例转成单测 + 更新 `docs/` 相关文档 + `CHANGELOG.md` `[Unreleased]`；
+5. 文档冲突时以 [`prd.md`](prd.md)（唯一需求基线）为准，其次 `architecture.md` 与契约。
+
+已冻结的硬口径（改动需特别评审）：24 个权限码与 5 个角色种子、22 个错误码与 HTTP 状态、29+1+2 数据表口径、9 种沙箱失败原因 + `skipped`、网关签名串与派生密钥编码、`content_hash` 规则。
+
+## 6. 测试怎么写
+
+测试分层 L0–L8（对齐 `development.md` §9 与 `dev-standard.md` §9）：
+
+| 层 | 内容 | 工具 / 位置 | 何时跑 |
+|---|---|---|---|
+| **L0 静态** | lint、typecheck、build、许可证白名单、gitleaks、DCO | CI `quality` / `licenses` / `secrets` / `dco` | 每个 PR |
+| **L1 单元** | 纯函数：错误码、哈希、签名、生成器规则、权限判定 | Vitest（node）；如 `apps/api/test/errors.spec.ts` | 每个 PR |
+| **L2 集成 / DB + RLS** | 真 PostgreSQL 17；RLS 策略、GUC 上下文、迁移 | Vitest + `pg`；`apps/api/test/rls.integration.spec.ts`；本地 `TEST_DATABASE_URL` | 每个 PR（CI postgres service）；W2 起 `REQUIRE_RLS_TESTS=1` 强制真跑 |
+| **L3 API 关键用例** | P1-M 的 8 条关键 API 用例（护栏、越权、幂等、状态机等，见 `development.md` §9.2） | Vitest + Fastify `inject` | 每个 PR（W2 起） |
+| **L4 沙箱 E2E** | 关键用例 + 业务用例在一次性隔离容器组跑通并出 `report.json` | `sandbox-runner`（W2–W5 落） | CI / W3 门禁 |
+| **L5 UI 冒烟** | 1–2 条：登录落地 + 门户首页 | Playwright | W2–W3 起 |
+| **L6 门户 golden set** | ≥20 条离线语句 → 期望五态（含 denied 不泄露、降级） | `eval/portal_golden.jsonl` | 改门户 pipeline 必跑 |
+| **L7 桌面端** | 2 平台 × 10 条验收项（窗口 / 外链 / 加载 / 图标等） | CI `desktop-package` + 人工清单 | W4 门禁 |
+| **L8 全链路 / UAT** | 全链路脚本、`quickstart.sh`、`demo:reset` | `tests/e2e/`、`scripts/` | W3 / W4 门禁与发布前 |
+
+写测试的几条约定：
+
+- **关键 API 用例由模板 / 契约维护，不由 AI 生成**；契约里的正 / 反样例逐条变成单测（契约 README §约定 3）。
+- 不能伪装通过：RLS 测试在没有 schema 时显式 `skip`（W1 现状），W2 起 `REQUIRE_RLS_TESTS=1` 时 skip 即失败。
+- 本地跑 L1 / L2：`pnpm --filter @xingyu/api test`；需要数据库时设 `TEST_DATABASE_URL`（指向 `xingyu_app` 角色）并保证 `docker/init-db.sql` 已执行。
+- 沙箱（L4）在本地目前没有 `sandbox-runner`，不要用本机进程「模拟通过」；等 W2–W5 落库后按 `docs/deploy.md` 起 runner。
+- 缺陷分级与 SLA：P0 当天 / 触发再砍清单、P1 在 W3 / W4 门禁前、P2 当周、P3 进 W5–W6 缓冲；安全与越权问题一律按 P0。
+
+## 7. 常见坑
+
+| 坑 | 正确做法 | 依据 |
+|---|---|---|
+| 跨子域 / 独立 API 域 | 单一 origin；`/dev/*`、`/portal/*`、`/login*`、`/api/*`、`/app/:appKey/*` 同域不同路径；Cookie `xingyu_session`（Path=/）同源共享 | `architecture.md` §2.3 / §9.1 |
+| 写请求忘带 CSRF | 写方法必须带 `X-CSRF-Token`（与 session 绑定）；失败 403 `csrf_failed` | C6 |
+| base path 写死 `/` | 开发端资源与路由基于 `/dev/`，运行端基于 `/portal/`；`/login*` 归运行端；`/` → 302 `/login` | C6 / ADR-11 |
+| `next` 开放重定向 | 只接受 `/` 开头且非 `//` 的相对路径，否则丢弃走默认落地 | C6 / D-A |
+| 前端直接渲染任意 HTML / 绕开 `PageRenderer` | 应用页面只用线框 DSL 的 4 类页面 + 7 块白名单，经 `PageRenderer` 渲染；应用回调走 `@xingyu/app-sdk` | W1-04 / C2 |
+| 平台代码里出现业务特例（`trip-request`、出差字段、审批逻辑） | **零业务硬编码**：能力、权限、字段、状态机全部由清单 / 规约 / 模板驱动；出差申请只是验收示例 | `dev-standard.md` §2 |
+| 相信客户端传来的 `X-Xingyu-*` / `Cookie` / `Authorization` | 网关先剥离（大小写不敏感）再注入签名头；应用侧只验签名头；`/app/:appKey/internal/*` 外部访问一律 404 | C2 / C6 |
+| 签名串编码随意 | `canonical = "<appKey>\n<timestamp>\n<requestId>\n<userId>\n<tenantId>\n<permissions>"`；`appSecret` 为 64 字节 ASCII，**不要 hex 解码**；时间戳 ±60s | C2 / ADR-10 |
+| 忘设 RLS 上下文 / 想用超级用户绕过 | 每事务 `set_config('app.tenant_id', …, true)`（local）；`xingyu_app` 是 NOBYPASSRLS；`app.is_system` 只在 `withSystemContext()`；无上下文 fail closed | C4 / `architecture.md` §6.2 |
+| 迁移改历史或删列 / 用 DDL 白名单外的语句 | 只许加法迁移 + DDL 白名单；迁移前备份；记录 `app_schema_migrations` | C4 / ADR-02 |
+| 自定义错误格式 / 新造错误码 / HTTP 状态乱用 | RFC 7807（`application/problem+json` + `X-Request-Id`）；只用 C7 的 22 个冻结错误码；ZodError → 422 + `errors[]`；用户文案对照 `docs/copy-guide.md` | C7 / `dev-standard.md` §3 |
+| 新增 GPL / AGPL 依赖，或随意加包 | 许可证白名单：MIT、Apache-2.0、BSD-2-Clause、BSD-3-Clause、ISC、0BSD、BlueOak-1.0.0、CC0-1.0、Unlicense、Python-2.0、Apache-2.0 WITH LLVM-exception；GPL / AGPL 拒绝；先过 CI `licenses` | `dev-standard.md` §10 |
+| 提交 `.env` / 真实口令 / 模型 key，或在日志、审计里打印密钥 | `.env` 不提交；`.env.example` 只列变量名；测试用占位口令；日志 / 审计脱敏 | `SECURITY.md` / `dev-standard.md` §4 |
+| 文案写「尽快」「合理」「友好」这类不可验收词 | 按 `docs/copy-guide.md` 与 `docs/user-guide.md` 的口径写具体结果与下一步 | `copy-guide.md` §7 |
+| 前端在 `/portal/*` 对只有 `dev.*` 的账号展示空壳 | 以 PRD 为准：仅 `dev.*` / 无业务权限访问 `/portal/*`（含 `/portal/` 与 notifications / todos / files）→ `NoAccess`，不 404 | PRD §5.3 / PM 2026-12-21 裁定 |
+
+完整规范见 [`dev-standard.md`](dev-standard.md)；规则冲突时以 `docs/prd.md` → `docs/architecture.md` + 契约 → `docs/development.md` 的顺序为准。
+
+## 8. 第一个 PR 推荐清单（good first）
+
+| 任务 | 去哪里 | 提示 |
+|---|---|---|
+| 文案 / 错别字修正 | `docs/`、`README.md`、`packages/ui/src` 里的文案 | 对照 `copy-guide.md` 与 `user-guide.md` 的用词 |
+| 补充契约测试向量 | `docs/architecture/contracts/*.md`（先开 issue）或 `apps/api/test/` | 如 C2 签名反例、C3 `content_hash` 边界、C7 错误码映射 |
+| 给 `eval/portal_golden.jsonl` 提语句样本 | issue 中贴「语句 → 期望五态」 | 覆盖别名、歧义澄清、无权限 denied、无匹配兜底、模型降级 |
+| FAQ / 用户指南补充 | `docs/faq.md`、`docs/user-guide.md` | 写你真实遇到的问题与解决步骤 |
+| 空态与可访问性小修 | `apps/web-dev/src/pages/`、`apps/web-portal/src/pages/` | 不改路由与权限口径，配合 `packages/ui` |
+| 文档链接与格式检查 | 全仓库 Markdown | 表格未闭合、相对链接失效、中英文空格等 |
+
+参与前请读 [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md)；安全问题不要公开提 Issue，走 [`SECURITY.md`](../SECURITY.md)。
+
+相关文档：[`CONTRIBUTING.md`](../CONTRIBUTING.md) · [`dev-standard.md`](dev-standard.md) · [`development.md`](development.md) · [`architecture-overview.md`](architecture-overview.md) · [`deploy.md`](deploy.md) · [`capability-guide.md`](capability-guide.md) · [`acceptance-trip-request.md`](acceptance-trip-request.md)
+
+## 变更记录
+
+| 日期 | 变更 | 说明 |
+|---|---|---|
+| 2026-12-21 | W2 初版 v0.1 | 首版贡献者上手指引（提纲 C）：能贡献什么、10 分钟本地跑起来（最终态 3 步 + 当前进度如实标注）、仓库地图、开发工作流（DCO / CI 5 job）、契约驱动、测试 L0–L8、常见坑、第一个 PR 清单 |
