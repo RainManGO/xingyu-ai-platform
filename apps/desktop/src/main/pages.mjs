@@ -74,6 +74,16 @@ export const certificateErrorPage = () =>
 <p>平台的证书未通过验证。请将受信任的证书加入系统信任库后重试；本应用不提供忽略证书的选项。</p>
 ${retryForm}${changeAddressForm}`)
 
+/** Build the xingyu-local URL for a local page (query carries prefill + failed flag). */
+export function localPageUrl(pathname, prefill, failed) {
+  const path = pathname.startsWith('/') ? pathname : `/${pathname}`
+  const params = new URLSearchParams()
+  if (prefill !== undefined) params.set('value', prefill)
+  if (failed) params.set('failed', '1')
+  const qs = params.toString()
+  return `${LOCAL_ORIGIN}${path}${qs ? `?${qs}` : ''}`
+}
+
 /** Map a local pathname to its HTML (used by the protocol handler). */
 export function localPageHtml(pathname, value, failed) {
   if (pathname === '/address') return addressPage(value, failed)

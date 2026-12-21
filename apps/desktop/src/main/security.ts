@@ -1,5 +1,5 @@
 import { session, shell, type WebContents } from 'electron'
-import { LOCAL_ORIGIN } from './pages.mjs'
+import { LOCAL_ORIGIN, localPageUrl } from './pages.mjs'
 import { isAllowedExternal, isAllowedNavigation, isPermissionAllowed } from './pure.mjs'
 
 /** Load a shell-local page served by the privileged xingyu-local scheme. */
@@ -9,13 +9,7 @@ export function loadLocalPage(
   prefill?: string,
   failed?: boolean,
 ): void {
-  const path = pathname.startsWith('/') ? pathname : `/${pathname}`
-  const params = new URLSearchParams()
-  if (prefill !== undefined) params.set('value', prefill)
-  if (failed) params.set('failed', '1')
-  const qs = params.toString()
-  const query = qs ? `?${qs}` : ''
-  void webContents.loadURL(`${LOCAL_ORIGIN}${path}${query}`)
+  void webContents.loadURL(localPageUrl(pathname, prefill, failed))
 }
 
 /** Allow only http/https/mailto/tel to be handed to the OS; reject file/javascript/data. */
@@ -55,10 +49,19 @@ export function applySecurityBaseline(
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(isPermissionAllowed()))
   ses.setPermissionCheckHandler(() => isPermissionAllowed())
 
+  let certNavScheduled = false
   webContents.on('certificate-error', (event, _url, _error, _certificate, callback) => {
     // Default deny, no bypass. Replace with the local certificate page.
     event.preventDefault()
     callback(false)
-    loadLocalPage(webContents, '/certificate-error')
+    // Never loadURL re-entrantly from inside an Electron callback (crashes on macOS).
+    if (certNavScheduled) return
+    certNavScheduled = true
+    setImmediate(() => {
+      certNavScheduled = false
+      if (webContents.isDestroyed()) return
+      if (webContents.getURL() === localPageUrl('/certificate-error')) return
+      loadLocalPage(webContents, '/certificate-error')
+    })
   })
 }
