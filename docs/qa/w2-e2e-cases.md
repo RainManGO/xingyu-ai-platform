@@ -156,7 +156,7 @@ it('G03 G3 驳回版本进测试 → 409 guard_code_not_reviewed；旧报告部�
 - 文件：`scripts/qa/e2e.sh`（运行器，不依赖 Docker，用本机 PG15）与 `scripts/qa/e2e-critical-api.mjs`（用例实现，Node 22 原生 fetch）。
 - 本机/CI 运行：`bash scripts/qa/e2e.sh`（`--no-build` 跳过构建；需本机有 PG15 二进制，CI 可用 postgres 服务替代或起临时 PG）。
 - 也可对已运行环境单独跑：`E2E_API_BASE=http://127.0.0.1:3100 E2E_DEMO_PASSWORD=<demo 口令> node scripts/qa/e2e-critical-api.mjs`；`E2E_GATEWAY_BASE` 设置后启用 K01 的 HTML 302 重定向子项（需 Caddy/网关）。
-- 实跑结果（HEAD `99ad46a` 干净 worktree + 临时 PG15 + 本机 API，2026-12-21）：
+- 实跑结果（PR #165 合并后 main 干净 worktree `689c796` + 临时 PG15 + 本机 API，2026-12-21；此前 HEAD `99ad46a` 结果一致）：
   - **PASS（5）**：P01 healthz、P02 readyz（DB）、P03 未登录 `/me` RFC7807 401 + requestId、P04 无效口令 401 + 空 body 422、P05 登录 Cookie 属性 / `/me` / CSRF 退出生效。
   - **SKIP（11）**：K01–K03、K05–K08 `trip-request 应用路由未实装或未部署（POST /app/trip-request/api/trips → 404）`；K04 已由 `rls.integration.spec.ts` 覆盖；G01–G03 `OpenAPI 无 /api/v1/dev/sessions/{id}/code/generate`、`/api/v1/apps/{key}/deployments`、`/api/v1/dev/sessions/{id}/tests`（护栏路由未实装）。
   - 退出码 0（无 FAIL）；**SKIP 不计通过**。脚本对每类用例带前置探测（应用路由 401/404、OpenAPI 路径存在性、夹具环境变量），API 实装后自动转真跑；K03/K06 另需第二部门审批人夹具（`E2E_APPROVERB_USERNAME/PASSWORD`，当前 seed 仅 1 个 approver）。

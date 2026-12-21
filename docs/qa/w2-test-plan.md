@@ -94,7 +94,7 @@
 
 - 所有性能数字（NFR-01/02）、沙箱资源峰值、镜像大小/启动时间、桌面包体/内存、覆盖率基线均「需实测」，不作承诺。
 - W1 main 的 quality job 已绿（run 50746564836），但 RLS 集成测试在 CI 中是显式 skip（表未建）；W2 已合入 main（PR #164，merge `bd4bc9d`）且 CI run 50764753264 全绿：真迁移 + `REQUIRE_RLS_TESTS=1` 等五个 REQUIRE 开关均生效，全量测试 0 skip（证据见 §10）。W1 的 skip 不作为通过依据，W2 以真跑结果为准。
-- 仍未实跑：Docker Compose 起平台、Caddy 运行期路由、模板镜像 `--network none` 离线构建、桌面双平台打包、§9.2 e2e K01–K08 + G01–G03（需 API/DB 全栈）——原因与真实缺口见 `docs/qa/w2-acceptance-report.md`。
+- 仍未实跑：Docker Compose 起平台、Caddy 运行期路由、模板镜像 `--network none` 离线构建、桌面双平台打包、§9.2 e2e K01–K08 + G01–G03（需 API/DB 全栈；脚本 `scripts/qa/e2e.sh` 已在合并后 main 实跑，平台基线 P01–P05 PASS、K/G 路由未实装 SKIP，见 §12.3）——原因与真实缺口见 `docs/qa/w2-acceptance-report.md`。
 - 不 commit/push；阶段检查点回报 PM。
 
 ## 10. W2 第一批复核（盾山，2026-12-21；已关闭）
@@ -176,3 +176,39 @@
 - K01–K08 + G01–G03 e2e（`docs/qa/w2-e2e-cases.md`）：需完整应用生成+部署+网关链路，未执行。
 - 负向 CI 门禁（GPL 依赖 / 假密钥 / 缺 DCO）：未做。
 - 性能/资源/镜像大小数字：需实测，未承诺。
+
+
+## 12. W3 批次（PR #165 合并后）复核与实跑回填（2026-12-21，盾山）
+
+- 对象：PR #165（**MERGED**，merge `a51f7c2`，head `94ef820`；含后羿 outbox F-01/F-02 + Q-01..Q-09、W1-16 runner 骨架、鲁班/小乔前端测试与 UI 组件单测、张良桌面 5xx 错误页、以及盾山 QA 文档/脚本提交）。
+- #142 / #152 已关闭。
+
+### 12.1 CI 实测（PR run `50773619058`，head `94ef820`，gh 复核）
+
+- 5/5 全绿：DCO sign-off / gitleaks / License allowlist / desktop build check / **lint·typecheck·test·build（quality）**。
+- quality 测试计数（日志原文，全量 **0 skip**）：
+  - apps/api：10 files / **117 passed**——`queue.integration.spec.ts` **15**（原 5 + Q-01..Q-09 新增 10；真实 PG `REQUIRE_QUEUE_TESTS=1`）、`queue.spec.ts` **10**（原 5 + worker 配置 2 + Q-07 1 + Q-08 2）、`rls.integration.spec.ts` 10、`runner.spec.ts` 16、`runner-docker.spec.ts` 37、`errors.spec.ts` 9、`auth-files.spec.ts` 6、`seed.integration.spec.ts` 4、`seed.spec.ts` 5、`api.integration.spec.ts` 5。
+  - apps/desktop：**34 pass / 0 skipped**（`08d981a` 5xx→error 页 +6）。
+  - packages/app-sdk：2 files / 21；packages/generator-core：5 files / 27；packages/ui：3 files / **53**（permissions 15、components 3、PageRenderer 35）。
+  - apps/web-dev：3 files / **15**（client 6、adminTypes 6、SessionDetailPage 3）；apps/web-portal：3 files / **18**（portalMock 7、client 9、PortalHome 2）。
+- 历史：同 PR 上一轮 run `50772867587`（head `19f1566`）quality FAILURE——新前端测试 import `@xingyu/ui` 在 fresh checkout 无 `packages/ui/dist` 时解析失败；`121a263` 在 web-dev/web-portal `vitest.config.ts` 加 `resolve.alias` 指向 `packages/ui/src/index.ts` 后转绿。
+
+### 12.2 本地实跑（合并后 main 干净 worktree `689c796`，临时 PG15，`bash scripts/qa/acceptance.sh`）
+
+- 结果：**exit 0，无 FAIL**；SKIP：Docker daemon 不可用（compose config / 模板镜像离线构建）、compose 运行期（`docker/Dockerfile.api` 仍 W1 占位；compose `worker`/`sandbox-runner`/`deploy-runner` 虽已改 `node dist/worker.js|runner.js`，镜像未实装）、桌面打包（W3）。
+- `REQUIRE_*=1` 下 `pnpm -r --workspace-concurrency=1 test` **0 skip**：与 CI 一致——api 10 files/117（queue.integration 15、queue.spec 10、rls 10、runner 16、runner-docker 37、errors 9、auth-files 6、seed.integration 4、seed.spec 5、api.integration 5）；desktop 34/0 skipped；app-sdk 21；generator-core 27；ui 3 files/53；web-dev 3 files/15；web-portal 3 files/18。
+- 迁移 ×2 幂等（3 applied / 2nd 0 new）、Q14 夹具、独立 `xingyu_seed_test`、模板 critical/business、demo:reset + `DEMO_SEED=false` 拒绝均 PASS。
+- §4 队列 / outbox 映射更新：入队失败不回滚+重投、outbox 真实表 stale 扫描、消费前 parse 失败+审计、advisory lock 真实并发、事务边界、过期/不重试等已由 PR #165 补齐并在 CI/本地真实 PG 实跑（Q-01..Q-09）；Q-10 按 C5 §1/澄清 §1 跳过；Q-04 缺合法 tenantId 时仅日志的偏差记录在案。关闭明细见 `docs/qa/queue-outbox-gaps.md` §4。
+- 说明：本地 worktree 的 `node_modules` 为软链主仓库（含已构建 `packages/ui/dist`），fresh-checkout 的 `@xingyu/ui` 解析由 CI run `50773619058` 验证（`121a263` 修复后）。
+
+### 12.3 e2e 脚本实跑（合并后 main，`bash scripts/qa/e2e.sh`）
+
+- 结果：**exit 0，PASS 5 / FAIL 0 / SKIP 11**（同 §11 / `docs/qa/w2-e2e-cases.md`）。
+- PASS：P01 healthz、P02 readyz(DB)、P03 未登录 `/me` RFC7807 401+requestId、P04 无效口令 401 + 空 body 422、P05 登录 Cookie/CSRF/退出。
+- SKIP（未验证）：K01–K03、K05–K08（`POST /app/trip-request/api/trips` → 404，应用路由未实装/未部署）；K04（已由 rls.integration 覆盖）；G01–G03（OpenAPI 无 `/api/v1/dev/sessions/{id}/code/generate`、`/api/v1/apps/{key}/deployments`、`/api/v1/dev/sessions/{id}/tests`，护栏路由未实装）。
+
+### 12.4 仍未验证（继续记缺口）
+
+- `docker/Dockerfile.api` W1 占位 → Compose 起平台 / Caddy 运行期路由 / 模板镜像 `--network none` 离线构建仍未跑；compose 新增 worker/sandbox-runner/deploy-runner 仅 `docker compose config` 级（本地 Docker 不可用）。
+- worker 进程级冒烟（后羿本地已做）未进 CI/验收脚本；`runWorkerCleanup` / `runWorkerReconcile` 占位未测试。
+- 桌面双平台打包（W3）；K01–K08 + G01–G03 e2e 需应用/护栏路由实装后真跑；负向 CI 门禁（`docs/qa/ci-negative-gates.md`）未执行；OpenAPI / `gen:types` 门禁未验证。

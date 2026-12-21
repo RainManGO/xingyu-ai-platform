@@ -3,7 +3,7 @@
 - 日期：2026-12-21；作者：盾山；状态：**最终版（交 PM，已按 W2 合入后事实更新）**；落库：`docs/qa/w1-26-acceptance-report.md`
 - 基准：PR #157（MERGED, head `8763a7a`）；PR #158（MERGED, main `ec7d34e9`，修复 quality job）；CI run **`50746564836`**（W1 push main，全部成功）
 - W2 合入后：PR #164 **已合并**（merge `bd4bc9d`，head `e00fbf88`），CI run **`50764753264`** 全绿；W1-14/17/18/19/20/22 及 RLS 真迁移/真跑全部落 main（见 §1 W2 段、§2、§4）
-- 口径：skip / 未验证项如实列出，**不把 skip 当通过**；W1 报告保留 W1 当时的 skip 记录（run 50746564836），W2 后以 run 50764753264 的真跑结果为准
+- 口径：skip / 未验证项如实列出，**不把 skip 当通过**；W1 报告保留 W1 当时的 skip 记录（run 50746564836），W2 后以 run 50764753264 的真跑结果为准；**W3 批次（PR #165 合并 `a51f7c2`，head `94ef820`，CI run `50773619058` 全绿，本地实跑 `689c796`）见 §9**
 - 更正记录（2026-12-21，PM 裁定）：前一版写「CI env 未注入 TEST_DATABASE_URL」**已过时**。run `50742622795` 的 quality 日志显示 **TEST_DATABASE_URL 已注入**，vitest 真跑了 `rls.integration.spec.ts`，失败原因是 `relation "public.audit_events" does not exist`（Migrate 是占位、init-db 只建角色/扩展）。PR #158 后改为表不存在时显式 skip，已复核转绿（见 §1）。
 
 ## 1. CI 实测状态（gh 独立复核，2026-12-21）
@@ -111,3 +111,13 @@ W1 现状（main `ec7d34e9`）：`apps/api/test/rls.integration.spec.ts` 只有 
   - 模板：`generator-core` 渲染 `module-spec-trip.json` 后 critical/business 6 passed（5 + 1）。
 - 修正记录：本地 PG15 在 zh_CN locale 下启动报 `postmaster became multithreaded` → 脚本固定 `LC_ALL=C LANG=C` + `--no-locale`；本机无 `localhost` 解析导致 vitest `ENOTFOUND` → 脚本写临时 vitest config `test.api.host=127.0.0.1`；pnpm 10 解析 `packageManager` 卡住 → `npm_config_manage_package_manager_versions=false`。
 - 仍 SKIP（原因不变）：Docker daemon 不可用（`docker compose config`、`verify-offline-build.sh` 模板镜像 `--network none` 离线构建、Caddy/Compose 运行期）；`Dockerfile.api`/compose `migrate` 仍 W1 占位；桌面打包属 W3。详见 `docs/qa/w2-acceptance-report.md` §2/§4 与 `docs/qa/w2-test-plan.md` §11。
+
+
+## 9. W3 批次同步（PR #165 合并后，2026-12-21）
+
+- PR #165 **已合并**（merge `a51f7c2`，head `94ef820`）；CI run **`50773619058`** 5/5 全绿；#142 / #152 已关闭。
+- 新增/变更：后羿 outbox F-01/F-02 + Q-01..Q-09（`apps/api/src/worker.ts`、`queue/invalid-payload-audit.ts`、compose worker/sandbox-runner/deploy-runner）、W1-16 runner 骨架（`runner.ts` + `runner/`）、鲁班/小乔前端测试与 UI 组件、张良桌面 5xx→错误页。
+- 测试计数（CI run 50773619058 与本地 `689c796` `bash scripts/qa/acceptance.sh` 一致，`REQUIRE_*=1` 0 skip）：apps/api **117**（10 files：queue.integration 15、queue.spec 10、rls 10、runner 16、runner-docker 37、errors 9、auth-files 6、seed.integration 4、seed.spec 5、api 5）；desktop **34**；app-sdk 21；generator-core 27；ui **53**（3 files）；web-dev **15**（3 files）；web-portal **18**（3 files）；模板 critical/business 6。迁移 ×2 幂等、Q14 夹具、独立种子库、demo:reset 全部 PASS。
+- e2e：`scripts/qa/e2e.sh` exit 0，PASS 5（平台基线 P01–P05）/ FAIL 0 / SKIP 11（K/G 路由未实装）。
+- 仍未验证（不变）：Docker daemon 不可用 → Compose/Caddy 运行期、`docker/Dockerfile.api` 仍 W1 占位、模板镜像离线构建；桌面双平台打包（W3）；OpenAPI / `gen:types`；K01–K08 + G01–G03 e2e；负向 CI 门禁（`docs/qa/ci-negative-gates.md`）。
+- 明细见 `docs/qa/w2-test-plan.md` §12、`docs/qa/queue-outbox-gaps.md` §4、`docs/qa/w2-acceptance-report.md` §1/§4。
