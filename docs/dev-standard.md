@@ -93,6 +93,6 @@
 ## 11. 提交、PR 与文档基线
 
 - DCO：`git commit -s`；1–2 maintainer review；PR 走 CI（`dco` / `secrets` / `licenses` / `quality` / `desktop-package`）。
-- 文档基线：`docs/prd.md` v1.3（唯一需求基线，含 E1–E21，974 行 / md5 `40ea8cb2…`）、`docs/architecture.md` v1.0（2026-12-21 定稿冻结，md5 以当前文件为准）、`docs/development.md` 最终稿（md5 以当前文件为准）；契约为 `docs/architecture/contracts/`（C1–C8 + wireframe-dsl，W1 冻结）。
+- 文档基线：`docs/prd.md` v1.3（唯一需求基线，含 E1–E21，974 行 / md5 `40ea8cb2…`）、`docs/architecture.md` v1.0.1（2026-12-21 定稿冻结；契约变更 C7-2026-12-21-01：门户 execute body `{ confirmationId, comment? }`；md5 以当前文件为准）、`docs/development.md` 最终稿（md5 以当前文件为准）；契约为 `docs/architecture/contracts/`（C1–C8 + wireframe-dsl，W1 冻结，C7 变更 1 条）。
 - 改行为或对外接口时同步更新对应文档与 [`CHANGELOG.md`](../CHANGELOG.md)；术语与口径以已冻结契约为准，发现冲突在 PR / issue 里指出，不各自改口径。
 - 部署与运维见 [`deploy.md`](deploy.md)；能力接入见 [`capability-guide.md`](capability-guide.md)。

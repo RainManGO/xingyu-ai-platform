@@ -1,6 +1,6 @@
 # 部署与运维（deploy）
 
-> 状态：**W1 初版**（2026-12-21，开源交付文档 OS7）。依据 `docs/architecture.md` §5 / §12.4 与 `docs/development.md` §2 / §10。仓内 `.env.example` 已落库（只列变量名）；`docker/`、`scripts/` 骨架已建、`docker-compose.yml` 与脚本在 W1–W2 补全，届时以仓库实际脚本为准；未实测项以「需实测」标注。
+> 状态：**W1 初版（2026-12-21 随 PR #165 合并 `a51f7c2` 与架构 v1.0.1 / C7-2026-12-21-01 同步；并入桌面端安装说明 G-7）**（开源交付文档 OS7）。依据 `docs/architecture.md` §5 / §12.4（v1.0.1）与 `docs/development.md` §2 / §10。仓内 `.env.example` 已落库（只列变量名）；`docker/compose.yml` 已扩为 7 服务（含 `sandbox-runner` / `deploy-runner`，未实跑），`scripts/` 部分已落库（`quickstart.sh` 待 W3）；未实测项以「需实测」标注。
 
 ## 1. 前提
 
@@ -141,12 +141,16 @@ docker compose up -d && curl -fsS http://localhost:8080/readyz
 
 ## 10. 桌面端（Electron，内部测试包）
 
-- 桌面端 `apps/desktop` **不进 Compose、不新增服务、不改后端**；由 CI `desktop-package` job（`workflow_dispatch` + tag `desktop-v*`）在 `macos-latest` / `windows-latest` 构建未签名包：
-  - macOS：`xingyu-desktop-<version>-mac-arm64.dmg` / `-mac-x64.dmg` / `zip`；
-  - Windows：`xingyu-desktop-<version>-win-x64.exe`（NSIS）。
-- 安装后启动 → 加载平台根 `/` → 302 `/login` → Web 按 D-A 落地；平台地址默认 `http://localhost:8080`（`XINGYU_PLATFORM_URL`，存 `userData/config.json`；首次或连接失败显示本地地址页）。
+- 桌面端 `apps/desktop` **不进 Compose、不新增服务、不改后端**；由独立 workflow `.github/workflows/desktop-package.yml`（Actions → `Desktop Package`；`workflow_dispatch`、tag `desktop-v*`、`main` 上 `apps/desktop/**` / `assets/brand/**` / 根配置等路径触发；矩阵 `macos-latest` → `dist:mac`、`windows-latest` → `dist:win`；`CSC_IDENTITY_AUTO_DISCOVERY=false`）构建未签名包，`upload-artifact` 保留 30 天：
+  - macOS：`xingyu-desktop-0.1.0-mac-arm64.dmg` / `xingyu-desktop-0.1.0-mac-x64.dmg` 及对应 `.zip`（命名规则 `xingyu-desktop-<version>-mac-<arch>.{dmg,zip}`）；
+  - Windows：`xingyu-desktop-0.1.0-win-x64.exe`（NSIS 安装器，x64）。
+  - artifact 名 `xingyu-desktop-macos-latest` / `xingyu-desktop-windows-latest`；tag 自动挂 Release 属 W3 后期项；`ci.yml` 中现有 `desktop-package` 骨架 job（typecheck / build / 图标检查）保留不动。
+- 本地构建（仓库根目录已装依赖）：`pnpm --filter @xingyu/desktop dist:mac`（需 macOS 主机与 `apps/desktop/build/icon.icns`，由 `sips` 从 `assets/brand/desktop-512.png` 生成）或 `dist:win`（Windows）；产物在 `apps/desktop/release/`。CI / 本地均跑 `node apps/desktop/scripts/check-artifact.mjs --root apps/desktop/release`（或 `pnpm --filter @xingyu/desktop verify:artifact`）断言 `app.asar` 仅含 `out/**` + `package.json`，无 `src/tests/docs/.env/*.map` / 密钥 / web 源码。Electron 二进制下载不通时设 `ELECTRON_MIRROR=https://registry.npmmirror.com/-/binary/electron/` 与 `ELECTRON_CUSTOM_DIR=31.7.7`。
+- 地址与错误处理：地址解析顺序 env `XINGYU_PLATFORM_URL` → `userData/config.json`（`platformUrl`）；两者均无合法 http/https origin 时首屏直接显示本地地址页（默认预填 `http://localhost:8080`，不自动连接）；启动阶段失败回地址页并提示「连接失败」；连上后运行期主框架失败或 HTTP 5xx 落本地 `/error`（「重试」/「修改地址」）；证书错误走 `/certificate-error`，不提供忽略选项（需将受信任 CA 加入系统信任库）；4xx 不拦截。
+- 数据位置：`userData` 为 macOS `~/Library/Application Support/xingyu-desktop/`、Windows `%APPDATA%\xingyu-desktop\`（`config.json` 地址、`window.json` 窗口位置尺寸 1200×800 / 最小 1024×720、Chromium 会话）；同 `appId`（`com.xingyu.platform.desktop`）覆盖安装保留 `userData`；不做自动更新。
 - 不做：签名 / 公证、自动更新、Linux 包、深链、托盘、离线本地数据；P1 为内部测试用，对外分发需另出 ADR。
-- 图标：`assets/brand/desktop-512.png`（macOS `icon.icns` 源）与 `assets/brand/desktop.ico`（Windows）；详见 `assets/brand/README.md`。
+- 图标：`assets/brand/desktop-512.png`（macOS `icon.icns` 源）与 `assets/brand/desktop.ico`（Windows）；打包后 `extraResources` 将 `assets/brand/desktop-512.png` 拷到 `Contents/Resources/assets/brand/` 供 `BrowserWindow` 图标使用；详见 `assets/brand/README.md`。
+- 安装 / 放行（macOS 右键 →「打开」/ `xattr -dr com.apple.quarantine /Applications/xingyu-desktop.app`；Windows SmartScreen「更多信息」→「仍要运行」）与用户侧操作说明见 [`user-guide.md`](user-guide.md) §3.5（仅限内部测试包）。
 
 ## 11. 已知限制与风险（P1）
 
@@ -170,6 +174,7 @@ docker compose up -d && curl -fsS http://localhost:8080/readyz
 | 写操作 403 `csrf_failed` / 401 | 同源 Cookie `xingyu_session` 与 `X-CSRF-Token`；跨机测试请走 HTTPS |
 | demo 数据乱了 | `pnpm demo:reset`（或 compose 跑 `demo-reset.js`） |
 | 沙箱残留容器 | 启动对账清理带 `xingyu.sandbox.run` label 的孤儿资源（>30 分钟）；`docker ps -a` 核对 |
+| 桌面端打包 Electron 下载失败 / 安装被拦截 | 打包设 `ELECTRON_MIRROR=https://registry.npmmirror.com/-/binary/electron/` 与 `ELECTRON_CUSTOM_DIR=31.7.7`（产物与校验见 §10）；安装放行与证书错误见 [`user-guide.md`](user-guide.md) §3.5（未签名内部测试包） |
 
 ## 变更记录
 
@@ -177,3 +182,5 @@ docker compose up -d && curl -fsS http://localhost:8080/readyz
 |---|---|---|
 | 2026-12-21 | W1 初版 | 按架构 §5 / §12.4 与开发详细文档 §2 / §10 编写（OS7）；代码与脚本落库后同步实测值 |
 | 2026-12-21 | worker / outbox 同步 | `worker` 服务行补入口 `node dist/worker.js`、`user: 1000:1000`、仅 `xingyu-net`、无 `SESSION_SECRET` / `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL`、不挂 `docker.sock` 与 W2 占位说明；env 表补 `WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED` |
+| 2026-12-21 | PR #165 合并（`a51f7c2`）+ 架构 v1.0.1 / C7-2026-12-21-01 同步 | 文首基线更新为架构 v1.0.1、compose 7 服务现状；部署拓扑 / env 无新增（门户 execute body `{ confirmationId, comment? }` 属应用层契约，见 `docs/architecture/contracts/errors.md` C7-2026-12-21-01） |
+| 2026-12-21 | 桌面安装说明并入（G-7） | §10 补独立 workflow `.github/workflows/desktop-package.yml`（触发 / 矩阵 / artifact）、本地打包 + `check-artifact.mjs` + `ELECTRON_MIRROR`、地址与错误处理、`userData` / 覆盖安装、`extraResources` 图标，并链接 `user-guide.md` §3.5；§12 加 Electron 下载失败 / 安装被拦截排查行 |

@@ -1,6 +1,6 @@
 # 架构总览导读（architecture-overview）
 
-> 状态：**W2 初版（v0.4，2026-12-21；v0.4 同步 worker/outbox 落库）**（大乔；公开文档 B）。面向新读者 / 评审 / 贡献者：**一页看懂全局 + 按图索骥**；不替代 `docs/architecture.md`（唯一架构基线，v1.0，2026-12-21 定稿冻结）与 `docs/architecture/adr/ADR-01..12`。本文与基线不一致时以 `architecture.md` 与契约为准并反馈 PM。
+> 状态：**W2 初版（v0.5，2026-12-21；v0.5 同步 PR #165 合并与架构 v1.0.1 / C7-2026-12-21-01）**（大乔；公开文档 B）。面向新读者 / 评审 / 贡献者：**一页看懂全局 + 按图索骥**；不替代 `docs/architecture.md`（唯一架构基线，v1.0.1，2026-12-21 定稿冻结 + 契约变更 C7-2026-12-21-01）与 `docs/architecture/adr/ADR-01..12`。本文与基线不一致时以 `architecture.md` 与契约为准并反馈 PM。
 > 术语表不单列，并入本文 §2 核心概念速查。
 
 ## 1. 一页图：五段闭环 → 七个 Compose 服务
@@ -59,7 +59,7 @@ caddy ── 静态托管 ──► web-dev（/dev/*） · web-portal（/portal/
 
 **网络**：`default`（bridge）承载全部平台服务，只有 caddy 对外；`xingyu-apps`（`internal: true`）成员仅 api、deploy-runner、postgres、各业务应用容器；沙箱临时网络 `xingyu-test-<runId>` 每次一建、跑完即删。
 
-> **当前进度（2026-12-21，如实标注）**：仓库 `docker/compose.yml` 已扩为 **7 服务**（`postgres`、`migrate`、`api`、`worker`、`sandbox-runner`、`deploy-runner`、`caddy`；网络 `xingyu-net` + internal `xingyu-apps`；卷 `xingyu-data`；postgres / api 已加入 `xingyu-apps`），仅做过 `docker compose config` 语法校验、**尚未实跑**。两个 runner 目前是 W1-16 骨架（`RUNNER_ROLE=sandbox|deploy`：队列 claim / 条件更新 / 对账 / docker 参数白名单），实际构建 / 部署 / 沙箱执行 handler 在 W3–W6 落库。worker 已落 W2 骨架（`apps/api/src/worker.ts` → `node dist/worker.js`：outbox-dispatcher 定时扫描默认 5s（`WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED`）、`dev.plan.generate` 消费占位 `stubPlanGenerate`（不改状态）、非法 payload 审计 `dev.step.failed`（`queue/invalid-payload-audit.ts`，worker 与两 runner 共用）、清理 / 对账占位 TODO W2；compose worker 仅 `xingyu-net`、`user: 1000:1000`、持 `DATABASE_URL` + `LLM_*`、无 `SESSION_SECRET` / `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL`、不挂 `docker.sock`）。Caddy 未加 `request_body` 限额（由 Fastify 全局 `GATEWAY_MAX_BODY_MB=20` 承担）；业务拓扑以 `architecture.md` §5.2 为准。
+> **当前进度（2026-12-21，如实标注）**：仓库 `docker/compose.yml` 已扩为 **7 服务**（`postgres`、`migrate`、`api`、`worker`、`sandbox-runner`、`deploy-runner`、`caddy`；网络 `xingyu-net` + internal `xingyu-apps`；卷 `xingyu-data`；postgres / api 已加入 `xingyu-apps`），仅做过 `docker compose config` 语法校验、**尚未实跑**。两个 runner 目前是 W1-16 骨架（`RUNNER_ROLE=sandbox|deploy`：队列 claim / 条件更新 / 对账 / docker 参数白名单），实际构建 / 部署 / 沙箱执行 handler 在 W3–W6 落库。worker 已落 W2 骨架（`apps/api/src/worker.ts` → `node dist/worker.js`：outbox-dispatcher 定时扫描默认 5s（`WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED`）、`dev.plan.generate` 消费占位 `stubPlanGenerate`（不改状态）、非法 payload 审计 `dev.step.failed`（`queue/invalid-payload-audit.ts`，worker 与两 runner 共用）、清理 / 对账占位 TODO W2；compose worker 仅 `xingyu-net`、`user: 1000:1000`、持 `DATABASE_URL` + `LLM_*`、无 `SESSION_SECRET` / `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL`、不挂 `docker.sock`）。Caddy 未加 `request_body` 限额（由 Fastify 全局 `GATEWAY_MAX_BODY_MB=20` 承担）；业务拓扑以 `architecture.md` §5.2 为准。PR #165 已合并（`a51f7c2`，CI 绿）：前端 `api-types` 真实 DTO、web-dev 会话列表 / 详情接真实 `/api/v1/dev/sessions`（详情 404 回退占位）、门户字段按 gateway 契约对齐（route / execute / confirmations 仍走 `VITE_PORTAL_MOCK`，后端未实现）、W2 视觉走查对齐、桌面主框架 HTTP 5xx 落本地错误页（`node:test` 34 通过）、两平台未签名打包 workflow（`.github/workflows/desktop-package.yml`，`77f7bcb`，未实跑）+ `check-artifact.mjs` 落库、`docs/qa/` 验收报告与脚本落库；架构 v1.0.1 契约变更 C7-2026-12-21-01：门户 execute body `{ confirmationId, comment? }`（`comment` 按 ModuleSpec `commentField` 映射写入 tool `params`，不入 `params_hash`，`commentRequired` 必填校验、≤500 字，计入 `Idempotency-Key` body 比较）。
 
 **启动顺序**：`postgres` → `migrate`（一次性）→ `api` / `worker` / `deploy-runner` / `sandbox-runner` → `caddy` → 首次种子数据（部门 / 用户 / 角色权限 + demo 数据，`prisma/seed.ts` / `demo-reset`）。
 
@@ -259,3 +259,4 @@ ModuleSpec ──G1──► DesignPlan ──G2──► CodeVersion ──G3�
 | 2026-12-21 | v0.2 | templateVersion 示例改为当前实际 `0.1.0+sha256.7f55b01f6e3a`（固定 fixture 注明）；ADR-10 状态改为已采纳（W1-10 签字 2026-12-21） |
 | 2026-12-21 | v0.3 | 同步 W1-16 runner 骨架 + 7 服务 `docker/compose.yml`（`sandbox-runner` / `deploy-runner`、`xingyu-data` 卷、internal `xingyu-apps` 网络）进度；架构基线改称 v1.0（2026-12-21 定稿冻结）；注明 Caddy 未加 `request_body` 限额（Fastify 20MB 承担） |
 | 2026-12-21 | v0.4 | 同步 worker/outbox 落库（8b3c41e）：`worker.ts`（`node dist/worker.js`、outbox 5s、`dev.plan.generate` 占位、清理 / 对账占位）、`queue/invalid-payload-audit.ts`（`dev.step.failed`）、`WORKER_OUTBOX_*` env、compose worker 网络与权限口径 |
+| 2026-12-21 | v0.5 | 同步 PR #165 合并（`a51f7c2`）与架构 v1.0.1 / C7-2026-12-21-01（门户 execute body `{ confirmationId, comment? }`、§8.4 五态字段说明）；补前端 API 对接 / 视觉走查 / 桌面 5xx / `docs/qa/` 落库进度 |
