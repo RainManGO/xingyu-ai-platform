@@ -3,7 +3,7 @@
 - owner：曹操 + 后羿（review：盾山；W1-10 签字）
 - 状态：W1 草稿（待周五 W1-10 冻结）
 - 落点：`docs/architecture/contracts/data-model.md`；Prisma 基线：`apps/api/prisma/schema.prisma`；手写 SQL 迁移：`apps/api/prisma/migrations/`（平台自身迁移，不与应用迁移 `app_schema_migrations` 混）
-- 对齐：架构 v1.1 §4.2 / §9 / §10；PRD v1.1 §10
+- 对齐：`docs/architecture.md` v1.0-draft.5 §4.2 / §9 / §10；`docs/prd.md` v1.3 §10
 
 ## 1. 表清单（P1，**共 29 张新建/改造平台表（含 `idempotency_keys`）** + 1 视图 + 2 张应用自有表）
 
@@ -79,7 +79,8 @@
 
 ### 2.5 `applications` / `app_deployments` / `app_schema_migrations`
 
-`applications`：`id, tenant_id, key, name, status ApplicationStatus, active_deployment_id uuid?, manifest jsonb, created_at, updated_at`；唯一 `(tenant_id, key)`。
+`applications`：`id, tenant_id, key, name, status ApplicationStatus, active_deployment_id uuid?, manifest jsonb, db_password text?, created_at, updated_at`；唯一 `(tenant_id, key)`。
+- `db_password`：每应用运行角色 `xingyu_app_<key>` 的口令（`deploy-runner` 首次创建角色时随机生成写入，后续部署沿用；轮换 = `ALTER ROLE` + 更新本列 + 重建该应用容器）；仅平台角色可读写（应用角色对 `public.applications` 无权限）；不得写日志 / 进入 manifest / 出现在 API 响应；明文存储为 P1 自托管接受项（C4 §0）。
 - 应用 DB schema/角色由 `key` 确定性派生（`app_<key>` / `xingyu_app_<key>`，见 C4 §0），不另存列；部署时由 `deploy-runner` 幂等创建/授权。
 `app_deployments`：`id, tenant_id, application_id, code_version_id, mode AppDeploymentMode, status AppDeploymentStatus, template_version, image_tag, container_id?（或 runtime jsonb {containerId, ip, port}）, error_code?, error_message?, logs_ref, started_at, finished_at, created_by, created_at`。
 - 部分唯一索引互斥：`CREATE UNIQUE INDEX app_deployments_one_active ON app_deployments (application_id) WHERE status IN ('pending','building','migrating','starting')`。
@@ -94,13 +95,13 @@
 - `notifications`：`id, tenant_id, user_id, type NotificationType, title, body, link?, ref_type, ref_id, dedupe_key, read_at?, created_at`；唯一 `(tenant_id, user_id, dedupe_key)`。
 - `notification_preferences`：`id, user_id, type NotificationType, enabled bool`；唯一 `(user_id, type)`；缺省 = enabled（默认全开）。
 - `todo_tasks`：`id, tenant_id, user_id, type TodoTaskType, ref_type, ref_id, title, source, status TodoTaskStatus, due_hint?, done_at?, reassigned_from?, created_at`；部分唯一索引：`UNIQUE (tenant_id, type, ref_type, ref_id, user_id) WHERE status = 'open'`。
-- `file_objects`：`id, tenant_id, storage_key, storage_backend（'local'）, name, mime, size bigint, version int default 1, parent_file_id?, ref_type?, ref_id?, uploaded_by, status FileObjectStatus, created_at, deleted_at?`；`storage_key` 服务端生成 uuid（不含用户文件名）；`ref_type='trip_request'` 为出差附件。
+- `file_objects`：`id, tenant_id, root_id uuid not null, storage_key, storage_backend（'local'）, name, mime, size bigint, version int default 1, parent_file_id?, ref_type?, ref_id?, uploaded_by, status FileObjectStatus, created_at, deleted_at?`；`root_id` 为文件对象根（首次上传生成 uuid，新版本复用）；`storage_key` = `<rootId>/<version>`（服务端生成，不含用户文件名；存储路径 `$FILE_DATA_DIR/<tenantId>/<rootId>/<version>`，与 ADR-06 / C5 §5 一致）；唯一 `(root_id, version)`；`ref_type='trip_request'` 为出差附件。
 
 ### 2.7 `capabilities` / `capability_versions` / `capability_aliases` 扩展
 
 - `capabilities` 加 `application_id uuid?`、`source text（'seed'|'deployment'）`；`capability_versions` 加 `deployment_id uuid?`、`code_version_id uuid?`；`capability_aliases`：`id, tenant_id, capability_id, alias_normalized text, alias_raw text`；唯一 `(tenant_id, alias_normalized)`。
 - 部署同事务注册：`capabilities` upsert（key 唯一）→ `capability_versions` 插 published 新版本 → 旧版本 archived → `capability_aliases` 替换本应用别名 → `audit_events` `capability.registered`。
-- 下线：`capabilities.status=deprecated`（`capability_versions` archived）；别名保留但不参与匹配。
+- 下线：`capabilities.status=deprecated`（`capability_versions` archived）；**删除本应用别名行（释放别名，其他应用可再用）**；门户不再匹配（`deprecated` 不入候选）。
 
 ### 2.8 `action_confirmations` / `idempotency_keys`（后羿必改 ③）
 
@@ -159,7 +160,7 @@
 | `ActionConfirmationStatus` | `pending \| used \| expired` |
 | `AuditResult` | `success \| failure` |
 
-> 状态机允许的 `DevSessionState` 转移、部署状态转移、动作/护栏矩阵：以架构 v1.1 §4.1 / §4.5 / §6.2 为准，不在本文件重复。
+> 状态机允许的 `DevSessionState` 转移、部署状态转移、动作/护栏矩阵：以 `docs/architecture.md` v1.0-draft.5 **§8.1（状态机）/ §8.2（部署）/ §6.2（RLS）**为准，不在本文件重复。
 
 ## 4. 索引与约束（必建）
 

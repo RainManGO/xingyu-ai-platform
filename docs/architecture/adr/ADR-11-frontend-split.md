@@ -18,7 +18,7 @@
 | D-2 | **共享包** | `packages/ui`（shadcn/ui 组件、主题、布局原子、状态组件 + **`PageRenderer`，从 `apps/web` 移入**，W1-04 渲染器）；`packages/api-types`（`openapi-typescript` 生成 `openapi.d.ts`，两端共用）；**不抽公共 API client 包**（两端各自薄封装：Cookie/CSRF/RFC7807/401 跳转）；依赖方向 `web-dev/web-portal → ui + api-types`，共享包不反向依赖应用 |
 | D-3 | **同域路径（D-B）** | 生产硬约束：同一 origin，开发端 `/dev/*`、运行端 `/portal/*`、共用 `/login`、平台 API `/api/*`、业务应用 `/app/:appKey/*`、`/` → 302 `/login`；**跨子域不采纳**；Cookie/CSRF 零改动 |
 | D-4 | **登录与落地（D-A）** | 单一 `/login`（页面 shell 归运行端 `web-portal`，caddy `/login*` → web-portal index；登录/退出/CSRF 接口在平台 `api` `/api/v1/auth/*`）；Cookie `xingyu_session`：`HttpOnly; Secure(生产); SameSite=Lax; Path=/` 同源共享（零改动）。登录成功：`next` 合法（相对路径，`/` 开头且非 `//`）→ 回跳原目标 URL；否则有任一 `dev.*` 权限（developer / requester / platform_admin）→ `/dev/`；仅业务权限（employee / approver）→ `/portal/`；兼岗默认 `/dev/`，可切换。退出 → `POST /api/v1/auth/logout` 后回 `/login` |
-| D-5 | **切换入口（D-C）与 NoAccess** | 开发端右上「进入门户」仅具业务权限（`trip.request.*`）可见；运行端菜单底部「开发工作台」仅具 `dev.*` 权限可见；均按 `GET /api/v1/me` 的 `permissions` 显隐；单击跳转对应路径，**不换会话、不二次登录**；无权限访问另一端 → 应用内通用无权限空态（NoAccess）+ 返回可用端链接（不 404；**无服务端路径门禁**；API 为 403 `forbidden`） |
+| D-5 | **切换入口（D-C）与 NoAccess** | 开发端右上「进入门户」具**任一业务权限**（非 `dev.*` / `app.*` / `platform.*` 前缀的权限码，示例 `trip.request.*`）可见；运行端菜单底部「开发工作台」仅具 `dev.*` 权限可见；均按 `GET /api/v1/me` 的 `permissions` 显隐；单击跳转对应路径，**不换会话、不二次登录**；无权限访问另一端 → 应用内通用无权限空态（NoAccess）+ 返回可用端链接（不 404；**无服务端路径门禁**；API 为 403 `forbidden`）：无 `dev.*` 访问 `/dev/*`，或仅 `dev.*` / 无业务权限访问 `/portal/*` → NoAccess（Q-01） |
 | D-6 | **应用页壳与渲染器** | 已发布业务应用经 `/app/:appKey/*` 网关访问，**应用页壳归运行端**（入口/导航/返回门户）；页面渲染复用 `packages/ui` 的 `PageRenderer`（W1-04 同一渲染器）；**线框 DSL 4 类页面不变** |
 | D-7 | **托管：单 caddy 容器、两份静态产物** | 构建期多阶段产出 `web-dev/dist` 与 `web-portal/dist`，打进 caddy 镜像（`/srv/web-dev`、`/srv/web-portal`）；caddy 路由：`/dev/*` → web-dev（SPA fallback `/dev/index.html`）；`/portal/*` → web-portal（SPA fallback `/portal/index.html`）；`/login*` → web-portal index（前端路由 `/login`）；`/` → 302 `/login`；`/api/*`、`/app/*`、`/healthz` → `api:3000`。**不新增 compose 服务**（对比：两容器需 +1 服务与额外 nginx 配置；子域需 Cookie Domain/CSRF/CORS 复杂化，均不采纳） |
 | D-8 | **与 F9 / NFR5 / NFR1 的关系** | F9：`docker compose up -d` 一条命令不变（caddy 镜像内含两份构建）；NFR5：平台本体仍模块化单体，前端只是静态产物拆分，OpenAPI 类型共享；NFR1（安全）：同源不放宽 Cookie/CORS，CSRF 仍由网关校验；「一条命令起平台」属 F9 / README 快速开始（PRD NFR1 为安全项，PRD NFR4 兼容性桌面 Web 不受影响） |
@@ -58,7 +58,7 @@
 ### 4.3 权限与页面守卫
 
 - `/dev/*`：需任一 `dev.*` 权限（`dev.request.create` 等，取自 `/me` permissions）；无权限 → 无权限空态 + 「返回门户」链接（若用户有业务权限）或退出登录；前端守卫仅体验，API 侧仍 403 强制。
-- `/portal/*`：任一已登录用户可进；无业务权限也可见门户（空/提示），但「进入门户」入口按 D-5 显隐。
+- `/portal/*`（含 `/portal/` 首页、`/portal/notifications`、`/portal/todos`、`/portal/files`）：需**任一业务权限**（非 `dev.*` / `app.*` / `platform.*` 前缀）；仅含 `dev.*` / 无业务权限的已登录用户访问 → NoAccess 空态 + 返回可用端链接（不展示空壳、不 404；Q-01，PM 2026-12-21）；前端守卫仅体验，API 侧仍 403 强制。
 - `/app/:appKey/*`：业务应用自身鉴权（网关会话 + 权限），不归两端前端。
 
 ## 5. W1 / CI / 契约改动清单

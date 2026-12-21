@@ -14,13 +14,13 @@
 |---|---|
 | schema | 每应用一个 schema：`app_<key>`（`appKey` 的 `-` 换 `_`，如 `app_trip_request`）；schema owner = `xingyu_migrator`；`REVOKE ALL ON SCHEMA ... FROM PUBLIC` |
 | 表位置 | 应用自有表（`trip_requests`、`trip_request_events` 等）全部建在 `app_<key>` 内；平台表只在 `public`；应用不建 `public` 对象 |
-| 运行角色 | 每应用一个 LOGIN 角色 `xingyu_app_<key>`：`NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`；由 `deploy-runner` 在部署时幂等创建/更新密码（密码随机生成，写入 `applications`/部署凭据，仅注入该应用容器 `DATABASE_URL`） |
+| 运行角色 | 每应用一个 LOGIN 角色 `xingyu_app_<key>`：`NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`；由 `deploy-runner` 在部署时幂等创建/更新密码（密码随机生成一次并写入 `applications.db_password`，C8 §2.5；后续部署沿用；轮换 = `ALTER ROLE` + 更新该列 + 重建该应用容器；仅注入该应用容器 `DATABASE_URL`，不得写日志 / 进入 manifest / API 响应） |
 | 角色权限 | 仅：`USAGE ON SCHEMA app_<key>`；自有表 `SELECT, INSERT, UPDATE, DELETE`；自有序列 `USAGE`；平台白名单表最小权限（见 §5）。**对其他 schema（含其他应用 schema）无任何权限** |
 | Prisma/连接 | 应用连接串 `postgresql://xingyu_app_<key>:<pwd>@postgres:5432/xingyu?schema=app_<key>`（`?schema=` 使 Prisma/连接 `search_path=app_<key>`；app-sdk 的 `withUserContext` 不改变 search_path） |
 | 迁移 | `deploy-runner` 以 `xingyu_migrator` 连接，逐文件事务内 `SET LOCAL search_path TO app_<key>, public`（仅此两个），记录写 `public.app_schema_migrations` |
 | 平台角色 | 平台 `api`/`worker` 继续用 `xingyu_app`（平台运行时角色，仅访问 `public` 平台表；不访问应用 schema）；`xingyu_migrator` 仅 `migrate`/`deploy-runner` 使用 |
 
-**残余风险（如实记录，W1-10 记遗留）**：① RLS GUC 可被应用代码 `set_config` 伪造——租户级硬隔离在 P1 依赖单租户自托管部署，P2 可做每租户库/角色；② 应用间网络互访——每应用派生 HMAC 密钥已堵伪造头（C2），per-app 网络隔离为 W2 可选加固；③ 沙箱不注入真实密钥并加 env 断言（W2 验证）。
+**残余风险（如实记录，W1-10 记遗留）**：① RLS GUC 可被应用代码 `set_config` 伪造——租户级硬隔离在 P1 依赖单租户自托管部署，P2 可做每租户库/角色；② 应用间网络互访——每应用派生 HMAC 密钥已堵伪造头（C2），per-app 网络隔离为 W2 可选加固；③ 沙箱不注入真实密钥并加 env 断言（W2 验证）；④ `applications.db_password` 明文存于平台 DB（P1 自托管接受；应用角色对 `public.applications` 无权限；P2 可改密钥管理 / KMS）。
 
 **工作量评估（估算，未验证；PM 2026-12-20 已定采纳，排 W2 最前端）**
 
@@ -134,7 +134,8 @@ CREATE POLICY trip_requests_select ON trip_requests FOR SELECT USING (
     OR approver_user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
     OR (department_id = (SELECT department_id FROM public.user_directory
                          WHERE id = NULLIF(current_setting('app.user_id', true), '')::uuid)
-        AND 'trip.request.approve' = ANY(string_to_array(current_setting('app.permissions', true), ',')))
+        AND ('trip.request.approve' = ANY(string_to_array(current_setting('app.permissions', true), ','))
+             OR 'trip.request.reject' = ANY(string_to_array(current_setting('app.permissions', true), ','))))
     OR 'trip.request.read_all' = ANY(string_to_array(current_setting('app.permissions', true), ','))
   )
 );
@@ -147,6 +148,9 @@ CREATE POLICY trip_requests_insert ON trip_requests FOR INSERT WITH CHECK (
 );
 
 -- 更新：USING 判「谁能改」（仅待审批的申请本人撤回 / 审批人处理）
+--       L-02 方案 B（PM 2026-12-21 裁定）：本部门任一持 trip.request.approve / reject 的审批人可审批本部门 PENDING 单，
+--       OR approver_user_id = 当前用户（被指派，可跨部门）；approver_user_id 作默认指派 / 展示；
+--       trip.request.read_all 只读、不含审批。并发两人审批：条件更新 status='PENDING' + version，仅一人成功，另一人 0 行 → 409 conflict（PRD §5.4）。
 --       WITH CHECK 只断言不变量：tenant_id、status 合法值、归属字段不被通过 RLS 绕过；
 --       归属字段不可变由应用层同事务 SELECT 旧行比对（见下）——RLS WITH CHECK 不能引用新行自比较。
 CREATE POLICY trip_requests_update ON trip_requests FOR UPDATE
@@ -154,6 +158,10 @@ CREATE POLICY trip_requests_update ON trip_requests FOR UPDATE
     tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid AND status = 'PENDING' AND (
       (applicant_user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
        AND 'trip.request.cancel' = ANY(string_to_array(current_setting('app.permissions', true), ',')))
+      OR (department_id = (SELECT department_id FROM public.user_directory
+                           WHERE id = NULLIF(current_setting('app.user_id', true), '')::uuid)
+          AND ('trip.request.approve' = ANY(string_to_array(current_setting('app.permissions', true), ','))
+               OR 'trip.request.reject' = ANY(string_to_array(current_setting('app.permissions', true), ','))))
       OR (approver_user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
           AND ('trip.request.approve' = ANY(string_to_array(current_setting('app.permissions', true), ','))
                OR 'trip.request.reject' = ANY(string_to_array(current_setting('app.permissions', true), ','))))

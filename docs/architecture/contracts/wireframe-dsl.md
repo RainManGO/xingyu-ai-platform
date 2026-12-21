@@ -60,7 +60,7 @@ type WireframePage = {
 |---|---|---|
 | `create` | 内置 | 新建 → 打开 form 页面（页面 `capabilityKey` 指向新建能力） |
 | `view` | 内置（仅 `rowActions`/导航） | 查看 → 打开 detail 页面并带记录 id（`capabilityKey` 指向 detail 能力）；**不参与状态机校验** |
-| `cancel` | 内置（亦可出现在 transitions） | 撤回 → 打开 action-dialog/提交；校验同状态机动作（`ownerOnly` 由 §4 三条件处理） |
+| `cancel` | 内置（亦可出现在 transitions） | 撤回 → 打开 action-dialog/提交；**校验顺序：`cancel` 在 spec `stateMachine.transitions` 中则按 transition 校验 `permission` / `ownerOnly`（§4 三条件）；不在 transitions 时才按内置动作处理（不要求状态机条件）** |
 | 状态机转移动作（如 `approve`、`reject`、`cancel`） | spec `stateMachine.transitions[].action` | 提交动作；`action-dialog` 提交的 `action` 必须存在于 transitions；对话框 `capabilityKey` 对应能力（manifest）的 `permissionCode` 必须 **=== 该 transition 的 `permission`**（一致）；`confirm: true` 的动作先弹 `action-dialog` |
 
 > 命名说明（大乔口径）：状态机转移动作名 `cancel` 与能力 key `trip.request.cancel` **允许不同名**（`action` 是状态机动作名，`capabilityKey` 是能力标识，经 `capabilityKey` 关联）；撤回能力 key 已统一为 `trip.request.cancel`（原 `trip.request.withdraw` 作废）。
@@ -73,8 +73,8 @@ type WireframePage = {
 2. **FieldRef 投影**：仅允许 `{ field, label?, required?, readonly?, placeholder? }` 5 键；`field` 必须是 `spec.fields[].key`（系统字段白名单 `id/status/version/createdAt/updatedAt` 可引用、不可作为可编辑输入）；`label`/`required` 省略时继承 spec；不允许 spec 外字段。
 3. **`status-badge`**：`field === spec.stateMachine.field`；`states` 可省略（用 spec states + 统一 `STATE_TONE`）；若填写，`value` 集合必须严格等于 `spec.stateMachine.states`（不可新增/删除），`label`/`tone` 允许覆盖；渲染器 cross-check 不一致 → `validation_failed`。
 4. **`table.format: "status"`**：仅允许 `field === spec.stateMachine.field`，状态映射同 `status-badge`；其它 format 按 §2.1 映射表校验。
-5. **`action-bar`**：`action` 校验 `spec.stateMachine.transitions[].action`（内置动作白名单 `{ create, view, cancel }` 除外；`view` 仅用于 `rowActions`/导航，不参与状态机校验）；`capabilityKey` 若填必须存在于 `capabilities[].key`；**不做 `action === capabilityKey` 字符串相等校验**。
-6. **`action-dialog`**：提交按钮用可选 `action-bar`（或 confirm/cancel 声明）；提交 `action` 必须存在于 `spec.stateMachine.transitions[].action`，且提交 `capabilityKey` 对应能力的 `permissionCode` 必须等于该 transition 的 `permission`；`commentRequired` 从 C3 `stateMachine` 取（reject=true、approve=false；DSL 与 manifest 不自行维护）：`commentRequired: true` 的 transition 须在对话框 `fields` 中带 `commentField` 且 `required: true`（可省略 `action-bar` 时由标题/唯一 action 推导，但样例显式声明）。
+5. **`action-bar`**：`action` 校验 `spec.stateMachine.transitions[].action`（内置动作白名单 `{ create, view, cancel }` 除外；`view` 仅用于 `rowActions`/导航，不参与状态机校验）；`cancel` 在 transitions 中则按 transition 校验 `permission` / `ownerOnly`，不在 transitions 时才按内置动作处理；`capabilityKey` 若填必须存在于 `capabilities[].key`；**不做 `action === capabilityKey` 字符串相等校验**。
+6. **`action-dialog`**：提交按钮用必含的 `action-bar`（见 §3.1）；提交 `action` 必须存在于 `spec.stateMachine.transitions[].action`，且提交 `capabilityKey` 对应能力的 `permissionCode` 必须等于该 transition 的 `permission`；`commentRequired` 从 C3 `stateMachine` 取（reject=true、approve=false；DSL 与 manifest 不自行维护）：`commentRequired: true` 的 transition 须在对话框 `fields` 中带 `commentField` 且 `required: true`。
 7. **能力 key**：撤回能力统一 `trip.request.cancel`（`trip.request.withdraw` 作废；manifest / W1-04 / C3 / C2 引用一致）；`capabilityKey`（能力标识）与状态机动作名 `cancel` 允许不同名，经 `capabilityKey` 关联。
 8. **`notice` 纯文本**：`text` 必须纯文本；含 `<script>`、HTML 标签或事件属性 → 生成期拒绝 `validation_failed`；渲染器以文本节点输出，不解析 HTML/脚本。
 
@@ -85,7 +85,7 @@ type WireframePage = {
 | `list` | `table` | `status-badge`、`action-bar`、`notice` | 列表页（我的出差申请 / 待我审批）；分页、空态、加载态见 §3.1 |
 | `form` | `fields` | `action-bar`、`attachment-list`、`notice` | 新建 / 编辑表单 |
 | `detail` | `fields`、`status-badge` | `action-bar`、`comment-list`、`attachment-list`、`notice` | 详情页 |
-| `action-dialog` | `fields`（≥1） | `action-bar`（**确认/取消按钮声明，见下**）、`notice` | 动作确认弹窗（通过/驳回填意见） |
+| `action-dialog` | `fields`（≥1）、`action-bar`（**确认按钮声明，见下**） | `notice` | 动作确认弹窗（通过/驳回填意见） |
 
 **`action-dialog` 按钮声明**（小乔阻断项 ②）：对话框 `blocks` 必须含 `action-bar`，其中 `actions` 非空、至少 1 个提交动作（如 `{ "action": "approve", "label": "通过", "variant": "primary", "capabilityKey": "trip.request.approve" }`）；取消按钮由渲染器内置（label「取消」，不占用 `actions`）；校验：提交 `action` ∈ spec `stateMachine.transitions[].action`，且 `capabilityKey` 对应能力的 `permissionCode` 与 transition `permission` 一致；`commentRequired: true` 的 transition 在对话框 `fields` 中必须有对应 `commentField`（如 `approvalComment`）且 `required: true`。
 
