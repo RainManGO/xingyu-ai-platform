@@ -1,0 +1,56 @@
+# W1 初版：单 Caddy 容器托管双前端静态页 + 反代 API。
+# 鲁班 W1-21 交付 web-dev/web-portal 后，把 dist 挂进对应目录并去掉占位页。
+{
+	admin off
+}
+
+:80 {
+	# 统一安全响应头（CSP 基线；W2 按 C6 细化）。
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Content-Security-Policy "default-src 'self'; frame-ancestors 'none'"
+		-Server
+	}
+
+	encode gzip
+
+	# API 反代：保留 /api 前缀转发到 api:3000（api 路由为 /api/v1/*、/api/openapi.json）。
+	# 用 handle 而非 handle_path，避免剥掉前缀后路由 404。
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	# 开发端 SPA：/dev/* → web-dev/dist，未知子路径回退根目录 index.html。
+	# try_files 路径相对 root，/index.html 指向 /srv/web-dev/index.html。
+	handle /dev/* {
+		root * /srv/web-dev
+		try_files {path} /index.html
+		file_server
+	}
+
+	# 门户 SPA：/portal/* → web-portal/dist，回退根目录 index.html。
+	handle /portal/* {
+		root * /srv/web-portal
+		try_files {path} /index.html
+		file_server
+	}
+
+	# 根路径 → 302 /login（ADR-12 / PM 2026-12-20 裁定）。
+	handle / {
+		redir /login 302
+	}
+
+	# 登录页在 web-portal，URL 无 /portal 前缀（D-A / §8.3）。
+	# try_files 路径相对 root，/index.html 指向 /srv/web-portal/index.html。
+	handle /login* {
+		root * /srv/web-portal
+		try_files /index.html
+		file_server
+	}
+
+	handle {
+		respond 404
+	}
+}

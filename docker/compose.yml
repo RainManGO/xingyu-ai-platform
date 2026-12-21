@@ -1,0 +1,107 @@
+# 星宇 AI 开发平台 · Docker Compose 初版（W1-15）
+# 用法：docker compose -f docker/compose.yml --env-file .env up -d
+# 说明：占位 api/worker 镜像与 caddy 静态页为 W1 骨架；W2 接真实多阶段构建与前端 dist。
+#       未实跑（本机 Docker daemon 未运行、无 PG），仅通过 `docker compose config` 语法校验。
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-xingyu_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-xingyu_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-xingyu}
+    volumes:
+      - xingyu_pgdata:/var/lib/postgresql/data
+      # 首次启动建角色（xingyu_migrator/xingyu_app）与 pg_trgm 扩展。
+      - ./init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql:ro
+    networks:
+      - xingyu-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-xingyu_migrator} -d ${POSTGRES_DB:-xingyu}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # 不发布宿主机端口：仅内部网访问。
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    image: xingyu/api:w1
+    restart: "no"
+    environment:
+      MIGRATE_DATABASE_URL: ${MIGRATE_DATABASE_URL:-postgresql://xingyu_migrator:xingyu_local_dev@postgres:5432/xingyu}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - xingyu-net
+    # W1 占位：W2 改为 prisma migrate deploy + 手写 RLS 迁移。
+    command: ["sh", "-c", "echo 'W1: migrations pending (W2 will run prisma migrate deploy)'"]
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    image: xingyu/api:w1
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3000
+      DATABASE_URL: ${DATABASE_URL:-postgresql://xingyu_app:xingyu_local_dev@postgres:5432/xingyu}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      GATEWAY_MASTER_SECRET: ${GATEWAY_MASTER_SECRET:-}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - xingyu-net
+    # 不发布宿主机端口：统一经 caddy 反代。
+
+  worker:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    image: xingyu/api:w1
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://xingyu_app:xingyu_local_dev@postgres:5432/xingyu}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - xingyu-net
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # W1 占位静态页；鲁班 W1-21 后把 web-dev/dist、web-portal/dist 挂到这里。
+      - ./www/dev:/srv/web-dev:ro
+      - ./www/portal:/srv/web-portal:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    networks:
+      - xingyu-net
+
+volumes:
+  xingyu_pgdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  xingyu-net:
+    name: xingyu-net

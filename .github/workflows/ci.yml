@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:  # desktop-package 手动触发（ADR-12 / Q16）
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dco:
+    name: DCO sign-off
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify Signed-off-by on every PR commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          fail=0
+          for sha in $(git rev-list "$BASE_SHA..$HEAD_SHA"); do
+            if ! git log -1 --format=%B "$sha" | grep -qE '^Signed-off-by: .+ <.+>$'; then
+              echo "::error::commit $sha is missing Signed-off-by (use: git commit -s)"
+              fail=1
+            fi
+          done
+          exit $fail
+
+  secrets:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  licenses:
+    name: License allowlist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check dependency licenses against allowlist
+        run: |
+          pnpm dlx license-checker-rseidelsohn \
+            --production --onlyAllow "MIT;Apache-2.0;BSD-2-Clause;BSD-3-Clause;ISC;0BSD;BlueOak-1.0.0;CC0-1.0;Unlicense;Python-2.0;Apache-2.0 WITH LLVM-exception" \
+            --excludePackages "xingyu-ai-platform@0.0.0"
+
+  quality:
+    name: lint / typecheck / test / build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # 用镜像默认超级用户 postgres 启动；xingyu_migrator / xingyu_app 由 init-db.sql 建。
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: xingyu_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d xingyu_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      # 角色口令由下方 init-db 步骤的 ALTER ROLE 设定，连接串口令须与其一致。
+      DATABASE_URL: postgresql://xingyu_migrator:ci-test-password@localhost:5432/xingyu_test
+      MIGRATE_DATABASE_URL: postgresql://xingyu_migrator:ci-test-password@localhost:5432/xingyu_test
+      TEST_DATABASE_URL: postgresql://xingyu_app:ci-test-password@localhost:5432/xingyu_test
+      SESSION_SECRET: ci-only-session-passphrase-0001
+      GATEWAY_MASTER_SECRET: ci-only-gateway-passphrase-0001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # apps/api 暂无 lint 脚本（W1 可接受）；W2 补最小 eslint 配置。
+      # 根 pnpm -r lint 走 workspace glob apps/*，web-dev/web-portal/packages/ui 等就绪后自动覆盖。
+      - run: pnpm -r lint
+      - run: pnpm -r typecheck
+      - name: Init DB roles / extensions (idempotent)
+        # admin 用镜像默认超级用户 postgres；应用连接串口令需与下方 ALTER ROLE 一致。
+        env:
+          ADMIN_DATABASE_URL: postgresql://postgres:ci-test-password@localhost:5432/xingyu_test
+        run: |
+          set -euo pipefail
+          psql "$ADMIN_DATABASE_URL" -f docker/init-db.sql
+          # 角色已存在时 DO 块跳过 CREATE，显式设口令保证与连接串一致。
+          psql "$ADMIN_DATABASE_URL" -c "ALTER ROLE xingyu_migrator PASSWORD 'ci-test-password';" \
+                                     -c "ALTER ROLE xingyu_app PASSWORD 'ci-test-password';"
+      - name: Migrate database
+        # W1 仅初始化角色/扩展（init-db.sql）；W2 接 prisma migrate deploy / 手写 RLS 迁移。
+        run: |
+          echo "W1: migrations pending (W2 will run prisma migrate deploy)"
+      - run: pnpm -r test
+      - run: pnpm -r build  # 覆盖 api、worker、sandbox-runner、web-dev、web-portal、desktop 与 3 个模板镜像（pnpm workspace）
+
+  desktop-package:
+    name: desktop build check (W1 skeleton)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @xingyu/desktop typecheck
+      - run: pnpm --filter @xingyu/desktop build
+      - name: verify mac icon present
+        run: test -s apps/desktop/build/icon.icns
+      - name: verify win icon present (workspace brand asset)
+        run: test -s assets/brand/desktop.ico
