@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "module": { "key": "trip-request", "name": "出差申请", "appKey": "trip-request" },
+  "fields": [
+    { "key": "id", "label": "ID", "type": "string", "required": true, "readonly": true, "system": true },
+    { "key": "title", "label": "事由", "type": "string", "required": true, "maxLength": 100 },
+    { "key": "destination", "label": "目的地", "type": "string", "required": true, "maxLength": 100 },
+    { "key": "startDate", "label": "开始日期", "type": "date", "required": true },
+    { "key": "endDate", "label": "结束日期", "type": "date", "required": true },
+    { "key": "estimatedCost", "label": "预计费用（元）", "type": "money", "required": true, "min": 0, "max": 1000000 },
+    { "key": "reason", "label": "出差说明", "type": "text", "required": false, "maxLength": 1000 },
+    { "key": "applicantUserId", "label": "申请人", "type": "userRef", "required": true, "readonly": true },
+    { "key": "approverUserId", "label": "审批人", "type": "userRef", "required": true, "readonly": true },
+    { "key": "departmentId", "label": "所属部门", "type": "departmentRef", "required": true, "readonly": true },
+    { "key": "approvalComment", "label": "审批意见", "type": "text", "required": false, "maxLength": 500 },
+    { "key": "attachments", "label": "附件", "type": "fileRef", "required": false, "fileOptions": { "multiple": true, "maxCount": 5 } },
+    {
+      "key": "status",
+      "label": "状态",
+      "type": "enum",
+      "required": true,
+      "readonly": true,
+      "system": true,
+      "default": "PENDING",
+      "options": [
+        { "value": "PENDING", "label": "待审批" },
+        { "value": "APPROVED", "label": "已通过" },
+        { "value": "REJECTED", "label": "已驳回" },
+        { "value": "WITHDRAWN", "label": "已撤回" }
+      ]
+    },
+    { "key": "version", "label": "版本", "type": "integer", "required": true, "readonly": true, "system": true },
+    { "key": "createdAt", "label": "创建时间", "type": "datetime", "required": true, "readonly": true, "system": true },
+    { "key": "updatedAt", "label": "更新时间", "type": "datetime", "required": true, "readonly": true, "system": true }
+  ],
+  "permissions": [
+    { "code": "trip.request.create", "name": "提交出差申请", "description": "创建并提交自己的出差申请" },
+    { "code": "trip.request.cancel", "name": "撤回出差申请", "description": "撤回自己提交且待审批的出差申请" },
+    { "code": "trip.request.approve", "name": "通过出差申请", "description": "审批通过待自己审批的出差申请" },
+    { "code": "trip.request.reject", "name": "驳回出差申请", "description": "驳回待自己审批的出差申请" },
+    { "code": "trip.request.read_all", "name": "查看全部出差申请", "description": "查看本租户全部出差申请（管理用途）" }
+  ],
+  "stateMachine": {
+    "field": "status",
+    "initial": "PENDING",
+    "states": ["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"],
+    "transitions": [
+      {
+        "action": "approve",
+        "from": ["PENDING"],
+        "to": "APPROVED",
+        "permission": "trip.request.approve",
+        "commentField": "approvalComment",
+        "commentRequired": false
+      },
+      {
+        "action": "reject",
+        "from": ["PENDING"],
+        "to": "REJECTED",
+        "permission": "trip.request.reject",
+        "commentField": "approvalComment",
+        "commentRequired": true
+      },
+      {
+        "action": "cancel",
+        "from": ["PENDING"],
+        "to": "WITHDRAWN",
+        "permission": "trip.request.cancel",
+        "commentRequired": false,
+        "ownerOnly": true
+      }
+    ]
+  },
+  "pages": [
+    { "key": "trip-list", "type": "list", "title": "我的出差申请", "capabilityKey": "trip.request.list" },
+    { "key": "trip-approve-list", "type": "list", "title": "待我审批", "capabilityKey": "trip.request.approve.list" },
+    { "key": "trip-create", "type": "form", "title": "新建出差申请", "capabilityKey": "trip.request.create" },
+    { "key": "trip-detail", "type": "detail", "title": "出差申请详情", "capabilityKey": "trip.request.detail" },
+    { "key": "trip-approve-dialog", "type": "action-dialog", "title": "通过出差申请", "capabilityKey": "trip.request.approve" }
+  ],
+  "capabilities": [
+    { "key": "trip.request.list", "type": "page", "permissionCode": "trip.request.create" },
+    { "key": "trip.request.approve.list", "type": "page", "permissionCode": "trip.request.approve" },
+    { "key": "trip.request.create", "type": "page", "permissionCode": "trip.request.create" },
+    { "key": "trip.request.detail", "type": "page", "permissionCode": "trip.request.create" },
+    { "key": "trip.request.approve", "type": "tool", "permissionCode": "trip.request.approve" },
+    { "key": "trip.request.reject", "type": "tool", "permissionCode": "trip.request.reject" },
+    { "key": "trip.request.cancel", "type": "tool", "permissionCode": "trip.request.cancel" }
+  ]
+}

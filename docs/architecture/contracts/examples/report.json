@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "exitCode": 0,
+  "cases": [
+    { "id": "critical:unauthorized-401", "suite": "critical", "name": "未登录访问返回 401", "status": "passed", "durationMs": 12 },
+    { "id": "critical:no-permission-403", "suite": "critical", "name": "无权限审批返回 403", "status": "passed", "durationMs": 18 },
+    { "id": "critical:cross-tenant-0-rows", "suite": "critical", "name": "跨租户查询 0 行", "status": "passed", "durationMs": 9 },
+    { "id": "critical:cross-dept-0-rows", "suite": "critical", "name": "跨部门审批人查不到他部门申请", "status": "passed", "durationMs": 9 },
+    { "id": "critical:illegal-transition-409", "suite": "critical", "name": "非法状态流转 409", "status": "passed", "durationMs": 11 },
+    { "id": "critical:concurrent-approve-one-wins", "suite": "critical", "name": "并发审批仅 1 成功", "status": "passed", "durationMs": 33 },
+    { "id": "critical:duplicate-submit-idempotent", "suite": "critical", "name": "重复提交幂等", "status": "passed", "durationMs": 21 },
+    { "id": "critical:validation-required-422", "suite": "critical", "name": "必填/类型校验 422", "status": "passed", "durationMs": 10 },
+    { "id": "business:create-trip", "suite": "business", "name": "新建出差申请", "status": "passed", "durationMs": 45 }
+  ],
+  "critical": { "total": 8, "passed": 8 },
+  "coverage": { "generatedLinesTotal": 420, "generatedLinesCovered": 310, "pct": 73.8 },
+  "meta": { "runner": "vitest", "templateVersion": "0.1.0+sha256.a4d54d27d0f1", "durationMs": 12345 }
+}

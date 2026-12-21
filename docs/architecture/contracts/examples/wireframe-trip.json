@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "pages": [
+    {
+      "key": "trip-list",
+      "type": "list",
+      "title": "我的出差申请",
+      "capabilityKey": "trip.request.list",
+      "route": "/app/trip-request/trips",
+      "blocks": [
+        { "type": "notice", "tone": "info", "text": "这里显示我提交的出差申请与审批进度。" },
+        {
+          "type": "action-bar",
+          "actions": [
+            { "action": "create", "label": "新建出差申请", "capabilityKey": "trip.request.create", "variant": "primary" }
+          ]
+        },
+        {
+          "type": "table",
+          "emptyText": "还没有出差申请",
+          "pagination": { "pageSize": 20 },
+          "columns": [
+            { "field": "title", "label": "事由" },
+            { "field": "destination", "label": "目的地" },
+            { "field": "startDate", "label": "开始日期", "format": "date" },
+            { "field": "endDate", "label": "结束日期", "format": "date" },
+            { "field": "estimatedCost", "label": "预计费用", "format": "money" },
+            { "field": "status", "label": "状态", "format": "status" }
+          ],
+          "rowActions": [
+            { "action": "view", "label": "查看", "capabilityKey": "trip.request.detail" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "trip-approve-list",
+      "type": "list",
+      "title": "待我审批",
+      "capabilityKey": "trip.request.approve.list",
+      "route": "/app/trip-request/trips/pending",
+      "blocks": [
+        { "type": "notice", "tone": "info", "text": "这里显示待我审批的出差申请（本部门 / 被指派给本人的）。" },
+        { "type": "status-badge", "field": "status" },
+        {
+          "type": "table",
+          "emptyText": "暂无待审批的出差申请",
+          "pagination": { "pageSize": 20 },
+          "columns": [
+            { "field": "title", "label": "事由" },
+            { "field": "destination", "label": "目的地" },
+            { "field": "startDate", "label": "开始日期", "format": "date" },
+            { "field": "endDate", "label": "结束日期", "format": "date" },
+            { "field": "estimatedCost", "label": "预计费用", "format": "money" },
+            { "field": "applicantUserId", "label": "申请人", "format": "user" },
+            { "field": "status", "label": "状态", "format": "status" }
+          ],
+          "rowActions": [
+            { "action": "view", "label": "查看并审批", "capabilityKey": "trip.request.detail" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "trip-create",
+      "type": "form",
+      "title": "新建出差申请",
+      "capabilityKey": "trip.request.create",
+      "route": "/app/trip-request/trips/new",
+      "blocks": [
+        {
+          "type": "fields",
+          "columns": 2,
+          "fields": [
+            { "field": "title", "label": "事由", "required": true },
+            { "field": "destination", "label": "目的地", "required": true },
+            { "field": "startDate", "label": "开始日期", "required": true },
+            { "field": "endDate", "label": "结束日期", "required": true },
+            { "field": "estimatedCost", "label": "预计费用（元）", "required": true },
+            { "field": "reason", "label": "出差说明" }
+          ]
+        },
+        {
+          "type": "attachment-list",
+          "title": "附件",
+          "field": "attachments",
+          "maxCount": 5,
+          "accept": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+        },
+        {
+          "type": "action-bar",
+          "actions": [
+            { "action": "create", "label": "提交申请", "variant": "primary" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "trip-detail",
+      "type": "detail",
+      "title": "出差申请详情",
+      "capabilityKey": "trip.request.detail",
+      "route": "/app/trip-request/trips/:id",
+      "blocks": [
+        {
+          "type": "status-badge",
+          "field": "status"
+        },
+        {
+          "type": "fields",
+          "columns": 2,
+          "fields": [
+            { "field": "title", "label": "事由" },
+            { "field": "destination", "label": "目的地" },
+            { "field": "startDate", "label": "开始日期" },
+            { "field": "endDate", "label": "结束日期" },
+            { "field": "estimatedCost", "label": "预计费用（元）" },
+            { "field": "applicantUserId", "label": "申请人" },
+            { "field": "approverUserId", "label": "审批人" },
+            { "field": "reason", "label": "出差说明" }
+          ]
+        },
+        {
+          "type": "attachment-list",
+          "title": "附件",
+          "field": "attachments"
+        },
+        {
+          "type": "comment-list",
+          "title": "审批意见",
+          "field": "approvalComment"
+        },
+        {
+          "type": "action-bar",
+          "actions": [
+            { "action": "approve", "label": "通过", "variant": "primary", "capabilityKey": "trip.request.approve", "confirm": true },
+            { "action": "reject", "label": "驳回", "variant": "danger", "capabilityKey": "trip.request.reject", "confirm": true },
+            { "action": "cancel", "label": "撤回", "variant": "default", "capabilityKey": "trip.request.cancel", "confirm": true }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "trip-approve-dialog",
+      "type": "action-dialog",
+      "title": "通过出差申请",
+      "capabilityKey": "trip.request.approve",
+      "blocks": [
+        {
+          "type": "fields",
+          "fields": [
+            { "field": "approvalComment", "label": "审批意见", "required": false, "placeholder": "可选，最多 500 字" }
+          ]
+        },
+        { "type": "notice", "tone": "warning", "text": "确认通过后，申请人将收到通知，且状态不可再修改。" },
+        {
+          "type": "action-bar",
+          "actions": [
+            { "action": "approve", "label": "通过", "variant": "primary", "capabilityKey": "trip.request.approve" }
+          ]
+        }
+      ]
+    }
+  ]
+}
