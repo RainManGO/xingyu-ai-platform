@@ -2,6 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
 import { requestIdMiddleware } from './common/request-context';
+import { registerOpenApiRoute } from './openapi';
 
 const MB = 1024 * 1024;
 
@@ -41,4 +42,5 @@ export function configureApp(app: NestFastifyApplication): void {
     new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: false }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
+  registerOpenApiRoute(app);
 }

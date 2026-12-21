@@ -44,7 +44,8 @@ export function decodeCursor(raw: unknown): PageCursor | null {
     }
     const date = new Date(parsed.c);
     if (Number.isNaN(date.getTime())) throw new Error('bad cursor date');
-    return { createdAt: date.toISOString(), id: parsed.i as string };
+    // 保留上游传入的时间戳精度（微秒），避免同毫秒行翻页遗漏；SQL 参数化 ::timestamptz 解析。
+    return { createdAt: parsed.c, id: parsed.i as string };
   } catch {
     throw new ApiError('validation_failed', 'cursor 无效', [
       { field: 'cursor', code: 'format', message: 'cursor 无效' },

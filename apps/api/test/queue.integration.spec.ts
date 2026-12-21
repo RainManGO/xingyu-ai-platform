@@ -924,4 +924,54 @@ describePg('W1-14 pg-boss 队列 / 幂等 / 重放（真实 Postgres）', () => 
       await boss.offWork(EXPIRE_QUEUE.name, { id: workerId, wait: true });
     }
   }, 30_000);
+
+  it('R-6 outbox：同一 draft 连续两轮只投一次；job completed 后仍为 draft 不再重投', async (ctx) => {
+    if (skipAll) return ctx.skip();
+    const plan = await withSystem(pool, async (c) => insertDesignPlan(c, { ageSeconds: 120 }));
+
+    const first = await dispatchOutbox(pool, boss, {
+      sources: [PLAN_SOURCE],
+      staleSeconds: 60,
+      limit: 100,
+    });
+    expect(first).toMatchObject({ skippedLock: false, scanned: 1, dispatched: 1, deduped: 0, failed: 0 });
+    const second = await dispatchOutbox(pool, boss, {
+      sources: [PLAN_SOURCE],
+      staleSeconds: 60,
+      limit: 100,
+    });
+    expect(second).toMatchObject({ skippedLock: false, scanned: 0, dispatched: 0, deduped: 0, failed: 0 });
+    const jobs = await jobsFor(PLAN_GENERATE_QUEUE.name, plan.planId);
+    expect(jobs).toHaveLength(1);
+    const jobId = String(jobs[0].id);
+
+    // 消费方不改变 design_plans.status（stub / 未完成状态变化场景，仍为 draft）
+    const workerId = await workQueue(
+      boss,
+      PLAN_GENERATE_QUEUE,
+      async (data) => {
+        if (data.planId !== plan.planId) return;
+      },
+      { pollingIntervalSeconds: 0.5 },
+    );
+    try {
+      await waitForJobState(PLAN_GENERATE_QUEUE.name, jobId, 'completed');
+    } finally {
+      await boss.offWork(PLAN_GENERATE_QUEUE.name, { id: workerId, wait: true });
+    }
+    const stillDraft = await querySystem<{ status: string }>(
+      pool,
+      'SELECT status::text AS status FROM public.design_plans WHERE id = $1',
+      [plan.planId],
+    );
+    expect(stillDraft).toEqual([{ status: 'draft' }]);
+
+    const third = await dispatchOutbox(pool, boss, {
+      sources: [PLAN_SOURCE],
+      staleSeconds: 60,
+      limit: 100,
+    });
+    expect(third).toMatchObject({ skippedLock: false, scanned: 0, dispatched: 0, deduped: 0, failed: 0 });
+    expect(await jobsFor(PLAN_GENERATE_QUEUE.name, plan.planId)).toHaveLength(1);
+  }, 30_000);
 });

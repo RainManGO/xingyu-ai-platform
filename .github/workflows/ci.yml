@@ -112,6 +112,11 @@ jobs:
       # 根 pnpm -r lint 走 workspace glob apps/*，web-dev/web-portal/packages/ui 等就绪后自动覆盖。
       - run: pnpm -r lint
       - run: pnpm -r typecheck
+      - name: Generate API types (must be up to date)
+        run: |
+          set -euo pipefail
+          pnpm gen:types
+          git diff --exit-code -- packages/api-types/src/openapi.d.ts
       - name: Init DB roles / extensions (idempotent)
         # admin 用镜像默认超级用户 postgres；应用连接串口令需与下方 ALTER ROLE 一致。
         env:

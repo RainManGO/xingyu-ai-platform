@@ -7,11 +7,27 @@ export async function insertAudit(
   tenantId: string,
   eventType: string,
   params: Record<string, unknown>,
-  opts: { sessionId?: string; result?: 'success' | 'failure' } = {},
-): Promise<void> {
+  opts: {
+    sessionId?: string;
+    result?: 'success' | 'failure';
+    actorId?: string;
+    capabilityKey?: string | null;
+  } = {},
+): Promise<string> {
+  const id = randomUUID();
   await client.query(
-    `INSERT INTO audit_events (id, tenant_id, event_type, session_id, result, params, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())`,
-    [randomUUID(), tenantId, eventType, opts.sessionId ?? null, opts.result ?? 'success', JSON.stringify(params)],
+    `INSERT INTO audit_events
+       (id, tenant_id, event_type, capability_key, session_id, result, params, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, now())`,
+    [
+      id,
+      tenantId,
+      eventType,
+      opts.capabilityKey ?? null,
+      opts.sessionId ?? null,
+      opts.result ?? 'success',
+      JSON.stringify(opts.actorId ? { ...params, actorId: opts.actorId } : params),
+    ],
   );
+  return id;
 }

@@ -12,6 +12,18 @@ import { FilesController } from './files/files.controller';
 import { FilesService } from './files/files.service';
 import { FILE_STORAGE, LocalDiskStorage } from './files/storage';
 import { HealthController } from './health.controller';
+import { AdminController } from './admin/admin.controller';
+import { AdminService } from './admin/admin.service';
+import { AppDeploymentsController, AppsController } from './admin/apps.controller';
+import {
+  ACTION_TARGET_RESOLVER,
+  ACTION_TOOL_EXECUTOR,
+  ActionsService,
+  HttpActionToolExecutor,
+  defaultActionTargetResolver,
+} from './portal/actions.service';
+import { PortalController } from './portal/portal.controller';
+import { PortalService } from './portal/portal.service';
 
 @Module({
   imports: [
@@ -34,13 +46,22 @@ import { HealthController } from './health.controller';
     MeController,
     DevSessionsController,
     FilesController,
+    PortalController,
+    AdminController,
+    AppsController,
+    AppDeploymentsController,
   ],
   providers: [
     DatabaseService,
     AuthService,
     DevSessionsService,
     FilesService,
+    ActionsService,
+    PortalService,
+    AdminService,
     { provide: FILE_STORAGE, useFactory: () => new LocalDiskStorage() },
+    { provide: ACTION_TOOL_EXECUTOR, useFactory: () => new HttpActionToolExecutor() },
+    { provide: ACTION_TARGET_RESOLVER, useValue: defaultActionTargetResolver },
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
 })

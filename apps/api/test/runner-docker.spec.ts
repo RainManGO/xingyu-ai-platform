@@ -60,8 +60,10 @@ describe('runner docker 参数白名单', () => {
   it('允许最小白名单内的子命令样例', () => {
     const allowed: string[][] = [
       ['version', '--format', '{{.Server.Version}}'],
-      ['run', '--name', `xingyu-test-${RUN_ID}-app`, '--network', 'none', '--env', 'NODE_ENV=test', 'alpine:3.20'],
-      ['run', '--name', `xingyu-test-${RUN_ID}-app`, '--network', `xingyu-test-${RUN_ID}`, 'postgres:17'],
+      ['run', '--pull', 'never', '--name', `xingyu-test-${RUN_ID}-app`, '--network', 'none', '--user', '1001:1001', '--env', 'NODE_ENV=test', 'postgres:17'],
+      ['run', '--name', `xingyu-test-${RUN_ID}-app`, '--network', `xingyu-test-${RUN_ID}`, '--user', '1000:1000', 'postgres:17'],
+      ['run', '--name', `xingyu-test-${RUN_ID}-app`, '--network', 'none', '--user', '1000:1000', 'ghcr.io/RainManGO/xingyu-app-builder:0.1.0+sha256.a4d54d27d0f1'],
+      ['run', '--name', `xingyu-test-${RUN_ID}-app`, '--network', 'none', '--user', '1000:1000', 'ghcr.io/RainManGO/xingyu-sandbox-test:0.1.0+sha256.a4d54d27d0f1'],
       ['rm', '--force', `xingyu-test-${RUN_ID}-app`],
       ['inspect', `xingyu-test-${RUN_ID}-app`],
       ['ps', '--all', '--quiet', '--filter', `label=xingyu.sandbox.run=${RUN_ID}`],
@@ -77,31 +79,44 @@ describe('runner docker 参数白名单', () => {
   it.each([
     ['空参数', []],
     ['禁止的子命令 exec', ['exec', 'xingyu-test-x', 'sh']],
-    ['禁止的子命令 pull', ['pull', 'alpine:3.20']],
-    ['禁止的 --privileged', ['run', '--privileged', 'alpine:3.20']],
-    ['禁止的 --cap-add 分开写', ['run', '--cap-add', 'SYS_ADMIN', 'alpine:3.20']],
-    ['禁止的 --cap-add= 写法', ['run', '--cap-add=SYS_ADMIN', 'alpine:3.20']],
-    ['禁止的 --pid=host', ['run', '--pid=host', 'alpine:3.20']],
-    ['禁止的 --net=host', ['run', '--net=host', 'alpine:3.20']],
-    ['禁止的 --network=host', ['run', '--network=host', 'alpine:3.20']],
-    ['禁止的 --network host 分开写', ['run', '--network', 'host', 'alpine:3.20']],
-    ['禁止的 container 网络', ['run', '--network', 'container:xingyu-x', 'alpine:3.20']],
-    ['禁止的 --device', ['run', '--device', '/dev/sda', 'alpine:3.20']],
-    ['禁止的根目录挂载 -v /:/', ['run', '-v', '/:/host', 'alpine:3.20']],
-    ['禁止的 docker.sock 挂载', ['run', '-v', '/var/run/docker.sock:/var/run/docker.sock', 'alpine:3.20']],
-    ['禁止的 seccomp=unconfined', ['run', '--security-opt', 'seccomp=unconfined', 'alpine:3.20']],
-    ['禁止的 --user=root', ['run', '--user=root', 'alpine:3.20']],
-    ['禁止的 --user 0', ['run', '--user', '0', 'alpine:3.20']],
-    ['禁止的 -u root', ['run', '-u', 'root', 'alpine:3.20']],
-    ['禁止注入 LLM_API_KEY', ['run', '--env', 'LLM_API_KEY=secret', 'alpine:3.20']],
-    ['禁止注入 GATEWAY_MASTER_SECRET', ['run', '--env=GATEWAY_MASTER_SECRET=secret', 'alpine:3.20']],
-    ['禁止注入 SESSION_SECRET', ['run', '-e', 'SESSION_SECRET=secret', 'alpine:3.20']],
-    ['禁止注入 MIGRATE_DATABASE_URL', ['run', '-e', 'MIGRATE_DATABASE_URL=postgresql://x', 'alpine:3.20']],
-    ['非法容器名元字符', ['run', '--name', 'bad;name', 'alpine:3.20']],
-    ['容器名缺少 xingyu- 前缀', ['run', '--name', 'evil-name', 'alpine:3.20']],
-    ['镜像 ref 含元字符', ['run', 'alpine;id']],
-    ['参数含空白/元字符', ['run', '--name', 'xingyu-ok', 'alpine --privileged']],
-    ['非 xingyu label', ['run', '--label', 'other=value', 'alpine:3.20']],
+    ['禁止的子命令 pull', ['pull', 'postgres:17']],
+    ['禁止的 --privileged', ['run', '--privileged', 'postgres:17']],
+    ['禁止的 --cap-add 分开写', ['run', '--cap-add', 'SYS_ADMIN', 'postgres:17']],
+    ['禁止的 --cap-add= 写法', ['run', '--cap-add=SYS_ADMIN', 'postgres:17']],
+    ['禁止的 --pid=host', ['run', '--pid=host', 'postgres:17']],
+    ['禁止的 --net=host', ['run', '--net=host', 'postgres:17']],
+    ['禁止的 --network=host', ['run', '--network=host', 'postgres:17']],
+    ['禁止的 --network host 分开写', ['run', '--network', 'host', 'postgres:17']],
+    ['禁止的 container 网络', ['run', '--network', 'container:xingyu-x', 'postgres:17']],
+    ['禁止的 --device', ['run', '--device', '/dev/sda', 'postgres:17']],
+    ['禁止的根目录挂载 -v /:/', ['run', '-v', '/:/host', 'postgres:17']],
+    ['禁止的 docker.sock 挂载', ['run', '-v', '/var/run/docker.sock:/var/run/docker.sock', 'postgres:17']],
+    ['禁止的 seccomp=unconfined', ['run', '--security-opt', 'seccomp=unconfined', 'postgres:17']],
+    ['禁止的 --user=root', ['run', '--user=root', 'postgres:17']],
+    ['禁止的 --user 0', ['run', '--user', '0', 'postgres:17']],
+    ['禁止的 -u root', ['run', '-u', 'root', 'postgres:17']],
+    ['禁止注入 LLM_API_KEY', ['run', '--env', 'LLM_API_KEY=secret', 'postgres:17']],
+    ['禁止注入 GATEWAY_MASTER_SECRET', ['run', '--env=GATEWAY_MASTER_SECRET=secret', 'postgres:17']],
+    ['禁止注入 SESSION_SECRET', ['run', '-e', 'SESSION_SECRET=secret', 'postgres:17']],
+    ['禁止注入 MIGRATE_DATABASE_URL', ['run', '-e', 'MIGRATE_DATABASE_URL=postgresql://x', 'postgres:17']],
+    ['禁止的镜像 alpine:3.20（不在白名单）', ['run', '--name', 'xingyu-x', 'postgres:18']],
+    ['禁止的镜像 registry 前缀不符', ['run', '--name', 'xingyu-x', 'docker.io/library/postgres:17']],
+    ['禁止的 --pull=always', ['run', '--pull', 'always', 'postgres:17']],
+    ['禁止的 --pull=missing', ['run', '--pull=missing', 'postgres:17']],
+    ['禁止的 --network 缺失不会由 assertDockerArgs 兜底但非法值拒绝', ['run', '--network', '', 'postgres:17']],
+    ['禁止的 --user root', ['run', '--user', 'root', 'postgres:17']],
+    ['禁止注入 ADMIN_DATABASE_URL', ['run', '--env', 'ADMIN_DATABASE_URL=x', 'postgres:17']],
+    ['禁止注入 TEST_DATABASE_URL', ['run', '-e', 'TEST_DATABASE_URL=x', 'postgres:17']],
+    ['禁止注入 SEED_TEST_DATABASE_URL', ['run', '-e', 'SEED_TEST_DATABASE_URL=x', 'postgres:17']],
+    ['禁止注入 POSTGRES_PASSWORD', ['run', '-e', 'POSTGRES_PASSWORD=x', 'postgres:17']],
+    ['禁止注入 COOKIE_SECRET', ['run', '-e', 'COOKIE_SECRET=x', 'postgres:17']],
+    ['禁止注入任意 *_MASTER_SECRET', ['run', '-e', 'OTHER_MASTER_SECRET=x', 'postgres:17']],
+    ['禁止注入任意 *_API_KEY', ['run', '-e', 'OTHER_API_KEY=x', 'postgres:17']],
+    ['非法容器名元字符', ['run', '--name', 'bad;name', 'postgres:17']],
+    ['容器名缺少 xingyu- 前缀', ['run', '--name', 'evil-name', 'postgres:17']],
+    ['镜像 ref 含元字符', ['run', 'postgres:17;id']],
+    ['参数含空白/元字符', ['run', '--name', 'xingyu-ok', 'postgres:17 --privileged']],
+    ['非 xingyu label', ['run', '--label', 'other=value', 'postgres:17']],
     ['network create 缺少 --internal', ['network', 'create', 'xingyu-test-x']],
     ['network create 非 xingyu 名称', ['network', 'create', '--internal', 'external-net']],
     ['ps 非 label 过滤', ['ps', '--filter', 'name=foo']],
@@ -112,8 +127,11 @@ describe('runner docker 参数白名单', () => {
   });
 
   it('buildDockerRunArgs 拒绝不安全 spec', () => {
-    const base = { name: `xingyu-test-${RUN_ID}-app`, image: 'alpine:3.20' };
+    const base = { name: `xingyu-test-${RUN_ID}-app`, image: 'postgres:17', network: 'none' };
     const badSpecs = [
+      { ...base, network: undefined },
+      { ...base, network: 'host' },
+      { ...base, user: '1001:1001', image: 'alpine:3.20' },
       { ...base, user: 'root' },
       { ...base, user: '0:0' },
       { ...base, volumes: ['/:/host'] },
@@ -124,7 +142,7 @@ describe('runner docker 参数白名单', () => {
       { ...base, labels: { other: 'value' } },
     ];
     for (const spec of badSpecs) {
-      expect(() => buildDockerRunArgs(spec)).toThrow(DockerArgsError);
+      expect(() => buildDockerRunArgs(spec as never)).toThrow(DockerArgsError);
     }
   });
 });
@@ -147,7 +165,7 @@ describe('runner docker 包装函数（注入 exec，不实际调用 docker）',
 
   it('dockerRun / rm / network / inspect / ps / version 走注入 exec', async () => {
     const { calls, exec } = recordingExec();
-    const run = await dockerRun({ name: `xingyu-test-${RUN_ID}-app`, image: 'alpine:3.20' }, exec);
+    const run = await dockerRun({ name: `xingyu-test-${RUN_ID}-app`, image: 'postgres:17', network: 'none' }, exec);
     expect(run.args[0]).toBe('run');
     expect(calls[0]).toEqual(run.args);
 
