@@ -56,6 +56,17 @@ export function zodErrorsToProblemErrors(issues: readonly ZodIssue[]): NonNullab
   }));
 }
 
+/** Fastify bodyLimit / ContentTypeParser 超限错误（非 HttpException）识别。 */
+export function isPayloadTooLarge(exception: unknown): boolean {
+  if (exception === null || typeof exception !== 'object') return false;
+  const err = exception as { statusCode?: unknown; status?: unknown; code?: unknown };
+  return (
+    err.statusCode === 413 ||
+    err.status === 413 ||
+    err.code === 'FST_ERR_CTP_BODY_TOO_LARGE'
+  );
+}
+
 /** 全局异常过滤器（C7 §1）：描述见 catch。 */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -82,6 +93,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       code = 'validation_failed';
       detail = ERROR_CODES.validation_failed.title;
       errors = zodErrorsToProblemErrors(exception.issues);
+    } else if (isPayloadTooLarge(exception)) {
+      status = ERROR_CODES.file_too_large.status;
+      code = 'file_too_large';
+      detail = ERROR_CODES.file_too_large.title;
     } else if (exception instanceof HttpException) {
       const rawStatus = exception.getStatus();
       // C7：入参校验失败统一 422 validation_failed（HttpException 400 / 422 同口径）。
