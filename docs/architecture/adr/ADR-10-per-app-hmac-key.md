@@ -1,7 +1,8 @@
 # ADR-10 · 每应用派生 HMAC 网关密钥
 
-- 状态：**W1 草稿（待 W1-10 评审确认 → 采纳）**；原共享 `GATEWAY_HMAC_SECRET` 方案已废弃（W1-10 PM 意见 Q1）
+- 状态：**已采纳（2026-12-21 W1-10 提前评审通过）**；原共享 `GATEWAY_HMAC_SECRET` 方案已废弃（W1-10 PM 意见 Q1）
 - 主笔：曹操；相关：后羿（复核可行：网关按 appKey 派生、`deploy-runner` 注入派生 env）、盾山（安全评审）、PM
+- 签字：W1-10 提前评审 2026-12-21 通过（后羿、盾山、曹操；大乔建议采纳）；契约 C2 §1 / C6 §2 同步冻结
 - 落点：`docs/architecture/adr/ADR-10-per-app-hmac-key.md`；契约：C2 §1 `docs/architecture/contracts/gateway-app-sdk.md`；C6 §2 `gateway.md`；架构 §7.3 / §10.4 / §13.1 Q1
 - 编号说明：架构修订 v1.1（旧稿）的旧 ADR-10 为「仓库与开源交付（MIT + pnpm monorepo + CI 扫描 + DCO）」；W1-10 Q1 重排后**现 ADR-10 = 每应用派生 HMAC 网关密钥**，仓库与开源交付主题已落 OS1–OS8 / D5，不另开编号。
 
