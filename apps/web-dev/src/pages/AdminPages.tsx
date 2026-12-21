@@ -117,7 +117,7 @@ export function AppDetailPage() {
           <p className="text-sm text-muted-foreground">暂无部署日志（占位，待部署日志接口就绪后接入，≤1MB 截断）。</p>
         </CardContent>
       </Card>
-      <Alert tone="warning" title="后端端点待补">详情 GET /api/v1/apps/:key（AdminApplication）、部署历史 GET /api/v1/apps/:key/deployments（Page&lt;AdminDeployment&gt;）、日志 GET /api/v1/apps/:key/deployments/:id/logs；回滚 / 下线 / 确认 Manifest 为写请求（C7 §3：POST /api/v1/apps/:key/rollback、/offline，必带 Idempotency-Key 与 X-CSRF-Token，按 app.rollback / app.offline 权限显隐）。</Alert>
+      <Alert tone="warning" title="后端端点待补">详情 GET /api/v1/apps/:key（AdminApplication）、部署历史 GET /api/v1/apps/:key/deployments（Page&lt;AdminDeployment&gt;）、日志 GET /api/v1/app-deployments/:id；回滚 / 下线 / 确认 Manifest 为写请求（C7 §3：POST /api/v1/apps/:key/rollback、/offline，必带 Idempotency-Key 与 X-CSRF-Token，按 app.rollback / app.offline 权限显隐）。</Alert>
     </div>
   );
 }
@@ -151,7 +151,7 @@ export function AdminAuditPage() {
         emptyText="暂无审计记录"
         filterPlaceholder="按时间 / 操作人 / 事件筛选"
       />
-      <Alert tone="info">后端端点待补：GET /api/v1/admin/audit-events（?actorId=&amp;eventType=&amp;limit=&amp;cursor=，响应建议 Page&lt;AdminAuditEvent&gt;，字段按 C8 audit_events）。</Alert>
+      <Alert tone="info">后端端点待补：GET /api/v1/admin/audit/events（?actorId=&amp;eventType=&amp;limit=&amp;cursor=，响应建议 Page&lt;AdminAuditEvent&gt;，字段按 C8 audit_events）。</Alert>
     </div>
   );
 }
