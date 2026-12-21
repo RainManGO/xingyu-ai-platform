@@ -8,6 +8,7 @@
 import { Pool, type PoolClient } from 'pg';
 import type { PgBoss } from 'pg-boss';
 import { startPgBoss, workQueue } from '../queue/boss';
+import { createInvalidQueuePayloadAuditor } from '../queue/invalid-payload-audit';
 import {
   DEPLOY_QUEUE,
   TEST_RUN_QUEUE,
@@ -245,12 +246,14 @@ export async function startRunner(options: StartRunnerOptions = {}): Promise<Run
     }
     const store = new PgRunnerStore(pool);
     const workOptions = { localConcurrency: 1, pollingIntervalSeconds: 2 };
+    const hooks = { onInvalidPayload: createInvalidQueuePayloadAuditor(pool, logger) };
     if (config.role === 'sandbox') {
       await workQueue(
         boss,
         TEST_RUN_QUEUE,
         (payload) => handleRunnerMessage('sandbox', payload, { store, logger }).then(() => undefined),
         workOptions,
+        hooks,
       );
     } else {
       await workQueue(
@@ -258,6 +261,7 @@ export async function startRunner(options: StartRunnerOptions = {}): Promise<Run
         DEPLOY_QUEUE,
         (payload) => handleRunnerMessage('deploy', payload, { store, logger }).then(() => undefined),
         workOptions,
+        hooks,
       );
     }
 
