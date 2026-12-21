@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_URL } from '../src/main/pages.mjs'
 import {
+  createLocalNavQueue,
+  isConnectedResponse,
+  resolveFailureNavigation,
   resolveLocalRoute,
   resolveStartupOrigin,
   routeAfterLoadFailure,
@@ -134,4 +137,65 @@ test('shouldShowErrorPage: invalid URL or status does not throw and returns fals
   assert.equal(shouldShowErrorPage(0, 'mainFrame', `${A}/`, A), false)
   assert.equal(shouldShowErrorPage(-3, 'mainFrame', `${A}/`, A), false)
   assert.equal(shouldShowErrorPage(undefined, 'mainFrame', `${A}/`, A), false)
+})
+
+test('resolveFailureNavigation: never connected → /address with generic failure notice and attempted origin', () => {
+  assert.deepEqual(resolveFailureNavigation(false, 'http://127.0.0.1:59999'), {
+    pathname: '/address',
+    prefill: 'http://127.0.0.1:59999',
+    failed: true,
+  })
+  assert.deepEqual(resolveFailureNavigation(false, null), {
+    pathname: '/address',
+    prefill: DEFAULT_URL,
+    failed: true,
+  })
+})
+
+test('resolveFailureNavigation: connected → /error (no failed flag)', () => {
+  assert.deepEqual(resolveFailureNavigation(true, A), { pathname: '/error' })
+})
+
+test('createLocalNavQueue: duplicate failure triggers collapse into one navigation', () => {
+  const q = createLocalNavQueue()
+  // did-fail-load and loadURL reject both fire for the same failed first connect.
+  const nav = resolveFailureNavigation(false, 'http://127.0.0.1:59999')
+  q.schedule(nav)
+  q.schedule(resolveFailureNavigation(false, 'http://127.0.0.1:59999'))
+  assert.deepEqual(q.drain(), { pathname: '/address', prefill: 'http://127.0.0.1:59999', failed: true })
+  assert.equal(q.drain(), null)
+})
+
+test('createLocalNavQueue: newer destination replaces a pending one', () => {
+  const q = createLocalNavQueue()
+  q.schedule({ pathname: '/address', prefill: A, failed: true })
+  q.schedule({ pathname: '/error' })
+  assert.deepEqual(q.drain(), { pathname: '/error' })
+})
+
+test('first-connect HTTP 5xx: connected stays false → routes to address page, same as network failure', () => {
+  // A 500 main-frame response neither marks connected nor goes to /error.
+  assert.equal(isConnectedResponse(500, 'mainFrame', `${A}/`, A), false)
+  assert.equal(shouldShowErrorPage(500, 'mainFrame', `${A}/`, A), true)
+  assert.deepEqual(resolveFailureNavigation(false, A), { pathname: '/address', prefill: A, failed: true })
+})
+
+test('runtime HTTP 5xx after a successful response: connected → /error', () => {
+  assert.equal(isConnectedResponse(200, 'mainFrame', `${A}/login`, A), true)
+  assert.equal(isConnectedResponse(404, 'mainFrame', `${A}/nope`, A), true)
+  assert.deepEqual(resolveFailureNavigation(true, A), { pathname: '/error' })
+})
+
+test('isConnectedResponse: only platform main-frame 2xx/4xx counts', () => {
+  assert.equal(isConnectedResponse(200, 'mainFrame', `${A}/`, A), true)
+  assert.equal(isConnectedResponse(204, 'mainFrame', `${A}/`, A), true)
+  assert.equal(isConnectedResponse(403, 'mainFrame', `${B}/`, B), true)
+  for (const code of [0, 302, 304, 500, 503]) {
+    assert.equal(isConnectedResponse(code, 'mainFrame', `${A}/`, A), false)
+  }
+  assert.equal(isConnectedResponse(200, 'script', `${A}/a.js`, A), false)
+  assert.equal(isConnectedResponse(200, 'mainFrame', 'https://other.example.com/', A), false)
+  assert.equal(isConnectedResponse(200, 'mainFrame', 'xingyu-local://local/error', A), false)
+  assert.equal(isConnectedResponse(200, 'mainFrame', `${A}/`, null), false)
+  assert.equal(isConnectedResponse(200, 'mainFrame', 'not a url', A), false)
 })

@@ -20,6 +20,48 @@ export function routeAfterLoadFailure(connected) {
 }
 
 /**
+ * Failure navigation destination: connected → /error; never connected → address
+ * page with the generic failure notice, prefilled with the attempted origin or default.
+ */
+export function resolveFailureNavigation(connected, currentOrigin) {
+  if (routeAfterLoadFailure(connected) === '/error') return { pathname: '/error' }
+  return { pathname: '/address', prefill: currentOrigin ?? DEFAULT_URL, failed: true }
+}
+
+/**
+ * Single-flight queue for local-page navigations: scheduling overwrites any
+ * pending destination (bursts of failure callbacks collapse into one load);
+ * drain returns the pending destination once.
+ */
+export function createLocalNavQueue() {
+  let pending = null
+  return {
+    schedule(nav) {
+      pending = nav
+    },
+    drain() {
+      const nav = pending
+      pending = null
+      return nav
+    },
+  }
+}
+
+/**
+ * True when a main-frame response status from the platform origin proves the
+ * platform is reachable (2xx/4xx). 3xx redirects and 5xx errors do not.
+ */
+export function isConnectedResponse(statusCode, resourceType, url, currentOrigin) {
+  return (
+    typeof statusCode === 'number' &&
+    resourceType === 'mainFrame' &&
+    Boolean(currentOrigin) &&
+    isPlatformOrigin(url, currentOrigin) &&
+    ((statusCode >= 200 && statusCode < 300) || (statusCode >= 400 && statusCode < 500))
+  )
+}
+
+/**
  * True when a main-frame HTTP response is 5xx from the current platform origin.
  * Sub-resources, other origins, local pages, 2xx/3xx/4xx and invalid URLs are ignored.
  */

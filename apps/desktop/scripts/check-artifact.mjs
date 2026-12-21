@@ -6,7 +6,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const REQUIRED = ['out/main/index.js', 'out/preload/index.mjs', 'package.json']
+const REQUIRED = ['out/main/index.js', 'out/preload/index.cjs', 'package.json']
+const PRELOAD_FILE = 'out/preload/index.cjs'
 const FORBIDDEN_PREFIXES = ['src/', 'tests/', 'docs/', 'scripts/', 'apps/']
 const FORBIDDEN_SEGMENTS = ['web-dev', 'web-portal']
 const TEXT_FILE = /\.(m?js|cjs|json|html?|css|txt|md|ya?ml)$/
@@ -55,6 +56,7 @@ export function checkAsarBuffer(buffer) {
     if (base.startsWith('.env')) violations.push(`env file: ${f}`)
     if (f.endsWith('.map')) violations.push(`source map: ${f}`)
   }
+  const texts = new Map()
   for (const f of files) {
     const entry = entries.get(f)
     if (!entry || entry.unpacked || !TEXT_FILE.test(f)) continue
@@ -65,8 +67,22 @@ export function checkAsarBuffer(buffer) {
       continue
     }
     const text = buffer.toString('utf8', start, end)
+    texts.set(f, text)
     for (const re of SECRET_PATTERNS) if (re.test(text)) violations.push(`secret pattern ${re} in ${f}`)
     for (const re of WEB_REF_PATTERNS) if (re.test(text)) violations.push(`web source reference ${re} in ${f}`)
+  }
+  // Sandboxed preload must be CommonJS (ESM preloads fail to load with sandbox: true).
+  for (const f of files) {
+    if (f.startsWith('out/preload/') && f.endsWith('.mjs')) violations.push(`ESM preload file: ${f}`)
+  }
+  if (files.includes(PRELOAD_FILE)) {
+    const preload = texts.get(PRELOAD_FILE) ?? ''
+    if (/^\s*(import|export)\s/m.test(preload)) {
+      violations.push(`preload must be CommonJS but has ESM import/export: ${PRELOAD_FILE}`)
+    }
+    if (!/require\(|exposeInMainWorld/.test(preload)) {
+      violations.push(`preload missing CJS/bridge markers (require/exposeInMainWorld): ${PRELOAD_FILE}`)
+    }
   }
   return { files, violations }
 }
@@ -138,7 +154,7 @@ function main(argv) {
       continue
     }
     console.log(
-      `OK ${asarPath}: ${result.files.length} files; required present (${REQUIRED.join(', ')}); no forbidden paths/env/maps/secrets/web refs`,
+      `OK ${asarPath}: ${result.files.length} files; required present (${REQUIRED.join(', ')}); preload is CJS; no forbidden paths/env/maps/secrets/web refs`,
     )
   }
   if (failed) return 1

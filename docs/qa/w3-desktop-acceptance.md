@@ -1,6 +1,6 @@
 # D-3 桌面端两平台打包与安装验收（Issue #156）
 
-- 作者：盾山；日期：2026-12-21；状态：**打包部分验证通过（Windows CI 产物已产出并校验；macOS 本机 `dist:mac` 双架构 4 包通过 — 张良回报；CI macos-latest 两次无 runner 保留记录）；两平台真实安装未执行——待 W4/人工复验**；落库：`docs/qa/w3-desktop-acceptance.md`
+- 作者：盾山；日期：2026-12-21；状态：**打包部分验证通过（Windows CI 产物已产出并校验；macOS 本机 `dist:mac` 双架构 4 包通过 — 张良回报，盾山已独立复跑）；本机打包实测发现 2 个缺陷（首次连接失败主进程 SIGSEGV 崩溃 → D3-05 FAIL；preload 未加载 → `window.xingyu.openExternal` 缺失）；两平台真实安装/放行/登录/覆盖安装仍未执行——待 W4/人工复验**；落库：`docs/qa/w3-desktop-acceptance.md`
 - 对象：`apps/desktop`（Electron 内部测试包，ADR-12）；workflow `.github/workflows/desktop-package.yml`（#155 新增）；说明口径 `docs/deploy.md` §10、`docs/user-guide.md` §3.5。
 - 口径：只记有证据的结论；CI 成功 ≠ 安装可用；未在目标机安装的项如实记「未验证」，不计通过。
 
@@ -14,8 +14,49 @@
 
 - workflow 步骤与 `deploy.md` §10 一致：`CSC_IDENTITY_AUTO_DISCOVERY=false`；矩阵 `macos-latest`→`dist:mac`、`windows-latest`→`dist:win`；`check-artifact.mjs` 断言 `app.asar` 仅含 `out/**` + `package.json`（无 `src/tests/docs/.env/*.map`/密钥/web 源码）；`upload-artifact` 保留 30 天。
 - 命名核对：`apps/desktop/electron-builder.yml` `artifactName: xingyu-desktop-${version}-${os}-${arch}.${ext}` + `version 0.1.0` → Windows `xingyu-desktop-0.1.0-win-x64.exe`、macOS `xingyu-desktop-0.1.0-mac-{arm64,x64}.{dmg,zip}`，与 `deploy.md` §10 一致。
-- 本机 `dist:mac`（张良在 macOS 主机实跑回报，盾山未独立复跑）：`CSC_IDENTITY_AUTO_DISCOVERY=false pnpm --filter @xingyu/desktop dist:mac`（`--mac --arm64 --x64`）**exit 0**（164s）；产物 `xingyu-desktop-0.1.0-mac-arm64.dmg` 95,105,364 B、`xingyu-desktop-0.1.0-mac-arm64.zip` 91,869,486 B、`xingyu-desktop-0.1.0-mac-x64.dmg` 101,125,049 B、`xingyu-desktop-0.1.0-mac-x64.zip` 97,924,500 B（命名符合 `electron-builder.yml` `artifactName` 与 `deploy.md` §10；PM 原文写作 -arm64/-mac-x64）；`lipo` 架构 x86_64/arm64、`icon.icns` 就位；`check-artifact.mjs` 对 2 个 `app.asar` 均 OK。`.gitignore` 已由 PM 补 `apps/desktop/release/`。
+- 本机 `dist:mac`（张良在 macOS 主机实跑回报，盾山已于 §1.1.1 独立复跑并复现同集合产物）：`CSC_IDENTITY_AUTO_DISCOVERY=false pnpm --filter @xingyu/desktop dist:mac`（`--mac --arm64 --x64`）**exit 0**（164s）；产物 `xingyu-desktop-0.1.0-mac-arm64.dmg` 95,105,364 B、`xingyu-desktop-0.1.0-mac-arm64.zip` 91,869,486 B、`xingyu-desktop-0.1.0-mac-x64.dmg` 101,125,049 B、`xingyu-desktop-0.1.0-mac-x64.zip` 97,924,500 B（命名符合 `electron-builder.yml` `artifactName` 与 `deploy.md` §10；PM 原文写作 -arm64/-mac-x64）；`lipo` 架构 x86_64/arm64、`icon.icns` 就位；`check-artifact.mjs` 对 2 个 `app.asar` 均 OK。`.gitignore` 已由 PM 补 `apps/desktop/release/`。
 - 单测：`apps/desktop` 40 pass / 0 skipped（含 `artifact.test.mjs` 6 条，本地 PR #167 合并后 `acc4126` 实跑）；CI desktop-package 的 `pnpm --filter @xingyu/desktop test` 两次均 success。
+
+## 1.1 盾山本机独立复跑与打包实测（2026-12-21）
+
+环境：Intel Mac（`Intel(R) Core(TM) i5-8279U`，`uname -m` = x86_64，macOS 15.7.9 / Darwin 24.6.0，Node v22.16.0）；仓库 main `9b7e34a`（PR #168 合并后）。**仅 x64 包可本机运行；arm64 包只做静态/结构检查（Intel 主机不能执行 arm64 二进制）。**
+
+### 1.1.1 本机 `dist:mac` 独立复跑（取代「张良回报，盾山未独立复跑」限制）
+
+- 命令：`CSC_IDENTITY_AUTO_DISCOVERY=false pnpm --filter @xingyu/desktop dist:mac` → **exit 0**（`electron-vite build` + `electron-builder --mac --arm64 --x64`；产物在 gitignored `apps/desktop/release/`，未入库；构建日志 `/tmp/desktop-dist-mac-shield.log`）。
+- 产物与 sha256（本机新构建）：
+
+| 文件 | 字节数 | sha256 |
+|---|---|---|
+| `xingyu-desktop-0.1.0-mac-arm64.dmg` | 95,105,246 | `9d1debfc8b9c88e5bd544fc18644bb97a84e7b63d0a3aa614494da84fa1dc59a` |
+| `xingyu-desktop-0.1.0-mac-arm64.zip` | 91,869,486 | `f9f9d685b7581d45ce19ce38bd08ae1bac72779da1649f1b51ae47c6d476a66d` |
+| `xingyu-desktop-0.1.0-mac-x64.dmg` | 101,124,311 | `e851ea2dc18404316a69d42e5b0b555febdeddcd445d3b8483d275c17ce410e2` |
+| `xingyu-desktop-0.1.0-mac-x64.zip` | 97,924,500 | `bed693a61af21044bfcade50509ec2985ca37be1fd3301d8fac4eca6413f1148` |
+
+- 与张良回报对比：两个 zip 字节数完全一致（91,869,486 / 97,924,500）；两个 dmg 字节数差 118 B（arm64）与 738 B（x64）——dmg 容器元数据/时间戳差异属正常，**命名与产物集合一致，复跑通过**。
+- 包体校验：`node apps/desktop/scripts/check-artifact.mjs --root release` → `2 app.asar verified`（各 3 文件：`out/main/index.js`、`out/preload/index.mjs`、`package.json`；无禁用路径/环境文件/source map/密钥/web 源码引用）；`lipo -archs` = `x86_64`（x64 包）/ `arm64`（arm64 包）；`Info.plist`：`CFBundleIdentifier=com.xingyu.platform.desktop`、`CFBundleShortVersionString=0.1.0`、`CFBundleIconFile=icon.icns`、`LSMinimumSystemVersion=10.15`；`Contents/Resources/icon.icns`（32,954 B）与 `Contents/Resources/assets/brand/desktop-512.png`（29,784 B）就位。
+- 挂载检查：`xingyu-desktop-0.1.0-mac-x64.dmg` 以只读方式挂载成功，含 `xingyu-desktop.app`、`Applications -> /Applications` 链接、`.background`；挂载卷内 `app.asar` 经 `check-artifact.mjs` 校验 OK；随后已卸载。x64 zip 列表含 `xingyu-desktop.app/Contents/{Info.plist,MacOS/xingyu-desktop,Resources/app.asar,Resources/icon.icns}`。
+- 未签名核对（符合 PRD「未签名 / 不公证」）：`codesign -dv` x64 包 = `code object is not signed at all`；arm64 包为链接器 ad-hoc（`Signature=adhoc`、`TeamIdentifier=not set`、`Identifier=Electron`）；`spctl -a -vv` 两个包均 rejected（x64 `source=no usable signature`；arm64 `notarization indicates this code has been revoked`）。因此下载态（带 quarantine）必须按 `user-guide.md` §3.5 右键打开 / `xattr -dr com.apple.quarantine` 放行，真实放行流程未实测。
+- 二进制可执行性：`ELECTRON_RUN_AS_NODE=1 release/mac/xingyu-desktop.app/Contents/MacOS/xingyu-desktop -e ...` → `electron 31.7.7 node 20.18.0 arch x64`，exit 0。
+
+### 1.1.2 打包 x64 包运行实测（临时 `--user-data-dir`，未写入真实用户目录；未安装到 /Applications）
+
+方法：从 `release/mac/xingyu-desktop.app`（非安装、直接启动）及 `/tmp` 下的应用副本（模拟复制安装）启动，用临时 `--user-data-dir` + `--remote-debugging-port` 通过 CDP 读取实际加载 URL / `document` / 进程存活；无残留进程。结果：
+
+| 场景 | 操作 | 预期（user-guide §3.5 / PRD） | 实测 |
+|---|---|---|---|
+| S1 首启地址页 | 无 `XINGYU_PLATFORM_URL`、无 `config.json` | 显示地址页，预填 `http://localhost:8080`，不自动连接 | **PASS**：加载 `xingyu-local://local/address?value=http%3A%2F%2Flocalhost%3A8080`，未生成 `config.json` |
+| S2 env 注入 + 可达平台 | `XINGYU_PLATFORM_URL=http://127.0.0.1:<stub 200>` | 连接平台并保存 `config.json` | **PASS**：加载 stub 页；`config.json` 写入 `{"platformUrl":"..."}` |
+| S3 已存配置（模拟保留 userData） | 预置 `config.json` 指向 stub 200，无 env | 读取已存地址并连接，配置保留 | **PASS**：加载已存地址，`config.json` 保留。注：用临时 `--user-data-dir` 模拟，**真实覆盖安装未做**（见 D3-07） |
+| S4 运行期 5xx / 断连 | 已连接后导航到同源 500 页 / 不可达地址 | 落「无法连接平台」错误页（重试 / 修改地址） | **PASS**：落到 `xingyu-local://local/error`，主进程存活；连接失败路径同落错误页 |
+| S5 首次连接失败（地址不可达） | 首启地址页表单填 `http://127.0.0.1:59999`（未监听）提交 | 回到地址页并提示「连接失败，请检查地址或网络后重试。」 | **FAIL（崩溃）**：`config.json` 已写入，主进程 **SIGSEGV** 退出（崩溃报告 `xingyu-desktop-2026-12-21-205119.ips`）；见 DEF-1 |
+| S5b 首次连接失败（env 指向不可达） | `XINGYU_PLATFORM_URL=http://127.0.0.1:59999` | 同上 | **FAIL（崩溃）**：SIGSEGV，崩溃报告 `205018`（另 `204907`/`204954`/`205229` 为同类；直接启动 5/5 复现；`open -n` 启动副本也出现 `205229` SIGSEGV，另一次进程存活但未作为通过证据） |
+| S5c 首次连接 HTTP 500 | `XINGYU_PLATFORM_URL` 指向返回 500 的 stub | 回地址页提示连接失败 | **FAIL（崩溃）**：SIGSEGV（崩溃报告 `204907`/`204954`） |
+| S6 Preload / 外链桥 | 连接 stub 200 后在页面执行 `typeof window.xingyu` | `window.xingyu.openExternal` 可用（仅此一个桥） | **FAIL**：主进程日志 `Unable to load preload script: .../app.asar/out/preload/index.mjs` + `SyntaxError: Cannot use import statement outside a module`；渲染进程 `typeof window.xingyu === "undefined"`（`require`/`process` 也为 undefined，隔离/沙箱本身生效）；见 DEF-2 |
+| S7 不自动更新（静态） | 检索 `apps/desktop/src`、`package.json`、`electron-builder.yml` | 无自动更新逻辑/依赖 | 未发现 `autoUpdater`/`electron-updater` 引用；**未做真实网络请求抓包验证** |
+
+- 崩溃报告堆栈（S5）：`EXC_BAD_ACCESS (SIGSEGV)`，`KERN_INVALID_ADDRESS at 0x400` / `0x24`，主进程 `xingyu-desktop` Electron Framework；与页面渲染无关（同包 S1–S4 正常）。现象：首次导航失败（`did-fail-load`）或首次加载 HTTP 5xx（`webRequest.onCompleted`）时，在回调内立即 `loadLocalPage('/address', ..., failed=true)` 导致主进程崩溃；已连接后再失败落 `/error` 不崩溃（S4）。根因待开发定位（疑似 Electron 31 在首次导航失败回调内重入 `loadURL` 触发），盾山未改代码。
+- 未实测（保留未验证）：证书错误页真实 TLS 场景（仅单测）、quarantine + Gatekeeper 放行对话框、SmartScreen/Windows 安装、真实登录（需可达平台 + GUI 交互）、覆盖安装保留 userData、自动更新网络验证、arm64 运行（Intel 主机不可执行）。
 
 ## 2. D-3 验收清单
 
@@ -23,20 +64,48 @@
 |---|---|---|---|---|
 | D3-01 | Windows 未签名 NSIS 安装包由 CI 产出 | `Desktop Package` windows job success；artifact 含 `xingyu-desktop-0.1.0-win-x64.exe`（x64） | **PASS（CI 产出）** | run `50790316168` / `50793663920` windows job 全 success；artifact `xingyu-desktop-windows-latest`，文件 78,343,463 bytes |
 | D3-02 | `app.asar` 内容断言 | 仅 `out/**` + `package.json`；无源码/测试/文档/`.env`/`.map`/密钥 | **PASS（CI + 单测）** | 两次 workflow `verify app.asar contents` success；本地 `artifact.test.mjs` 6 条通过 |
-| D3-03 | macOS dmg/zip（arm64 + x64） | CI macos job success 且 artifact `xingyu-desktop-macos-latest` 含 dmg/zip；或本机 `dist:mac` 完整产出并通过 `check-artifact.mjs` | **PASS（本机 dist:mac；张良回报，盾山未独立复跑）** | 张良本机 `dist:mac` exit 0（164s）：arm64 dmg 95,105,364 B / arm64 zip 91,869,486 B / x64 dmg 101,125,049 B / x64 zip 97,924,500 B，`lipo` x86_64/arm64，`check-artifact` 2 个 `app.asar` OK；CI macos-latest 两次 cancelled 且 `runner_name` 空（外部 runner 限制，保留记录，不改变本机结论） |
-| D3-04 | 安装与放行（未签名包） | Windows：SmartScreen「更多信息→仍要运行」完成安装并启动；macOS：右键打开 / `xattr -dr com.apple.quarantine` 放行后启动 | **未验证** | 本草无 Windows / 干净 macOS 目标机；需人工按 `user-guide.md` §3.5 在目标机执行并回报 |
-| D3-05 | 首启地址页与错误页文案 | 默认预填 `http://localhost:8080` 不自动连接；启动失败回地址页提示「连接失败」；运行期 5xx 落「无法连接平台」+「重试」/「修改地址」；证书错误「证书验证失败」且不提供忽略选项 | **PASS（代码/单测）** | `apps/desktop/src/main/pages.mjs` 文案与 `user-guide.md` §3.5 / `deploy.md` §10 一致；桌面单测 40 通过（含 pages 8） |
+| D3-03 | macOS dmg/zip（arm64 + x64） | CI macos job success 且 artifact `xingyu-desktop-macos-latest` 含 dmg/zip；或本机 `dist:mac` 完整产出并通过 `check-artifact.mjs` | **PASS（张良回报 + 盾山本机独立复跑）** | 盾山在 Intel Mac `9b7e34a` 独立复跑 `dist:mac` exit 0：4 包（arm64 dmg 95,105,246 B / arm64 zip 91,869,486 B / x64 dmg 101,124,311 B / x64 zip 97,924,500 B），与张良产物 zip 字节数一致；`lipo` x86_64/arm64、`Info.plist`/`icon.icns`/dmg 挂载校验、`check-artifact` 2 个 `app.asar` OK（sha256 见 §1.1.1）；CI macos-latest 两次 cancelled 且 `runner_name` 空（外部 runner 限制，保留记录） |
+| D3-04 | 安装与放行（未签名包） | Windows：SmartScreen「更多信息→仍要运行」完成安装并启动；macOS：右键打开 / `xattr -dr com.apple.quarantine` 放行后启动 | **未验证（本机仅非安装态启动）** | Windows 无目标机；macOS 未安装到 `/Applications`、未走 quarantine/Gatekeeper 放行对话框；仅在 `/tmp` 副本与构建目录直接启动（未签名核对 `spctl` 拒绝、x64 二进制可运行见 §1.1.1）。需人工按 `user-guide.md` §3.5 在目标机执行并回报（负责人：张良 / 人工） |
+| D3-05 | 首启地址页与错误页文案 | 默认预填 `http://localhost:8080` 不自动连接；启动失败回地址页提示「连接失败」；运行期 5xx 落「无法连接平台」+「重试」/「修改地址」；证书错误「证书验证失败」且不提供忽略选项 | **FAIL（打包实测首连失败崩溃；其余子项通过）** | S1 首启地址页 PASS；S4 运行期 5xx/断连落 `xingyu-local://local/error` PASS；S5/S5b/S5c **首次连接失败（地址不可达或首连 500）主进程 SIGSEGV 崩溃**，未回到地址页——DEF-1；证书错误页仅单测未实测。另 S6 preload 未加载（DEF-2） |
 | D3-06 | 安装说明对齐 | `deploy.md` §10（workflow 触发/矩阵/artifact 命名/本地打包/`ELECTRON_MIRROR`/数据位置/覆盖安装/不做项）与 `user-guide.md` §3.5（放行、地址、错误页、覆盖安装、不自动更新）一致 | **PASS（文档核对）** | 已逐条核对触发条件、artifact/文件命名规则、未签名放行、错误页文案、`userData` 路径 |
-| D3-07 | 登录取证 / 覆盖安装保留 userData / 不自动更新 | 登录页可达、覆盖安装后地址与窗口状态保留、无更新请求 | **未验证** | 依赖 D3-04 目标机安装；桌面单测仅覆盖状态与页面逻辑，非真实安装 |
+| D3-07 | 登录取证 / 覆盖安装保留 userData / 不自动更新 | 登录页可达、覆盖安装后地址与窗口状态保留、无更新请求 | **未验证（仅部分支撑证据）** | 真实登录未做（需可达平台 + GUI 交互；仅 stub 200 证明壳会加载平台页并写入 `config.json`，S2/S3）；覆盖安装未做（S3 仅预置 `config.json` 验证读取/保留）；不自动更新仅静态检查无 `autoUpdater`/`electron-updater` 引用，未抓包；依赖 D3-04 目标机安装 |
+
+## 2.1 本机实测缺陷（2026-12-21，打包 x64 包，未修复、待开发处理）
+
+### DEF-1（阻断，对应 D3-05）首次连接失败导致主进程崩溃（SIGSEGV）
+
+- 严重级：高（用户首启填错地址 / 平台未启动 / 首连 5xx 即闪退；PRD/user-guide 要求回地址页提示「连接失败」）。
+- 环境：本机构建的 `xingyu-desktop-0.1.0-mac-x64`（Intel Mac，macOS 15.7.9）；main `9b7e34a`；`apps/desktop/src/main/index.ts`（`showLoadFailure` → `showAddress(undefined, true)`）、`security.ts`（`loadLocalPage`）。
+- 复现步骤（用户路径，无 env）：
+  1. 启动打包后的应用（无 `config.json`）→ 显示地址页，预填 `http://localhost:8080`（正常，S1）。
+  2. 将地址改为不可达地址（如 `http://127.0.0.1:59999`）点「保存并连接」。
+  3. 应用主进程崩溃退出（SIGSEGV）；`config.json` 已写入该地址；再次启动读取已存地址连接失败仍崩溃。
+- 等价复现（免 GUI）：`XINGYU_PLATFORM_URL=http://127.0.0.1:59999`（未监听）或指向返回 HTTP 500 的地址启动 → 主进程 SIGSEGV。直接启动二进制 5/5 复现；用 `open -n` 启动 `/tmp` 下应用副本也出现 1 次 SIGSEGV 崩溃报告（另 1 次存活，时序相关）。
+- 预期：停留在地址页（或错误页），展示「连接失败，请检查地址或网络后重试。」，应用不退出。
+- 实际：退出码信号 SIGSEGV；崩溃报告 `~/Library/Logs/DiagnosticReports/xingyu-desktop-2026-12-21-{204907,204954,205018,205119,205229}.ips`，栈在 Electron Framework（主进程），`KERN_INVALID_ADDRESS at 0x400 / 0x24`。
+- 对比：已连接后的运行期 5xx（同源 500 页）或后续导航失败会正常落 `xingyu-local://local/error` 且主进程存活（S4）——问题集中在「首次导航失败/首连 5xx 回调内立即 `loadLocalPage`」路径。根因（是否 Electron 31 重入 `loadURL`）未定位，需开发排查修复；修复后需补打包态冒烟用例（首连不可达 + 首连 500 + 运行期 500）。
+- 建议负责人：张良（桌面端）/ 后羿（如涉及主进程事件时序）。
+
+### DEF-2（安全基线/契约，对应 D3-05/D3-07 安全基线）打包态 preload 未加载，`window.xingyu.openExternal` 缺失
+
+- 严重级：中（PRD D-4 明确要求 preload 仅暴露 `window.xingyu.openExternal(url)`、外链交系统打开；当前打包态桥不可用）。
+- 现象：连接任意可达页（stub 200）后主进程日志报 `Unable to load preload script: .../app.asar/out/preload/index.mjs`、`SyntaxError: Cannot use import statement outside a module`；CDP 实测渲染进程 `typeof window.xingyu === "undefined"`（`window.require`/`window.process` 均 undefined，隔离与 sandbox 生效）。
+- 直接原因：`webPreferences.sandbox: true` 下 Electron 31 的 preload 以 CommonJS 加载，而当前构建输出 ESM `out/preload/index.mjs`（`package.json` `"type":"module"` + electron-vite 默认 `.mjs`），且 `contextBridge` 代码只在 ESM 模块内。主进程 `ipcMain.handle('xingyu:openExternal')` 存在但渲染进程无法调用。
+- 影响：平台 Web 若调用 `window.xingyu.openExternal` 将失败；主进程 `setWindowOpenHandler` 一律 deny、`will-navigate`/`will-redirect` 拦截非本域，因此当前页面内外部链接（http/https/mailto/tel）无可用打开通道（仓库检索 `apps/web-portal`、`apps/web-dev` 目前无 `window.xingyu`/`openExternal` 调用，即时业务影响有限，但安全基线验收项不满足）。
+- 修复方向（供参考）：sandbox 下将 preload 输出为 CJS（如 `index.cjs` 或关闭 sandbox? 不建议——PRD 要求 sandbox:true，宜改 preload 构建格式/文件名并同步 `artifact` 断言与 `check-artifact.mjs` REQUIRED），并增加打包态断言 `typeof window.xingyu.openExternal === 'function'`。修复后需重新打包两平台并更新本清单。
+- 建议负责人：张良（桌面端）。
 
 ## 3. 结论
 
-- **可判通过**：Windows CI 打包产出（D3-01/D3-02）、macOS 本机 `dist:mac` 双架构 4 包（D3-03，张良回报，盾山未独立复跑）、页面文案与文档口径（D3-05/D3-06）。
-- **不能判通过**：两平台真实安装/放行/登录/覆盖安装（D3-04/D3-07）；macOS CI artifact（外部 runner 限制，已由本机 dist:mac 替代证据）。
-- #156 建议：两平台打包产物已齐，待至少一台 Windows / 一台 macOS 真实安装回报后关闭（或按 PM 裁定标部分完成）。
+- **可判通过**：Windows CI 打包产出（D3-01/D3-02）、macOS 本机 `dist:mac` 双架构 4 包（D3-03，张良回报 + 盾山独立复跑）、文档口径（D3-06）。
+- **不通过**：D3-05 首连失败路径（DEF-1 主进程 SIGSEGV；首启地址页与运行期 5xx 子项通过）；preload 外链桥缺失（DEF-2，安全基线）。
+- **未验证**：两平台真实安装/放行（D3-04）、登录/覆盖安装/不自动更新（D3-07）、证书错误真实 TLS、arm64 运行（Intel 主机）；macOS CI artifact（外部 runner 限制）。
+- #156 建议：**暂不关闭**。需先修 DEF-1（阻断）与 DEF-2（安全基线）并重出包，再由目标机（Windows 11 / macOS）完成 D3-04/D3-07 人工安装验收；打包构建本身已可判通过。
 
 ## 4. 待回填
 
-- ~~张良本机 `dist:mac`~~：已回填（2026-12-21 PM 转来：exit 0 / 164s，双架构 4 包 + `check-artifact` 2 个 `app.asar` OK，见 §1 与 D3-03）；后续 CI macos-latest 有 runner 时再补 CI artifact 证据。
-- Windows artifact 本地复核（`sha256sum`/`unzip -l`）：CI 步骤已断言内容与上传成功；盾山尝试下载 artifact zip 校验 sha256，受本机到 api.github.com 网络超时影响仅下载 18.5/78.3 MB 后中止——**sha256 未在本地复核**（以 CI 日志与 PM 核对为准，不计本地校验通过）。
-- 目标机安装记录（Windows 11 / macOS 版本、SmartScreen / Gatekeeper 放行、首屏连接、登录、覆盖安装）。
+- ~~张良本机 `dist:mac`~~：已回填；**盾山已于 2026-12-21 在 Intel Mac `9b7e34a` 独立复跑 `dist:mac` 通过**（§1.1.1，含 sha256）；后续 CI macos-latest 有 runner 时再补 CI artifact 证据。
+- **DEF-1 / DEF-2 修复与重打包装验证**：待张良修复后，盾山复跑打包 + §1.1.2 冒烟场景（S5/S5b/S5c/S6）并更新本清单。
+- Windows artifact 本地复核（`sha256sum`/`unzip -l`）：CI 步骤已断言内容与上传成功；盾山尝试下载 artifact zip 校验 sha256，受本机到 api.github.com 网络超时影响仅下载 18.5/78.3 MB 后中止——**sha256 未在本地复核**（以 CI 日志与 PM 核对为准，不计本地校验通过）。本机 Windows 安装/启动仍需 Windows 目标机。
+- 目标机安装记录（Windows 11 / macOS 版本、SmartScreen / Gatekeeper 放行、首屏连接、登录、覆盖安装）——负责人：张良 / 人工，需可访问的平台地址（真实登录、证书错误场景）。
+- 本机测试残留：`apps/desktop/release/` 为本次构建产物（已被 `.gitignore` 忽略，可删）；临时脚本 `/tmp/desktop-smoke*.mjs`、临时 user-data 已清理；无残留桌面进程；崩溃报告位于用户 `~/Library/Logs/DiagnosticReports/`（未删）。

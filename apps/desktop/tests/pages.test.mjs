@@ -9,6 +9,7 @@ import {
   errorPage,
   escapeAttr,
   localPageHtml,
+  localPageUrl,
 } from '../src/main/pages.mjs'
 
 test('pages constants: local scheme and default prefill address', () => {
@@ -65,6 +66,12 @@ test('certificateErrorPage: no bypass, still offers retry and change address', (
   assert.match(html, /不提供忽略证书的选项/)
   assert.match(html, /action="xingyu-local:\/\/local\/retry"/)
   assert.match(html, /action="xingyu-local:\/\/local\/address"/)
+})
+
+test('localPageUrl: builds local page URLs with optional prefill/failed query', () => {
+  assert.equal(localPageUrl('/error'), 'xingyu-local://local/error')
+  assert.equal(localPageUrl('address'), 'xingyu-local://local/address')
+  assert.equal(localPageUrl('/address', 'http://127.0.0.1:59999', true), 'xingyu-local://local/address?value=http%3A%2F%2F127.0.0.1%3A59999&failed=1')
 })
 
 test('localPageHtml: maps pathnames to pages and ignores value/failed on non-address pages', () => {

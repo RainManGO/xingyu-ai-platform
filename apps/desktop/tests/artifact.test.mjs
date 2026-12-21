@@ -35,7 +35,7 @@ function fakeAsar(fileMap) {
 
 const BASE = {
   'out/main/index.js': 'console.log("ok")',
-  'out/preload/index.mjs': 'export {}',
+  'out/preload/index.cjs': 'const { contextBridge } = require("electron"); contextBridge.exposeInMainWorld("xingyu", {})',
   'package.json': '{"name":"@xingyu/desktop","main":"./out/main/index.js"}',
 }
 
@@ -59,7 +59,29 @@ test('checkAsarBuffer: minimal clean shell passes', () => {
 
 test('checkAsarBuffer: missing required entry fails', () => {
   const { violations } = checkAsarBuffer(fakeAsar({ 'out/main/index.js': '', 'package.json': '{}' }))
-  assert.ok(violations.some((v) => v.includes('out/preload/index.mjs')))
+  assert.ok(violations.some((v) => v.includes('out/preload/index.cjs')))
+})
+
+test('checkAsarBuffer: ESM preload is rejected (sandbox needs CJS)', () => {
+  const { violations } = checkAsarBuffer(
+    fakeAsar({
+      ...BASE,
+      'out/preload/index.cjs': 'import { contextBridge } from "electron"\nexport const x = 1\n',
+    }),
+  )
+  assert.ok(violations.some((v) => v.includes('preload must be CommonJS')))
+  const withMjs = checkAsarBuffer(
+    fakeAsar({
+      ...BASE,
+      'out/preload/index.mjs': 'export {}',
+    }),
+  )
+  assert.ok(withMjs.violations.some((v) => v.includes('ESM preload file')))
+})
+
+test('checkAsarBuffer: preload without CJS/bridge markers is rejected', () => {
+  const { violations } = checkAsarBuffer(fakeAsar({ ...BASE, 'out/preload/index.cjs': 'const x = 1\n' }))
+  assert.ok(violations.some((v) => v.includes('preload missing CJS/bridge markers')))
 })
 
 test('checkAsarBuffer: forbidden paths, env files and source maps fail', () => {

@@ -15,6 +15,12 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: fileURLToPath(new URL('src/preload/index.ts', import.meta.url)),
+        // Sandboxed preloads must be CommonJS: Electron 31 cannot load ESM preloads
+        // with sandbox: true, even though package.json sets "type": "module".
+        output: {
+          format: 'cjs',
+          entryFileNames: '[name].cjs',
+        },
       },
     },
   },

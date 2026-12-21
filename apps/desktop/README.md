@@ -4,7 +4,7 @@
 
 ## 边界（重要）
 
-- **只做 main + 最小 preload**：`src/main` 是 Electron 主进程，`src/preload` 仅通过 `contextBridge` 暴露 `window.xingyu.openExternal(url)`；不暴露 `require` / `fs` / `process` / `ipcRenderer`。
+- **只做 main + 最小 preload**：`src/main` 是 Electron 主进程，`src/preload` 仅通过 `contextBridge` 暴露 `window.xingyu.openExternal(url)`；不暴露 `require` / `fs` / `process` / `ipcRenderer`。sandbox 模式下 preload 必须是 CommonJS，`electron.vite.config.ts` 将 preload 输出为 `out/preload/index.cjs`（主进程仍为 ESM `out/main/index.js`）。
 - **不编 renderer / Web 代码**：`electron.vite.config.ts` 只配 main + preload 入口，**不配 renderer 构建**，不内嵌任何 Web 静态产物。平台 Web 两端（`apps/web-dev`、`apps/web-portal`）由平台服务提供，壳只加载平台同源 URL。
 - **不判权限、不深链、不记上次端**：登录落地由 Web 登录页按 D-A 处理，壳零后端改动。
 - **运行时依赖 0**：devDependencies 仅 `electron`（精确版本）+ `electron-builder` + `electron-vite` + `typescript`；P1 不引入 `@electron/fuses`（移 P1.5）。

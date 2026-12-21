@@ -271,4 +271,4 @@
 - 真实网关内部 tool 对端签名校验未在 e2e 验证（stub 仅断言签名头存在且为 64 位 hex；签名算法正确性由 `packages/app-sdk` / api 集成测试覆盖）。
 - LLM 选候选路径未配置 LLM（降级词法/fallback）未做真实模型端到端验证。
 - 限流 429 行为由集成/单测覆盖，e2e 以调高 env 运行。
-- 桌面双平台打包与安装验收见 `docs/qa/w3-desktop-acceptance.md`（Windows CI artifact 已产出；macOS 本机 `dist:mac` 双架构 4 包通过 — 张良回报；两平台真实安装未执行）。
+- 桌面双平台打包与安装验收见 `docs/qa/w3-desktop-acceptance.md`（Windows CI artifact 已产出；macOS 本机 `dist:mac` 双架构 4 包通过 — 张良回报 + 盾山独立复跑；2026-12-21 盾山本机打包 x64 包实测发现 D3-05 首连失败主进程 SIGSEGV（DEF-1）与 preload 未加载（DEF-2）；两平台真实安装未执行）。
