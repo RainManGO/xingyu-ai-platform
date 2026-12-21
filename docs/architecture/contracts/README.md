@@ -25,7 +25,7 @@
 ## 约定
 
 1. **契约优先**：W1 签字后，C1–C8 为 W2 起实现依据；变更必须走「变更记录（日期 / 条款 / 原因 / 影响方）」并知会 PM。
-2. **可执行 schema**：`packages/app-sdk/src/manifest.ts`（C1）、`packages/generator-core/src/schema.ts` + `hash.ts`（C3）、`packages/app-sdk/src/types.ts`（C2）在 W2 落实现；**测试向量以本目录文档为准**（C2 签名向量、C3 hash 向量见各文件）。
+2. **可执行 schema**：`packages/generator-core/src/schema.ts`（C1 + C3；2026-12-21 说明性更正：C1 原写 `packages/app-sdk/src/manifest.ts`）、`packages/generator-core/src/hash.ts`（C3）、`packages/app-sdk/src/types.ts`（C2）在 W2 落实现；**测试向量以本目录文档为准**（C2 签名向量、C3 hash 向量见各文件）。
 3. **单测对应**：每个契约的验收样例（正 / 反）在 W2 实现包时逐条转成单测。
 4. **默认值可 env 覆盖**（D6）：文中数值均为起点值，未验证部分标「需实测」。
 5. **文档之间约定**：术语、表名与枚举以 [data-model.md](data-model.md) 为准；状态机与护栏见 `docs/architecture.md` §8.1；审计 / 埋点事件名见 C8 §5。

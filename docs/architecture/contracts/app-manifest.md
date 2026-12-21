@@ -2,7 +2,7 @@
 
 - owner：曹操 + 后羿（review，W1-10 签字）
 - 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**
-- 落点：`docs/architecture/contracts/app-manifest.md`；Zod 实现：`packages/app-sdk/src/manifest.ts`
+- 落点：`docs/architecture/contracts/app-manifest.md`；Zod 实现：`packages/generator-core/src/schema.ts`（2026-12-21 说明性更正：原写 `packages/app-sdk/src/manifest.ts`，W2 实现在 generator-core）
 - 正样例：`examples/xingyu.app.json`、`examples/capability-manifest.json`（由 generator-core 生成，也是 fixture；其中 `templateVersion` `0.1.0+sha256.a4d54d27d0f1` 为固定 2 文件 fixture 测试向量，实际产物填当前模板版本，说明见 [README.md](README.md) 约定 6）
 
 ## 1. `xingyu.app.json`（应用 manifest，放在产物根目录）
