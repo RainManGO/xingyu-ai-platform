@@ -17,6 +17,7 @@ const buttonVariants = cva(
         outline: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         danger: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
@@ -130,15 +131,19 @@ export function Table<T>({
   columns,
   rows,
   emptyText = '暂无数据',
+  loading = false,
+  loadingRows = 3,
   className,
 }: {
   columns: Array<TableColumn<T>>;
   rows: readonly T[];
   emptyText?: string;
+  loading?: boolean;
+  loadingRows?: number;
   className?: string;
 }) {
   return (
-    <div className={cn('w-full overflow-x-auto rounded-md border', className)}>
+    <div className={cn('w-full overflow-x-auto rounded-md border', className)} aria-busy={loading || undefined}>
       <table className="w-full text-left text-sm">
         <thead className="bg-muted/50 text-muted-foreground">
           <tr>
@@ -150,7 +155,17 @@ export function Table<T>({
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 ? (
+          {loading ? (
+            Array.from({ length: loadingRows }, (_, i) => (
+              <tr key={`skeleton-${i}`} className="border-t">
+                {columns.map((col) => (
+                  <td key={col.key} className="px-3 py-2">
+                    <Skeleton className="h-4 w-3/4" />
+                  </td>
+                ))}
+              </tr>
+            ))
+          ) : rows.length === 0 ? (
             <tr>
               <td colSpan={columns.length || 1} className="px-3 py-6 text-center text-muted-foreground">
                 {emptyText}
@@ -187,11 +202,13 @@ export function NoAccess({
   description = '当前账号没有访问此页面的权限。',
   backHref,
   backLabel = '返回可用端',
+  children,
 }: {
   title?: string;
   description?: string;
   backHref?: string;
   backLabel?: string;
+  children?: React.ReactNode;
 }) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
@@ -204,6 +221,7 @@ export function NoAccess({
           {backLabel}
         </Button>
       )}
+      {children}
     </div>
   );
 }

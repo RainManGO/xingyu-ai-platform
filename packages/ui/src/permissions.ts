@@ -17,9 +17,9 @@ export function hasBusinessPermission(permissions: readonly string[]): boolean {
   return permissions.some(isBusinessPermission);
 }
 
-/** 防开放重定向：只接受以 / 开头且非 // 的相对路径（可含查询串与 hash）。 */
+/** 防开放重定向：只接受以 / 开头、非 // 且不含反斜杠的相对路径（可含查询串与 hash）。 */
 export function isValidNext(next?: string): boolean {
-  return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//');
+  return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\');
 }
 
 /**

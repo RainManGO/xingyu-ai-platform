@@ -1,76 +1,187 @@
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
-import { Alert, Badge, Button, Card, EmptyState, Skeleton } from '@xingyu/ui';
+import { Alert, Badge, Button, Card, Skeleton } from '@xingyu/ui';
 import { apiFetch } from '../api/client';
 
 /**
- * 会话详情：单页分阶段（不采用多 tab）。按 state 展示当前产物 + allowedActions，
- * 阶段导航在同一页内切换；Gate 待确认项可由此页直达。
+ * 会话详情：单页分阶段 G1→G5（不采用多 tab）。按 state 展示当前产物 + allowedActions，
+ * 阶段导航在同一页内切换历史只读视图；护栏动作按 allowedActions 置禁用态。
  */
-type Stage = { key: string; label: string; state: string; artifact?: string };
+const STAGES = [
+  { gate: 'G1', label: 'G1 规约', states: ['DRAFT', 'SPEC_CONFIRMED'] },
+  { gate: 'G2', label: 'G2 方案', states: ['PLAN_GENERATED', 'PLAN_CONFIRMED'] },
+  { gate: 'G3', label: 'G3 代码审查', states: ['CODE_GENERATED', 'CODE_REVIEWED'] },
+  { gate: 'G4', label: 'G4 测试报告', states: ['TESTED', 'TEST_CONFIRMED'] },
+  { gate: 'G5', label: 'G5 部署', states: ['DEPLOYED', 'PUBLISHED', 'PORTAL_MATCHABLE'] },
+] as const;
 
-const STAGES: Stage[] = [
-  { key: 'chat', label: '对话', state: 'SPEC_DRAFT' },
-  { key: 'spec', label: '规约', state: 'SPEC_CONFIRMED', artifact: 'spec' },
-  { key: 'plan', label: '方案', state: 'PLAN_CONFIRMED', artifact: 'plan' },
-  { key: 'wireframe', label: '线框预览', state: 'GENERATED', artifact: 'wireframe' },
-  { key: 'review', label: '审查', state: 'CODE_REVIEWED', artifact: 'review' },
-  { key: 'test', label: '测试报告', state: 'TEST_CONFIRMED', artifact: 'testReport' },
-  { key: 'deploy', label: '部署', state: 'DEPLOYED', artifact: 'deployment' },
-];
+const GUARD_ACTIONS = [
+  { key: 'confirmSpec', label: 'G1 确认规约', gate: 'G1', permission: 'dev.spec.confirm' },
+  { key: 'confirmPlan', label: 'G2 确认方案', gate: 'G2', permission: 'dev.plan.confirm' },
+  { key: 'reviewPass', label: 'G3 审查通过', gate: 'G3', permission: 'dev.code.review' },
+  { key: 'confirmTest', label: 'G4 确认报告', gate: 'G4', permission: 'dev.test.confirm' },
+  { key: 'deploy', label: 'G5 一键部署', gate: 'G5', permission: 'app.deploy' },
+] as const;
+
+// MOCK: 会话接口 /api/v1/sessions/:id 未就绪时的占位状态与 allowedActions（与交互稿 §5.2 对齐）。
+const MOCK_STATE_ACTIONS: Record<string, string[]> = {
+  DRAFT: ['sendMessage', 'editSpec', 'confirmSpec', 'cancel'],
+  SPEC_CONFIRMED: ['generatePlan'],
+  PLAN_GENERATED: ['commentPlan', 'confirmPlan'],
+  PLAN_CONFIRMED: ['revisePlan', 'generateCode'],
+  CODE_GENERATED: ['editCode', 'regenerate', 'reviewPass', 'reviewReject'],
+  CODE_REVIEWED: ['runTest'],
+  TESTED: ['confirmTest', 'editCode'],
+  TEST_CONFIRMED: ['deploy'],
+  DEPLOYED: ['viewApp', 'rollback', 'offline'],
+  PUBLISHED: ['viewApp', 'rollback', 'offline'],
+  PORTAL_MATCHABLE: ['viewApp', 'rollback', 'offline'],
+  CANCELLED: [],
+};
+
+const MOCK_STATE = 'PLAN_GENERATED';
+
+// MOCK: 各阶段产物占位（真实产物待 GET /api/v1/sessions/:id 契约就绪后接入）。
+const MOCK_ARTIFACTS: Record<string, { title: string; summary: string; items: string[] }> = {
+  G1: {
+    title: '规约（ModuleSpec）',
+    summary: '对话产出的模块规约草稿；确认后冻结（修改需新版本）。',
+    items: ['模块：出差申请 trip-request', '字段：title / destination / startDate / endDate / estimatedCost / reason', '状态机：PENDING → APPROVED / REJECTED / WITHDRAWN'],
+  },
+  G2: {
+    title: '方案（DesignPlan）',
+    summary: '只读方案预览：ER 图、状态机图、接口清单、权限矩阵、线框 5 页。',
+    items: ['权限矩阵：trip.request.create / approve / reject / cancel', '线框：trip-list / trip-approve-list / trip-create / trip-detail / trip-approve-dialog', 'missingItems：无'],
+  },
+  G3: {
+    title: '代码版本（CodeVersion）',
+    summary: '文件树 + 文件级 diff（与父版本对比）+ 单文件手改入口。',
+    items: ['文件树：src/handlers/trips.ts 等 8 个文件', 'diff：与父版本对比', '审查：通过 / 驳回（驳回需填意见）'],
+  },
+  G4: {
+    title: '测试报告（TestReport）',
+    summary: '报告绑定当前 CodeVersion；代码变更后旧报告失效。',
+    items: ['通过 12 / 失败 0 / 覆盖率 78%', '权限与安全用例：通过', '日志：≤1MB 截断展示'],
+  },
+  G5: {
+    title: '部署（Deployment）',
+    summary: '一键部署：build → migrate → start → health → 切流 → 发布 → 注册。',
+    items: ['部署环境：staging（占位）', '能力注册：trip.request.approve 等 4 项', '支持回滚 / 下线'],
+  },
+};
+
+function stageIndexOf(state: string): number {
+  const index = STAGES.findIndex((s) => (s.states as readonly string[]).includes(state));
+  return index >= 0 ? index : 0;
+}
+
+interface SessionData {
+  state: string;
+  allowedActions: string[];
+}
 
 export function SessionDetailPage() {
   const { id } = useParams();
-  const [state, setState] = React.useState<string | null>(null);
-  const [active, setActive] = React.useState(0);
-  const currentState = state ?? STAGES[active].state;
+  const [session, setSession] = React.useState<SessionData | null>(null);
+  const [usingMock, setUsingMock] = React.useState(false);
+  const [activeStage, setActiveStage] = React.useState(0);
 
   React.useEffect(() => {
     let mounted = true;
-    // TODO: GET /api/v1/sessions/:id 契约就绪后读取真实 state / allowedActions。
-    apiFetch<{ state?: string }>(`/api/v1/sessions/${id}`)
-      .then((r) => { if (mounted && r.state) setState(r.state); })
-      .catch(() => { /* 骨架阶段保留占位状态 */ });
+    setSession(null);
+    apiFetch<{ state?: string; allowedActions?: string[] }>(`/api/v1/sessions/${id}`)
+      .then((r) => {
+        if (!mounted) return;
+        const state = r.state ?? MOCK_STATE;
+        setSession({ state, allowedActions: r.allowedActions ?? MOCK_STATE_ACTIONS[state] ?? [] });
+        setActiveStage(stageIndexOf(state));
+      })
+      .catch(() => {
+        if (!mounted) return;
+        // MOCK: 接口未就绪时展示演示状态，不阻塞页面。
+        setSession({ state: MOCK_STATE, allowedActions: MOCK_STATE_ACTIONS[MOCK_STATE] });
+        setActiveStage(stageIndexOf(MOCK_STATE));
+        setUsingMock(true);
+      });
     return () => { mounted = false; };
   }, [id]);
 
-  const allowedActions = ['confirm', 'retry']; // TODO: 从会话接口读取
+  if (!session) {
+    return (
+      <div className="space-y-3" aria-busy="true">
+        <Skeleton className="h-6 w-64" />
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    );
+  }
+
+  const currentStage = stageIndexOf(session.state);
+  const viewing = STAGES[activeStage];
+  const artifact = MOCK_ARTIFACTS[viewing.gate];
+  const guard = GUARD_ACTIONS.find((a) => a.gate === viewing.gate);
+  const guardDisabled = !guard || activeStage !== currentStage || !session.allowedActions.includes(guard.key);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <h1 className="text-xl font-semibold">会话 {id}</h1>
-        <Badge tone="info">{currentState}</Badge>
+        <Badge tone={currentStage >= 4 ? 'success' : 'info'}>{session.state}</Badge>
+        {usingMock && <Badge tone="warning">MOCK 占位数据</Badge>}
       </div>
-      <div className="flex flex-wrap gap-2" aria-label="阶段导航">
+
+      {usingMock && (
+        <Alert tone="warning" title="演示数据">
+          会话接口未就绪，当前展示为 MOCK 占位数据；接口就绪后自动切换为真实 state / allowedActions。
+        </Alert>
+      )}
+
+      <nav className="flex flex-wrap gap-2" aria-label="阶段导航">
         {STAGES.map((stage, i) => (
           <Button
-            key={stage.key}
+            key={stage.gate}
             size="sm"
-            variant={i === active ? 'default' : 'outline'}
-            aria-current={i === active ? 'step' : undefined}
-            onClick={() => setActive(i)}
+            variant={i === activeStage ? 'default' : 'outline'}
+            aria-current={i === activeStage ? 'step' : undefined}
+            onClick={() => setActiveStage(i)}
           >
             {stage.label}
+            {i === currentStage ? '（当前）' : i < currentStage ? ' ✓' : ''}
           </Button>
         ))}
-      </div>
-      <Card className="p-6">
-        <h2 className="text-base font-semibold">{STAGES[active].label}</h2>
-        <div className="mt-3">
-          {state === null ? (
-            <div className="space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/2" /></div>
+      </nav>
+
+      <Card className="space-y-3 p-6">
+        <div className="flex items-center gap-2">
+          <h2 className="text-base font-semibold">{viewing.label} · {artifact.title}</h2>
+          {activeStage !== currentStage && <Badge tone="neutral">历史版本（只读）</Badge>}
+        </div>
+        <p className="text-sm text-muted-foreground">{artifact.summary}</p>
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          {artifact.items.map((item) => <li key={item}>{item}</li>)}
+        </ul>
+      </Card>
+
+      <Card className="space-y-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">护栏动作（按服务端 allowedActions 控制禁用态）</span>
+          {guard ? (
+            <Button
+              size="sm"
+              variant="default"
+              disabled={guardDisabled}
+              title={guardDisabled ? '当前状态或权限不允许该操作' : undefined}
+            >
+              {guard.label}
+            </Button>
           ) : (
-            <EmptyState title="暂无产物预览" description="接口就绪后在此展示当前阶段的规约 / 方案 / 线框 / 报告。" />
+            <span className="text-sm text-muted-foreground">该阶段无护栏动作</span>
           )}
         </div>
-      </Card>
-      <Card className="p-4">
-        <p className="mb-2 text-xs text-muted-foreground">当前可用动作（仅展示，接口就绪后接入）</p>
-        <div className="flex gap-2">
-          {allowedActions.map((action) => <Button key={action} variant="outline" size="sm">{action}</Button>)}
+        <div className="text-xs text-muted-foreground">
+          当前允许动作：{session.allowedActions.length ? session.allowedActions.join('、') : '无'}
         </div>
       </Card>
-      <Alert tone="warning" title="线框预览">方案确认后由 PageRenderer 渲染 list / form / detail 三类页面。</Alert>
     </div>
   );
 }
