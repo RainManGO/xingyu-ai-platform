@@ -1,7 +1,7 @@
 # C7 · OpenAPI 与错误格式 / 错误码表 / 分页与幂等（W1-08）
 
 - owner：后羿 + 曹操（W1-10 签字）
-- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**；契约变更记录见 §5（1 条：C7-2026-12-21-01 门户 execute body 增可选 `comment`）
 - 落点：`docs/architecture/contracts/errors.md`；实现：`apps/api` 全局异常过滤器（Nest + Fastify）
 
 ## 1. RFC 7807 错误体（`application/problem+json`）
@@ -62,9 +62,10 @@
   - 部署触发 `POST /api/v1/apps/:key/deployments`（body `{ codeVersionId }`）
   - 回滚 `POST /api/v1/apps/:key/rollback`；下线 `POST /api/v1/apps/:key/offline`
   - 门户动作准备 `POST /api/v1/portal/actions/prepare`
-  - 门户动作执行 `POST /api/v1/portal/actions/execute`
+  - 门户动作执行 `POST /api/v1/portal/actions/execute`（body `{ confirmationId, comment? }`，见下条）
   - 确认单取消 `POST /api/v1/portal/actions/confirmations/:id/cancel`
   - 确认单有效期 5 分钟（PRD v1.3 F5），状态集 `pending | used | expired`（成功 200 后同事务置 `used`；失败不核销）；详见架构 §8.4
+  - **门户 execute body（C7-2026-12-21-01，2026-12-21，PM 裁决方案 a）**：`{ confirmationId: string, comment?: string }`。`comment` 可选、trim 后 ≤500 字（超长 → 422 `validation_failed`，`errors[]` field `comment` code `max_length`）；服务端按该能力 ModuleSpec `stateMachine.transitions[].commentField`（如 `approvalComment`）映射写入内部 tool 的 `params[commentField]`（C6 §3 内部 tool body 仍为 `{ params, confirmationId }`，不变）；`comment` **不参与 `params_hash`**（`params_hash` 仍只对 `prepare` 的 `params` 计算）；转移 `commentRequired: true`（如 reject）时缺 `comment` 或空白 → 422 `validation_failed`（field `comment` code `required`），不消耗确认单；能力 / 转移未声明 `commentField` 时忽略 `comment`（不入 `params`、不报错）；`comment` 计入幂等 body 比较（同 `Idempotency-Key` 不同 `comment` → 409 `conflict`）。除 `comment` 外不接受任何客户端改参。
 - **OpenAPI**：`GET /api/openapi.json`（仅 `NODE_ENV !== production` 或内网开关）；前端 `pnpm gen:types` 用 `openapi-typescript` 生成 `packages/api-types/openapi.d.ts`（**web-dev 与 web-portal 共用**）；CI 校验类型生成无 diff。
 - **认证**：Cookie 会话 + CSRF 头（写方法）；OpenAPI `securitySchemes` 为 `cookieAuth`；`/api/openapi.json` 本身需要管理员或 dev 环境。
 - **前端拆分（ADR-11）**：两个前端同源不同路径（开发端 `/dev/*`、运行端 `/portal/*`、`/login` 页面归 `web-portal`），共用 `/api/v1`、Cookie 会话与 CSRF 头；API 层不区分调用来自哪个前端（按权限判定），401 时前端跳 `/login?next=<当前相对路径>`；C7 错误体两前端共用；`packages/api-types` 两端共用，**不抽公共 API client 包**（两端各自薄封装：Cookie/CSRF/RFC7807/401 跳转）。GET `/api/v1/me` 返回 `permissions` 供两端切换入口显隐（D-C）。
@@ -78,3 +79,10 @@
 3. 分页：创建 25 条，`limit=20` 两页无重复无遗漏，`nextCursor=null` 结束。
 4. `Idempotency-Key`：同 key 重放返回原响应；同 key 不同 body → 409。
 5. `/api/openapi.json` 可出，含 paths 与 schemas；类型生成脚本可用。
+6. 门户 execute：`comment` 映射到 `commentField` 且不入 `params_hash`；`commentRequired` 转移缺 `comment` → 422 `validation_failed`（不核销确认单）；同 `Idempotency-Key` 不同 `comment` → 409 `conflict`。
+
+## 5. 变更记录
+
+| 编号 | 日期 | 条款 | 原因 | 影响方 |
+|---|---|---|---|---|
+| C7-2026-12-21-01 | 2026-12-21 | §3 门户动作执行 `POST /api/v1/portal/actions/execute` body 定为 `{ confirmationId, comment? }`（新增可选 `comment`，映射规则见 §3） | W1-10 冻结后 W3 门户前端对齐（PR #165 R-7）：确认弹窗需在确认阶段收审批意见（驳回必填），原契约 body 仅 `confirmationId`、C6 §3 内部 tool body 为 `{ params, confirmationId }`，无处承载；PM 2026-12-21 裁决方案 a（不改 `params_hash` 绑定、不接受其它客户端改参） | 后端 `portal/actions/execute` 实现与契约测试；`@xingyu/app-sdk` / 应用模板 tool handler（按 `commentField` 读 `params`）；web-portal ConfirmDialog；`packages/api-types` `ConfirmExecuteRequest`（已有 `comment?`，类型无需改）；架构 §8.4 已同步；C6 / C2 内部 tool 协议不变 |

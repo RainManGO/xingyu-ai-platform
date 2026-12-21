@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 文档版本 | v1.0（W1-10 定稿冻结） |
+| 文档版本 | v1.0.1（W1-10 定稿冻结；契约变更 C7-2026-12-21-01，见 §16.5） |
 | 日期 | 2026-12-21 |
 | 状态 | **定稿冻结（W1-10 提前评审 2026-12-21 签字；签字记录见 `docs/architecture/W1-10-signoff.md`）**：以 `docs/prd.md` v1.3 为唯一需求基线，整合架构修订 v1.1（P1-M）、ADR-11、ADR-12 与 W1 契约 C1–C8 / W1-04；C1–C8 + W1-04 冻结，ADR-10 采纳、ADR-11 / ADR-12 确认；后续契约变更走变更记录并知会 PM |
 | 主笔 / 维护 | 曹操（架构） |
@@ -1398,12 +1398,13 @@ sequenceDiagram
 | 状态 | 触发 | 响应关键字段 |
 |---|---|---|
 | `navigate` | 命中有权的 page 能力 | `{ type: "navigate", capability: { key, name }, route }` |
-| `confirm_action` | 命中 tool 且参数齐全（或别名快路径） | `{ type: "confirm_action", confirmation: { confirmationId, capabilityKey, params, summary, expiresAt } }` |
+| `confirm_action` | 命中 tool 且参数齐全（或别名快路径） | `{ type: "confirm_action", confirmation: { confirmationId, capabilityKey, capabilityName?, commentRequired?, params, summary, expiresAt } }`；`params` / `summary` / `expiresAt` 必填；`capabilityName` / `commentRequired` 为说明性可选字段（弹窗展示与审批意见必填校验用；缺省时前端回退 `capabilityKey` / `JSON.stringify(params)`，见下注） |
 | `clarify` | 歧义 / 缺参 / 低置信度 | `{ type: "clarify", options: [{ label, capabilityKey?, params? }], missingParams? }` |
 | `denied` | 命中无权的已发布能力且无授权候选 | `{ type: "denied", message }`（无能力细节） |
 | `fallback` | 无候选 / 模型不可用且词法不够 / 超时 | `{ type: "fallback", menu: [...], degraded?: true }` |
 
 - **降级与熔断（P1-M）**：不设独立熔断器——LLM 超时 / 失败即降级到确定性路径（别名快路径 → 词法召回 → 授权菜单 `fallback` + `degraded=true`，**降级即熔断语义**），并配合限流 429（`rate_limited`）；独立熔断器（连续失败阈值 / 半开）P1.5 / P2 评估。
+- **`confirmation` 字段（2026-12-21 说明性补充 + C7-2026-12-21-01）**：`params` / `summary` / `expiresAt` 必填（`packages/api-types` 的 `PortalConfirmation` 可先标可选以兼容，后端实现须返回）；`capabilityName`（弹窗标题用能力名）与 `commentRequired`（该 tool 对应转移是否必填审批意见，reject=true / approve=false，缺省按 false）为可选说明性字段，不返回时前端按 `capabilityKey` / `JSON.stringify(params)` / 非必填降级。
 
 **确认与执行时序（含跨进程 tool）：**
 
@@ -1422,7 +1423,7 @@ sequenceDiagram
     API-->>P: type confirm_action confirmation 与 summary
     P->>U: 确认弹窗 能力名 参数摘要 取消无副作用
     U->>P: 确认
-    P->>API: POST /api/v1/portal/actions/execute confirmationId + Idempotency-Key
+    P->>API: POST /api/v1/portal/actions/execute confirmationId + comment? + Idempotency-Key
     API->>DB: 校验确认单 本人 能力 params_hash pending 未过期 + 二次权限
     API->>APP: POST /app/appKey/internal/tools/capabilityKey 签名头 + X-Xingyu-Confirmation-Id
     APP->>DB: 验签 withUserContext 二次权限 业务写 auditRecord notify todoComplete 提交
@@ -1432,6 +1433,7 @@ sequenceDiagram
 ```
 
 - **确认单（`action_confirmations`）规则**：`id = confirmationId`；绑定 `tenant_id`、`user_id`、`capability_key`、`params_hash = sha256_hex(canonicalJson(params))`、`status ∈ pending | used | expired`、`expires_at`（**有效期 5 分钟，默认 `created_at + 5 minutes`：PRD v1.3 F5；C8 §2.8 已按 PM 2026-12-20 裁定修订**）；调用前校验存在、`user_id` = 当前用户、`capability_key` 匹配、`params_hash` 一致、`status='pending'`、未过期；**成功（200）后同事务置 `used` + `used_at`**；失败不核销，可重试至过期；过期由清理任务标 `expired`；取消（`POST /api/v1/portal/actions/confirmations/:id/cancel`）无副作用，确认单不再可用；
+- **execute body 与 `comment`（C7-2026-12-21-01，2026-12-21，PM 裁决方案 a）**：`POST /api/v1/portal/actions/execute` body = `{ confirmationId: string, comment?: string }`（详见 C7 §3）。`comment` trim 后 ≤500 字（超长 → 422 `validation_failed`，field `comment` code `max_length`）；服务端按该能力 ModuleSpec `stateMachine.transitions[].commentField`（如 `approvalComment`）映射写入内部 tool 的 `params[commentField]`；**`comment` 不参与 `params_hash`**（`params_hash` 仍只对 `prepare` 的 `params` 计算）；转移 `commentRequired: true`（如 reject）缺 `comment` 或空白 → 422 `validation_failed`（field `comment` code `required`），不消耗确认单；能力 / 转移未声明 `commentField` 时忽略 `comment`；`comment` 计入 `Idempotency-Key` 的 body 比较（同 key 不同 `comment` → 409 `conflict`）；除 `comment` 外不接受任何客户端改参；
 - **跨进程执行语义**：`api` 的 `ActionExecuteService` 以签名头 + `X-Xingyu-Confirmation-Id` 调应用内部 tool 端点（`xingyu-apps` 内网，超时 5s），平台不自动重试；应用 SDK 在单事务内：验签 → `withUserContext` → 二次权限校验（`ctx.permissions` 含 `capability.permissionCode`）→ 业务写（条件更新 / 乐观锁）→ `auditRecord({ eventType: "action.execute", capabilityKey, params, beforeData, afterData, confirmationId, result })` → `notify` / `todoComplete` → 提交 → 返回 `{ ok: true, result, auditId }`；
 - **错误**：业务错误（409「已被审批」、422 校验等）原样透出可读中文（RFC 7807 `code` 映射）；超时 / 网络错误标失败（`error_code = timeout | upstream_error`），提示用户核对结果后再试——业务侧状态机 / 乐观锁保证重复执行不产生二次副作用；
 - **请求级幂等**：`execute` 支持 `Idempotency-Key`（必填）；同 key 同 body 重放原响应；同 key 不同 body → 409 `conflict`；
@@ -2025,6 +2027,7 @@ sequenceDiagram
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.1 | 2026-12-21 | 契约变更 C7-2026-12-21-01（PM 2026-12-21 裁决方案 a，PR #165 R-7 / R-9）：§8.4 门户动作执行 `POST /api/v1/portal/actions/execute` body 定为 `{ confirmationId, comment? }`（`comment` 由服务端按 `stateMachine.transitions[].commentField` 映射写入 tool `params`，不入 `params_hash`，`commentRequired` 必填校验、≤500 字）；§8.4 五态 `confirm_action` 写清 `params`/`summary`/`expiresAt` 必填、`capabilityName?`/`commentRequired?` 说明性字段；C7 §3 / §5 同步记变更记录 |
 | v1.0-draft | 2026-12-20 | 整合 PRD v1.3 + 架构修订 v1.1 + ADR-11 / ADR-12 + W1 契约 C1–C8 / W1-04 草稿为正式架构文档草案；待 W1-10 冻结为 v1.0 |
 | v1.0-draft.2 | 2026-12-20 | 落 PM 2026-12-20 裁定：§16.4 六项改为已定；按 C7 §3 回填 API 路径（§7.11 / §8.2 / §8.4）；确认单 5 分钟、沙箱 30s / 生产 60s、幂等 409 `conflict`；Caddy 入口统一宿主 `8080:80`（HTTPS 可选 443）；需求基线更新为 docs/prd.md 973 行 / 187,642 字节 / md5 `0bef852e0000cc4cfde73dee59f3df42`（electronFuses 已同步） |
 | v1.0-draft.3 | 2026-12-20 | 按大乔缺口清单 G-01–G-06 与 PM 裁定补：§8.5 review 超时未处理（P1-M 口径 A：待办常驻 + 建时通知，超时不重发、不自动通过，超时提醒 P1.5）；§2.4 单部门模型（`users.department_id`）/ 跨部门兼职 P1 不支持；§9.4 / §7.8 401 → `/login?next=<当前 URL>` 提示登录状态已过期、未完成表单不自动保存 / 不自动提交；§9.6 / §10.9 壳内置本地页自身 CSP `default-src 'self'`、`will-navigate` / `will-redirect` 拦截非同源、关闭窗口 = 退出应用、退出登录走 Web `/logout` 回 `/login`；§12.3 `pnpm -r build` 覆盖 apps/desktop；§8.4 / §10.2 P1-M 不设独立熔断器（LLM 超时 / 失败即降级，降级即熔断语义）+ 限流 429 |
