@@ -1,6 +1,6 @@
 # 部署与运维（deploy）
 
-> 状态：**W1 初版（2026-12-21 随 PR #165 合并 `a51f7c2` 与架构 v1.0.1 / C7-2026-12-21-01 同步；并入桌面端安装说明 G-7；同步 W3 第二批 `5c873e4` 后端：compose api/migrate 非 root 用户与文件卷、runner R-1..R-3、OpenAPI 访问规则）**（开源交付文档 OS7）。依据 `docs/architecture.md` §5 / §12.4（v1.0.1）与 `docs/development.md` §2 / §10。仓内 `.env.example` 已落库（只列变量名）；`docker/compose.yml` 已扩为 7 服务（含 `sandbox-runner` / `deploy-runner`，未实跑），`scripts/` 部分已落库（`quickstart.sh` 待 W3）；未实测项以「需实测」标注。
+> 状态：**W1 初版（2026-12-21 随 PR #165 合并 `a51f7c2` 与架构 v1.0.1 / C7-2026-12-21-01 同步；并入桌面端安装说明 G-7；同步 W3 第二批 `5c873e4` + `acc4126` 后端：compose api/migrate 非 root 用户与文件卷、runner R-1..R-3、OpenAPI 访问规则、门户限流 env、compose api 透传 `LLM_*`）**（开源交付文档 OS7）。依据 `docs/architecture.md` §5 / §12.4（v1.0.1）与 `docs/development.md` §2 / §10。仓内 `.env.example` 已落库（只列变量名）；`docker/compose.yml` 已扩为 7 服务（含 `sandbox-runner` / `deploy-runner`，未实跑），`scripts/` 部分已落库（`quickstart.sh` 待 W3）；未实测项以「需实测」标注。
 
 ## 1. 前提
 
@@ -41,13 +41,14 @@
 | `MIGRATE_DATABASE_URL` | 迁移角色 `xingyu_migrator`；仅 `migrate` / `deploy-runner` 使用 |
 | `SESSION_SECRET` | 会话 / CSRF 签名；≥32 字节随机：`openssl rand -hex 32`；仅 `api` |
 | `GATEWAY_MASTER_SECRET` | 网关 HMAC 主密钥；≥32 字节随机；仅 `api` 持有，不入库不入日志；轮换后需全量重新部署（P1 不做双密钥平滑轮换） |
-| `LLM_ENABLED` / `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` / `LLM_TIMEOUT_MS` | OpenAI 兼容端点；`LLM_API_KEY` 可空（走降级）；仅 `api` / `worker` |
+| `LLM_ENABLED` / `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` / `LLM_TIMEOUT_MS` | OpenAI 兼容端点；`LLM_API_KEY` 可空（走降级；空值语义 Q-4 待定，见 development §9.12）；仅 `api` / `worker`；compose 两服务均透传（`acc4126`，Q-2） |
 | `APP_ORIGIN` | 外部访问 origin，默认 `http://localhost:8080` |
 | `FILE_MAX_SIZE_MB` / `FILE_MIME_ALLOWLIST` / `ATTACHMENT_MAX_COUNT_PER_REF` / `TENANT_FILE_QUOTA_MB` / `FILE_STORAGE_BACKEND` | 附件限额与白名单（默认 10MB / jpg,png,webp,pdf / 单业务对象 ≤5 / 租户 1GB / P1 仅 `local`） |
 | `XINGYU_DATA_DIR` / `DEPLOY_BACKUP_KEEP` | `/data`；部署前备份保留份数默认 3 |
 | `FILE_DATA_DIR` | 本地文件存储根目录，默认 `/data/files`；compose `api` 挂 `xingyu-data:/data/files` 并注入该变量 |
 | `DEV_MESSAGE_RETENTION_DAYS` | 对话消息保留天数（可配置） |
 | `GATEWAY_MAX_BODY_MB` | 网关请求体上限，默认 20（由 Fastify 全局 body limit 承担，超限 413 `file_too_large`；Caddy 未加 `request_body` 限额） |
+| `PORTAL_RATE_LIMIT_PER_MIN` / `PORTAL_ACTION_RATE_LIMIT_PER_MIN` | 门户限流：`POST /api/v1/portal/route` 默认 20/min、`POST /api/v1/portal/actions/execute` 默认 30/min（每用户 `tenantId:userId` 60s 滑窗；超限 429 `rate_limited`；execute 幂等重放计 1 次；进程内 Map 不淘汰、多实例 W2 再优化；空 / 非法 / ≤0 回落默认；compose `api` 透传） |
 | `WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED` | worker 的 outbox 定时扫描周期，默认 5000 ms（空值用默认；非数字 / 负数启动失败）；设 `1` 关闭定时扫描（worker 仍消费 `dev.plan.generate`） |
 | `RUNNER_ROLE` / `RUNNER_RECONCILE_INTERVAL_MS` / `RUNNER_RECONCILE_DISABLED` | runner 角色（`sandbox` / `deploy`，必填，缺失 fail closed）、对账周期默认 60000 ms（`0` 仅启动跑一次）、设 `1` 关闭对账 |
 | `ORG` | 可选，runner 镜像白名单组织名（默认 `RainManGO`）；非法值回落默认 |
@@ -189,3 +190,4 @@ docker compose up -d && curl -fsS http://localhost:8080/readyz
 | 2026-12-21 | PR #165 合并（`a51f7c2`）+ 架构 v1.0.1 / C7-2026-12-21-01 同步 | 文首基线更新为架构 v1.0.1、compose 7 服务现状；部署拓扑 / env 无新增（门户 execute body `{ confirmationId, comment? }` 属应用层契约，见 `docs/architecture/contracts/errors.md` C7-2026-12-21-01） |
 | 2026-12-21 | 桌面安装说明并入（G-7） | §10 补独立 workflow `.github/workflows/desktop-package.yml`（触发 / 矩阵 / artifact）、本地打包 + `check-artifact.mjs` + `ELECTRON_MIRROR`、地址与错误处理、`userData` / 覆盖安装、`extraResources` 图标，并链接 `user-guide.md` §3.5；§12 加 Electron 下载失败 / 安装被拦截排查行 |
 | 2026-12-21 | W3 第二批同步（`5c873e4`） | §2 compose `api` 补 `user: 1000:1000`、挂 `xingyu-data:/data/files` + `FILE_DATA_DIR=/data/files`，`migrate` 补 `user: 1000:1000`、迁移 4 个；补 runner 加固 R-1..R-3 bullet；§3 env 补 `FILE_DATA_DIR` / `ORG`，注明 `GET /api/openapi.json` 生产访问规则与 `pnpm gen:types` CI 无 diff |
+| 2026-12-21 | Q-1/Q-2 修复同步（`acc4126`，PR #167） | 文首补 `acc4126`；§3 LLM_* 行注明 compose `api` / `worker` 均透传（Q-2）与 Q-4 空值语义待定；env 表补 `PORTAL_RATE_LIMIT_PER_MIN` / `PORTAL_ACTION_RATE_LIMIT_PER_MIN`（默认 20/30、每用户 60s 滑窗、429、execute 重放计数） |

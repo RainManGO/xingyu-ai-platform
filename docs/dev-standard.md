@@ -53,7 +53,7 @@
 
 - G1 规约确认 / G2 方案确认 / G3 代码 review / G4 测试报告确认由服务端 `DevGuardService` 强制（不只 UI）：未确认方案调 F20 → 409 `guard_plan_not_confirmed`；未过 G3 进测试 → 409 `guard_code_not_reviewed`；未过 G4 部署 → 409 `guard_test_not_confirmed`；产物篡改 → 409 `hash_mismatch` / `stale_report`；每次违反写 `dev.guard.violation` 审计。
 - G2 确认前校验 DesignPlan 必填项（字段 / 状态机 / 权限矩阵），`missingItems` 非空标出缺项并禁止确认（422 `validation_failed` 或 409）。
-- 确认单（F5）：有效期 **5 分钟**，状态 `pending | used | expired`；平台调用前校验 `confirmationId` 属于当前用户、动作、参数 hash 一致且 `pending` 未过期；建单时把 `params` / `summary` 落库（迁移 `20261221000200_action_confirmation_params`），execute 从服务端存值取参；成功（200）后同事务置 `used`，失败不核销可重试至过期；平台**不自动重试** tool 调用（超时 / 网络失败标 `failed`），幂等由业务状态机保证（重复动作 409 `conflict`）；`cancel` 未使用置 `expired`，已过期幂等 200，不写审计事件（C8 §5 无 cancel 事件，记为偏差）。
+- 确认单（F5）：有效期 **5 分钟**，状态 `pending | used | expired`；平台调用前校验 `confirmationId` 属于当前用户、动作、参数 hash 一致且 `pending` 未过期；建单时把 `params` / `summary` 落库（迁移 `20261221000200_action_confirmation_params`），execute 从服务端存值取参；`comment` 由服务端按 ModuleSpec `commentField` 写入 tool `params`、不入 `params_hash`，**prepare 的 `params` 中出现 `commentField` 一律拒绝**（422 `validation_failed`，field `commentField` code `invalid`，Q-5）；execute 带 `comment` 映射写入、不带则 tool `params` 无该字段；成功（200）后同事务置 `used`，失败不核销可重试至过期；平台**不自动重试** tool 调用（超时 / 网络失败标 `failed`），幂等由业务状态机保证（重复动作 409 `conflict`）；`cancel` 未使用置 `expired`，已过期幂等 200，不写审计事件（C8 §5 无 cancel 事件，记为偏差）。
 - 冻结后的方案 / 代码 / 报告不可原地修改，只能新版本 + 重新确认。
 - 异步：pg-boss；outbox 补偿；业务写 + audit + notify + todo 同一事务；业务表是事实源。
 

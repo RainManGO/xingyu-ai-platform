@@ -20,3 +20,4 @@ pnpm-debug.log*
 
 # 桌面端 electron-vite 构建产物
 apps/desktop/out/
+apps/desktop/release/

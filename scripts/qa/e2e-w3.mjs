@@ -468,7 +468,12 @@ async function main() {
 
     const extra = await post(approver, '/api/v1/portal/actions/prepare', { capabilityKey: 'trip.request.approve', params: { id }, extra: 1 });
     assert(extra.status === 422, `多余字段期望 422，实际 ${extra.status}`);
-    return 'prepare 200 pending/5min；403；422 缺参；404 不存在/page；422 多余字段';
+
+    // Q-5：commentField 不可经 prepare.params 传入，只能走 execute 的 comment
+    const commentInParams = await post(approver, '/api/v1/portal/actions/prepare', { capabilityKey: 'trip.request.approve', params: { id, approvalComment: '绕过' } });
+    assert(commentInParams.status === 422 && commentInParams.body?.code === 'validation_failed', `params 带 commentField 期望 422 validation_failed，实际 ${commentInParams.status} ${JSON.stringify(commentInParams.body)}`);
+    assert((commentInParams.body.errors || []).some((e) => e.field === 'commentField'), `errors 应含 field=commentField：${JSON.stringify(commentInParams.body.errors)}`);
+    return 'prepare 200 pending/5min；403；422 缺参；404 不存在/page；422 多余字段；422 params[commentField]';
   });
 
   test('W3-08', 'cancel 幂等 + 取消后 execute 409 + 他人/不存在 404', async () => {

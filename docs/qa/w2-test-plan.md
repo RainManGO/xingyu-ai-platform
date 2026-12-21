@@ -215,7 +215,9 @@
 - worker 进程级冒烟（后羿本地已做）未进 CI/验收脚本；`runWorkerCleanup` / `runWorkerReconcile` 占位未测试。
 - 桌面双平台打包（W3）；K01–K08 + G01–G03 e2e 需应用/护栏路由实装后真跑；负向 CI 门禁（`docs/qa/ci-negative-gates.md`）未执行；OpenAPI / `gen:types` 门禁未验证。
 
-## 13. W3 待办（待下一批门户/管理端点落地后执行）
+## 13. W3 待办（PR #167 合并后关闭情况；明细见 §14）
+
+- 关闭状态（2026-12-21，PR #167 合并后）：第 2 条 **W3 e2e 已关闭**（`scripts/qa/e2e-w3.mjs` 19 条实跑 PASS，见 §14.3）；第 3 条中 **OpenAPI / `gen:types` 门禁已进 CI**（`ci.yml` quality 执行 `pnpm gen:types` + `git diff --exit-code -- packages/api-types/src/openapi.d.ts`）；第 1 条 worker 进程冒烟仍未进 CI；Docker/Compose、模板镜像离线构建、桌面双平台打包（见 `docs/qa/w3-desktop-acceptance.md`）、负向 CI 门禁（`docs/qa/ci-negative-gates.md`）仍未关闭。
 
 1. **worker 进程冒烟纳入 CI**：当前 `worker.ts`（`node dist/worker.js`）只有单测（`queue.spec.ts` worker 配置/占位 2 条）与后羿本地 PG15 冒烟（自动扫描 stale design_plan → 建 job → stub 完成、SIGINT/SIGTERM exit 0），CI 未启真实 worker 进程。建议在 ci.yml quality 或独立 job 增加一步：临时 PG（或复用 postgres service）→ init-db + migrate + Q14 → 起 `node dist/worker.js`（`WORKER_OUTBOX_INTERVAL_MS=1000`）→ 插入 stale `design_plans` 行 → 断言 pgboss `dev.plan.generate` job 被消费（或 stub 日志）→ SIGTERM 后 exit 0；同时验证 `DATABASE_URL` 缺失时 exit 1。落地后把 `docs/qa/queue-outbox-gaps.md` §4 的「worker 进程级冒烟未进 CI」标为关闭。
 2. **W3 e2e 用例（下一批后羿/鲁班面板/端点落地后补进 `scripts/qa/e2e-critical-api.mjs` 或新增 `scripts/qa/e2e-w3.mjs`）**：
@@ -224,3 +226,49 @@
    - 管理只读端点：`GET /api/v1/admin/dev/sessions`、`GET /api/v1/admin/audit/events`、`GET /api/v1/app-deployments/:id` 等权限/分页/字段断言（对照 C7 §3 与 `docs/copy-guide.md`）；**最终路径以后羿 §7.11 路径调整回报为准**（audit/events、app-deployments/:id、admin/dev/sessions）。
    - 验收前先核对 C7 冻结路径与 `docs/architecture.md` §8.4 字段口径（`b9b8f84` execute body 支持 comment）；不可用的路由按 SKIP 如实报告，不伪造 PASS。
 3. **其他遗留**：Docker Compose 运行期 / Caddy 路由 / 模板镜像离线构建（待 `docker/Dockerfile.api` 实装 + Docker 环境）；桌面双平台打包（W3）；负向 CI 门禁（`docs/qa/ci-negative-gates.md` 未执行）；OpenAPI / `gen:types` 无 diff 门禁。
+
+## 14. W3 第二批（PR #167 合并后）验收与实跑回填（2026-12-21，盾山）
+
+- 对象：PR #167（`w3-batch2-clean`，**MERGED**，merge `3a2bddd`，head `458ade5`；含后羿 W3 门户五态/动作确认/管理只读端点、Q-1 门户/动作限流、Q-2 compose api 透传 LLM_*、Q-5 prepare 拒绝 params[commentField]、R-1..R-3/R-5..R-8 修复、鲁班前端、张良桌面打包 workflow、OpenAPI/`gen:types` CI 门禁、迁移 `20261221000200_action_confirmation_params`、文档与 QA 回填、盾山 `scripts/qa/e2e-w3.mjs` + `e2e.sh` 接入）。
+- 历史：前一 PR #166 已关闭——其分支历史残留旧提交 `aa129d2`（`w3.integration.spec.ts` 测试夹具高熵字面量触发 gitleaks `generic-api-key`），force-push 在旧 head 上追加未移除旧 commit，gitleaks 扫 `base^..head` 仍命中；改为从 main 重建干净分支 `w3-batch2-clean`（单 squash commit）后 #167 转绿。
+
+### 14.1 CI 实测（PR #167 run `50789790644`，head `458ade5`，gh 复核）
+
+- 5/5 全绿：DCO sign-off / **gitleaks** / License allowlist / **lint·typecheck·test·build（quality）** / desktop build check。
+- quality 测试计数（本地合并后 main 实跑一致，全量 **0 skip**）：
+  - apps/api：**12 files / 169 passed**——`w3.integration.spec.ts` **19**、`portal-unit.spec.ts` **19**、`queue.integration.spec.ts` **16**、`queue.spec.ts` 10、`rls.integration.spec.ts` 10、`runner.spec.ts` 16、`runner-docker.spec.ts` **50**、`errors.spec.ts` 9、`auth-files.spec.ts` 6、`seed.integration.spec.ts` 4、`seed.spec.ts` 5、`api.integration.spec.ts` 5。
+  - apps/desktop：**40 pass / 0 skipped**（security 10、pages 8、state 16、artifact 6）。
+  - packages/app-sdk：2 files / 21；packages/generator-core：5 files / 27；packages/ui：3 files / **53**。
+  - apps/web-dev：**4 files / 21**（原 3/15）；apps/web-portal：**3 files / 24**（原 3/18）。
+  - 模板 critical/business：6 passed。
+- 新增 CI 门禁：quality 中 `pnpm gen:types` 后 `git diff --exit-code -- packages/api-types/src/openapi.d.ts`（OpenAPI / 类型产物无 diff）。
+- 限流（Q-1）：portal route 默认 20 次/分/用户、execute 默认 30 次/分/用户（`PORTAL_RATE_LIMIT_PER_MIN` / `PORTAL_ACTION_RATE_LIMIT_PER_MIN`）；429 `rate_limited` 由 `w3.integration`/`portal-unit` 覆盖。
+
+### 14.2 本地实跑（合并后 main 干净 worktree `acc4126`（= PR #167 最终树），临时 PG15 端口 55452，`bash scripts/qa/acceptance.sh`）
+
+- 结果：**exit 0，无 FAIL**；SKIP 仅 Docker daemon 不可用（compose config / 运行期 / 模板镜像离线构建）与桌面打包（W3）。
+- `REQUIRE_*=1` 下 `pnpm -r --workspace-concurrency=1 test` **0 skip**：api **12 files / 169**；desktop **40** pass / 0 skipped；app-sdk 21；generator-core 27；ui 3 files/53；web-dev 4 files/**21**；web-portal 3 files/**24**；模板 6。
+- 迁移 **4 个**（新增 `20261221000200_action_confirmation_params`：`action_confirmations.params/summary`）：`prisma migrate deploy` ×2 幂等（**4 applied / 2nd 0 new**）；Q14 夹具、独立 `xingyu_seed_test`、demo:reset + `DEMO_SEED=false` 拒绝均 PASS。
+
+### 14.3 e2e 脚本实跑（合并后 main，`bash scripts/qa/e2e.sh --no-build`，临时 PG15 端口 55453 / API 3120）
+
+- 结果：**exit 0**。
+- `e2e-critical-api.mjs`：**PASS 5 / FAIL 0 / SKIP 11**（P01–P05 通过；K01–K03/K05–K08 应用路由未实装；K04 由 rls.integration 覆盖；G01–G03 护栏路由未实装）。修正：G01–G03 前置探测由「OpenAPI 有路径」收紧为「OpenAPI 有该路径 **POST 操作**」——PR #167 新增 GET `/api/v1/apps/{key}/deployments` 后旧探测误把 G02 当已实装并跑出 404 FAIL，修正后恢复 SKIP。
+- `e2e-w3.mjs`（新增，§7.11 最终路径）：**PASS 19 / FAIL 0 / SKIP 0**：
+  - W3-01..06 五态 route：401 未登录 / 422 入参；navigate（page 别名 + menu 权限过滤与 route 规则）；clarify（tool 缺 id）；confirm_action（5 分钟确认单）；denied（响应仅 type/message，无能力 key/route/名称泄露）；fallback（授权菜单；DB 断言路由阶段不给员工新增 action_confirmations）。
+  - W3-07..08 prepare 校验（200 pending 5min / 403 无权限 / 422 缺参·多余字段·params[commentField] / 404 不存在·page）；cancel 幂等 200×2、已取消 execute 409 `invalid_transition`、他人/非法/不存在 404。
+  - W3-09..14 execute：缺/非法 Idempotency-Key、缺/非法 confirmationId、body 覆盖 params、comment 501 字 → 422 且确认单仍 pending；他人确认单 404；过期确认单 409 且 pending→expired；成功执行走本机 127.0.0.1 stub tool（断言路径、64 位 hex 签名头、确认单/用户/租户/权限头、params 含 comment 映射）；同 key 同 body 重放同响应且 tool 只调 1 次；同 key 异 body/异 comment 409 `conflict`；used 再 execute/cancel 409；commentRequired 缺/空白 422、comment 按 stateMachine.commentField 映射且不入确认单 params；幂等窗口 expires_at≈24h，窗口过期后按新请求处理并清理 key。
+  - W3-15..19 管理只读端点：未登录 401、employee 403、admin 200；`/api/v1/admin/audit/events` 分页无重复倒序 + eventType 过滤 + 4 组非法参数 422；`/api/v1/admin/dev/sessions` 分页；`/api/v1/app-deployments/:id` 日志脱敏（dbPassword/postgres URL/SECRET 值 → `[REDACTED]`）与旧 `/api/v1/apps/:key/deployments/:id/logs` 别名等价、空日志 200、不存在/非 UUID/跨租户 404；`/api/v1/apps/:key/deployments` 两页倒序且无 db_password。
+- 限流 env 说明：`e2e.sh` 起 API 时设 `PORTAL_RATE_LIMIT_PER_MIN=120` / `PORTAL_ACTION_RATE_LIMIT_PER_MIN=120`（可用 `E2E_PORTAL_RATE_LIMIT_PER_MIN` / `E2E_PORTAL_ACTION_RATE_LIMIT_PER_MIN` 覆盖），避免 e2e-w3 同一审批人连续 execute 接近默认 30 次误触发 429；默认 20/30 与 429 由集成/单测覆盖，不在 e2e 重复断言。
+- 夹具：`e2e-w3.mjs` 仅在 `E2E_DB_URL` 存在时（`e2e.sh` 自动注入临时 PG 的 migrator URL）用 `apps/api` 的 `pg` 插入 application/deployment（runtime 指向本进程 stub tool）/capability（stateMachine commentField）/dev_session/跨租户夹具，跑完清理；无 `E2E_DB_URL` 时依赖夹具的用例如实 SKIP。
+
+### 14.4 仍未验证（继续记缺口）
+
+- Docker daemon 不可用：Compose 运行期 / Caddy 路由 / 模板镜像 `--network none` 离线构建未跑；`docker/Dockerfile.api` 仍 W1 占位。
+- worker 进程级冒烟未进 CI/验收脚本；`runWorkerCleanup` / `runWorkerReconcile` 占位未测试。
+- K01–K08 + G01–G03 e2e 仍需 trip-request 应用路由与护栏路由实装后真跑（当前 SKIP）。
+- 负向 CI 门禁（GPL / 假密钥 / 缺 DCO，`docs/qa/ci-negative-gates.md`）未执行。
+- 真实网关内部 tool 对端签名校验未在 e2e 验证（stub 仅断言签名头存在且为 64 位 hex；签名算法正确性由 `packages/app-sdk` / api 集成测试覆盖）。
+- LLM 选候选路径未配置 LLM（降级词法/fallback）未做真实模型端到端验证。
+- 限流 429 行为由集成/单测覆盖，e2e 以调高 env 运行。
+- 桌面双平台打包与安装验收见 `docs/qa/w3-desktop-acceptance.md`（Windows CI artifact 已产出；macOS 本机 `dist:mac` 双架构 4 包通过 — 张良回报；两平台真实安装未执行）。
