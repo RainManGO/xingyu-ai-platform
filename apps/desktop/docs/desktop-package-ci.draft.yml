@@ -1,0 +1,106 @@
+# DRAFT — D-9 / D-2 W3 桌面端两平台未签名打包 workflow 草稿
+#
+# 这是草稿文件，故意不放 .github/workflows/，避免 GitHub 直接执行。
+# 合并位置：由后羿 / PM 将本文件内容合入 .github/workflows/ci.yml（替换现有
+# `desktop-package` 骨架 job，并把 on: 里的 tags/desktop-v* 与 paths 触发并入），
+# 或复制为独立 workflow 文件。合入前不要改 ci.yml。
+#
+# W3 待填 / 待确认：
+#  1. tag Release：W3 后期按 `desktop-v*` tag 建 Release 并上传 dmg/zip/exe；
+#     需要 `permissions: contents: write` 和 release step（见文件末尾注释块），
+#     P1 只保留 Actions artifact。
+#  2. artifactName 校验：electron-builder.yml 为
+#     `xingyu-desktop-${version}-${os}-${arch}.${ext}`；当前只打印 release/ 列表，
+#     W3 按 `xingyu-desktop-<version>-{mac,win}-{arm64,x64}.{dmg,zip,exe}` 精确断言。
+#  3. 路径触发：`main` 上 `apps/desktop/**`、`assets/brand/**`、workspace 文件变化时
+#     构建；是否保留 ci.yml 现有 `desktop-package` 轻量 check job 由后羿定。
+#  4. 签名/公证：P1 仅内部未签名包（CSC_IDENTITY_AUTO_DISCOVERY=false）；
+#     对外分发前需补 Developer ID + notarize（mac）与代码签名（win）。
+#  5. Windows 打包产物未在本机验证（无 Windows 环境），首次 CI 跑完需核对 exe 名称与
+#     `win.icon: ../../assets/brand/desktop.ico` 是否生效。
+
+name: Desktop Package
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'desktop-v*'
+    branches:
+      - main
+    paths:
+      - 'apps/desktop/**'
+      - 'assets/brand/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            script: dist:mac
+            artifacts: |
+              apps/desktop/release/*.dmg
+              apps/desktop/release/*.zip
+          - os: windows-latest
+            script: dist:win
+            artifacts: |
+              apps/desktop/release/*.exe
+    runs-on: ${{ matrix.os }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @xingyu/desktop test
+      - run: pnpm --filter @xingyu/desktop typecheck
+      - run: pnpm --filter @xingyu/desktop ${{ matrix.script }}
+      - name: verify icons present
+        shell: bash
+        run: |
+          test -s apps/desktop/build/icon.icns
+          test -s assets/brand/desktop.ico
+      - name: list artifacts
+        shell: bash
+        run: ls -la apps/desktop/release
+      # W3 待填：按 xingyu-desktop-<version>-<os>-<arch>.<ext> 精确断言产物名
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xingyu-desktop-${{ matrix.os }}
+          path: ${{ matrix.artifacts }}
+          retention-days: 30
+          if-no-files-found: error
+
+# W3 后期（tag 挂 Release）参考，需把 permissions.contents 改为 write：
+#
+#  release:
+#    if: startsWith(github.ref, 'refs/tags/desktop-v')
+#    needs: package
+#    runs-on: ubuntu-latest
+#    permissions:
+#      contents: write
+#    steps:
+#      - uses: actions/download-artifact@v4
+#        with:
+#          path: dist
+#          merge-multiple: true
+#      - uses: softprops/action-gh-release@v2
+#        with:
+#          files: dist/*

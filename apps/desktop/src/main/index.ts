@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { applySecurityBaseline, loadLocalPage, openExternal } from './security.js'
 import { getWindowBounds, saveWindowBounds } from './windows.js'
-import { DEFAULT_URL, LOCAL_ORIGIN, LOCAL_SCHEME, localPageHtml } from './pages.js'
-import { isPlatformOrigin, normalizePlatformOrigin, shouldTakeSingleInstanceLock } from './pure.mjs'
+import { DEFAULT_URL, LOCAL_ORIGIN, LOCAL_SCHEME, localPageHtml } from './pages.mjs'
+import { isPlatformOrigin, shouldTakeSingleInstanceLock } from './pure.mjs'
+import { resolveLocalRoute, resolveStartupOrigin, routeAfterLoadFailure } from './state.mjs'
 
 // Built main lives at apps/desktop/out/main/ → 4 levels up reaches the workspace root.
 const iconPath = fileURLToPath(new URL('../../../../assets/brand/desktop-512.png', import.meta.url))
@@ -26,15 +27,14 @@ function configPath(): string {
  * configured or valid, so first launch shows the address page instead of guessing.
  */
 function resolvePlatformUrl(): string | null {
-  const fromEnv = process.env.XINGYU_PLATFORM_URL?.trim()
-  if (fromEnv) return normalizePlatformOrigin(fromEnv)
+  let fromConfig: string | null = null
   try {
     const saved = JSON.parse(readFileSync(configPath(), 'utf8')) as { platformUrl?: string }
-    if (saved.platformUrl) return normalizePlatformOrigin(saved.platformUrl)
+    fromConfig = saved.platformUrl ?? null
   } catch {
     // Missing or invalid config falls through to the address page.
   }
-  return null
+  return resolveStartupOrigin(process.env.XINGYU_PLATFORM_URL, fromConfig)
 }
 
 function savePlatformUrl(url: string): void {
@@ -78,7 +78,7 @@ function createWindow(): void {
   // Startup failure → address page (with a generic failure notice); failure
   // after a successful connect → error page (retry / change address).
   const showLoadFailure = (): void => {
-    if (connected) loadLocalPage(wc, '/error')
+    if (routeAfterLoadFailure(connected) === '/error') loadLocalPage(wc, '/error')
     else showAddress(undefined, true)
   }
 
@@ -105,28 +105,16 @@ function createWindow(): void {
     if (!url.startsWith(`${LOCAL_ORIGIN}/`)) return
     event.preventDefault()
     const { pathname, searchParams } = new URL(url)
-    if (pathname === '/connect') {
-      const raw = searchParams.get('platformUrl') ?? ''
-      const candidate = normalizePlatformOrigin(raw)
-      if (candidate) {
-        savePlatformUrl(candidate)
-        // Switching address counts as a fresh connect: failure lands on the address page.
+    const route = resolveLocalRoute(pathname, searchParams, currentOrigin)
+    if (route.action === 'connect') {
+      if (route.resetConnected) {
+        savePlatformUrl(route.origin)
         connected = false
-        connectTo(candidate)
-        return
       }
-      showAddress(raw || DEFAULT_URL)
+      connectTo(route.origin)
       return
     }
-    if (pathname === '/retry') {
-      if (currentOrigin) {
-        connectTo(currentOrigin)
-        return
-      }
-      showAddress(DEFAULT_URL)
-      return
-    }
-    showAddress()
+    showAddress(route.prefill)
   })
 
   if (currentOrigin) {

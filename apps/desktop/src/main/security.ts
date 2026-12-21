@@ -1,5 +1,5 @@
 import { session, shell, type WebContents } from 'electron'
-import { LOCAL_ORIGIN } from './pages.js'
+import { LOCAL_ORIGIN } from './pages.mjs'
 import { isAllowedExternal, isAllowedNavigation, isPermissionAllowed } from './pure.mjs'
 
 /** Load a shell-local page served by the privileged xingyu-local scheme. */
