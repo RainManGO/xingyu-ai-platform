@@ -11,7 +11,8 @@
     "dist:mac": "electron-vite build && electron-builder --mac --arm64 --x64",
     "dist:win": "electron-vite build && electron-builder --win --x64",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "verify:artifact": "node scripts/check-artifact.mjs"
   },
   "devDependencies": {
     "electron": "31.7.7",

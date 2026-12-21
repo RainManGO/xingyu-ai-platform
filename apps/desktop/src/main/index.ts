@@ -13,8 +13,10 @@ import {
   shouldShowErrorPage,
 } from './state.mjs'
 
-// Built main lives at apps/desktop/out/main/ → 4 levels up reaches the workspace root.
-const iconPath = fileURLToPath(new URL('../../../../assets/brand/desktop-512.png', import.meta.url))
+// Dev: workspace-root asset; packaged: copied next to the app by extraResources.
+const iconPath = app.isPackaged
+  ? join(process.resourcesPath, 'assets/brand/desktop-512.png')
+  : fileURLToPath(new URL('../../../../assets/brand/desktop-512.png', import.meta.url))
 
 let mainWindow: BrowserWindow | null = null
 
