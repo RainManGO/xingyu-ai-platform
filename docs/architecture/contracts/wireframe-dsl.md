@@ -74,7 +74,7 @@ type WireframePage = {
 3. **`status-badge`**：`field === spec.stateMachine.field`；`states` 可省略（用 spec states + 统一 `STATE_TONE`）；若填写，`value` 集合必须严格等于 `spec.stateMachine.states`（不可新增/删除），`label`/`tone` 允许覆盖；渲染器 cross-check 不一致 → `validation_failed`。
 4. **`table.format: "status"`**：仅允许 `field === spec.stateMachine.field`，状态映射同 `status-badge`；其它 format 按 §2.1 映射表校验。
 5. **`action-bar`**：`action` 校验 `spec.stateMachine.transitions[].action`（内置动作白名单 `{ create, view, cancel }` 除外；`view` 仅用于 `rowActions`/导航，不参与状态机校验）；`cancel` 在 transitions 中则按 transition 校验 `permission` / `ownerOnly`，不在 transitions 时才按内置动作处理；`capabilityKey` 若填必须存在于 `capabilities[].key`；**不做 `action === capabilityKey` 字符串相等校验**。
-6. **`action-dialog`**：提交按钮用必含的 `action-bar`（见 §3.1）；提交 `action` 必须存在于 `spec.stateMachine.transitions[].action`，且提交 `capabilityKey` 对应能力的 `permissionCode` 必须等于该 transition 的 `permission`；`commentRequired` 从 C3 `stateMachine` 取（reject=true、approve=false；DSL 与 manifest 不自行维护）：`commentRequired: true` 的 transition 须在对话框 `fields` 中带 `commentField` 且 `required: true`。
+6. **`action-dialog`**：提交按钮用必含的 `action-bar`（见 §3.1）；提交 `action` 必须存在于 `spec.stateMachine.transitions[].action`，**提交动作的 `capabilityKey` 必填**，且提交 `capabilityKey` 对应能力的 `permissionCode` 必须等于该 transition 的 `permission`；`commentRequired` 从 C3 `stateMachine` 取（reject=true、approve=false；DSL 与 manifest 不自行维护）：`commentRequired: true` 的 transition 须在对话框 `fields` 中带 `commentField` 且 `required: true`。
 7. **能力 key**：撤回能力统一 `trip.request.cancel`（`trip.request.withdraw` 作废；manifest / W1-04 / C3 / C2 引用一致）；`capabilityKey`（能力标识）与状态机动作名 `cancel` 允许不同名，经 `capabilityKey` 关联。
 8. **`notice` 纯文本**：`text` 必须纯文本；含 `<script>`、HTML 标签或事件属性 → 生成期拒绝 `validation_failed`；渲染器以文本节点输出，不解析 HTML/脚本。
 
@@ -87,7 +87,7 @@ type WireframePage = {
 | `detail` | `fields`、`status-badge` | `action-bar`、`comment-list`、`attachment-list`、`notice` | 详情页 |
 | `action-dialog` | `fields`（≥1）、`action-bar`（**确认按钮声明，见下**） | `notice` | 动作确认弹窗（通过/驳回填意见） |
 
-**`action-dialog` 按钮声明**（小乔阻断项 ②）：对话框 `blocks` 必须含 `action-bar`，其中 `actions` 非空、至少 1 个提交动作（如 `{ "action": "approve", "label": "通过", "variant": "primary", "capabilityKey": "trip.request.approve" }`）；取消按钮由渲染器内置（label「取消」，不占用 `actions`）；校验：提交 `action` ∈ spec `stateMachine.transitions[].action`，且 `capabilityKey` 对应能力的 `permissionCode` 与 transition `permission` 一致；`commentRequired: true` 的 transition 在对话框 `fields` 中必须有对应 `commentField`（如 `approvalComment`）且 `required: true`。
+**`action-dialog` 按钮声明**（小乔阻断项 ②）：对话框 `blocks` 必须含 `action-bar`，其中 `actions` 非空、至少 1 个提交动作（如 `{ "action": "approve", "label": "通过", "variant": "primary", "capabilityKey": "trip.request.approve" }`）；取消按钮由渲染器内置（label「取消」，不占用 `actions`）；校验：提交 `action` ∈ spec `stateMachine.transitions[].action`，**提交动作的 `capabilityKey` 必填**（否则 §3.0-6 的 `permissionCode` 校验无对象），且 `capabilityKey` 对应能力的 `permissionCode` 与 transition `permission` 一致；`commentRequired: true` 的 transition 在对话框 `fields` 中必须有对应 `commentField`（如 `approvalComment`）且 `required: true`。
 
 ### 3.2 列表态与预览/运行态分界（小乔阻断项 ①；渲染器约定，非 DSL 块）
 
@@ -101,7 +101,7 @@ type WireframePage = {
 
 - 渲染组件只用 shadcn/ui 白名单：`Table`、`Form/Input/Select/Textarea/DatePicker`、`Badge`、`Button`、`Card`、`Alert`、`Separator`、`Skeleton`、`Avatar`。
 - **纯函数渲染** `render(page: WireframePage, ctx: { data?, actions?, state?, permissions?, loading?: boolean, error?: { code: string; message: string } })`；不接受任意组件 / HTML；无 `dangerouslySetInnerHTML`；`notice` 只以文本节点渲染。
-- **`action-bar` 渲染三条件（全部满足才渲染，否则不渲染——不是禁用置灰）**：(a) 当前 `status` ∈ 该 `action` 对应 transition 的 `from`（内置 `create`/`view`/`cancel` 不要求状态机条件，按语义处理）；(b) 当前用户权限 ⊇ 能力 `permissionCode`（`capabilityKey` 对应 manifest 能力；无 `capabilityKey` 的内置动作按页面能力权限）；(c) `ownerOnly: true` 的转移还要求 `createdBy === 当前用户`。
+- **`action-bar` 渲染三条件（全部满足才渲染，否则不渲染——不是禁用置灰）**：(a) 当前 `status` ∈ 该 `action` 对应 transition 的 `from`（内置 `create` / `view` 不要求状态机条件；`cancel` 若在 transitions 中按 transition 校验 `from` / `permission` / `ownerOnly`，不在 transitions 时才按内置动作处理）；(b) 当前用户权限 ⊇ 能力 `permissionCode`（`capabilityKey` 对应 manifest 能力；无 `capabilityKey` 的内置动作按页面能力权限）；(c) `ownerOnly: true` 的转移还要求 `createdBy === 当前用户`。
 - 控件按 spec `FieldDef.type` 选择（string→Input、text→Textarea、date→DatePicker、datetime→DateTimePicker、money/integer→数字 Input、boolean→Switch、enum→Select（options 取自 spec）、userRef→用户选择、departmentRef→部门选择、fileRef→附件块）；`FieldRef` 不携带 options/控件类型。
 - **无数据只读预览（F18 方案页，`ctx.data` 缺省）**：不渲染空白或假数据——表单域渲染 Skeleton / 空值占位；`table` 渲染表头 + `emptyText`；`status-badge` 渲染 `—` 占位；`comment-list`/`attachment-list` 显示空态文案；`loading: true` 时渲染 Skeleton；`error` 时渲染统一 `notice tone=danger`。有 `ctx.data` 时进入运行态渲染（模板页面注入 `actions`/`permissions`/当前 `state`）。
 - 线框在 F18 方案页与 P1-M 中**只读展示**；`action-dialog` 在 F18 仅预览（可看字段与按钮），真实交互由模板页面承担（模板页面使用同一套 `PageRenderer` 渲染 + 注入 `actions`）。
@@ -110,7 +110,7 @@ type WireframePage = {
 ## 5. 出差申请单样例页（`examples/wireframe-trip.json`，与 `examples/module-spec-trip.json` 对齐）
 
 1. `list`：`trip-list` — 我的出差申请（表：title/目的地/日期/预计费用/状态；分页 pageSize 20；行操作：view；action-bar：create）。
-2. `list`：`trip-approve-list` — 待我审批（审批人主入口（PM 决定新增）；capability `trip.request.approve.list`，permissionCode `trip.request.approve`，dataScope 本部门/被指派待审批，列同申请列表 + status-badge PENDING + 行操作 view 进详情；空态「暂无待审批的出差申请」）。
+2. `list`：`trip-approve-list` — 待我审批（审批人主入口（PM 决定新增）；capability `trip.request.approve.list`，permissionCode `trip.request.approve`，dataScope 本部门/被指派待审批，列同申请列表（状态列 `format: "status"`）+ 行操作 view 进详情；空态「暂无待审批的出差申请」）。
 3. `form`：`trip-create` — 新建出差申请（fields：title、destination、startDate、endDate、estimatedCost、reason；attachment-list：attachments maxCount 5；action-bar：create）。
 4. `detail`：`trip-detail` — 出差申请详情（status-badge field=status；fields；comment-list approvalComment；attachment-list；action-bar：approve/reject/cancel（cancel 的 capabilityKey = `trip.request.cancel`））。
 5. `action-dialog`：`trip-approve-dialog` — 通过出差申请（fields：approvalComment 可选；action-bar：approve「通过」；notice 警告）。

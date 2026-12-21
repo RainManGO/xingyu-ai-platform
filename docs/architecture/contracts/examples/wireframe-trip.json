@@ -41,7 +41,6 @@
       "route": "/app/trip-request/trips/pending",
       "blocks": [
         { "type": "notice", "tone": "info", "text": "这里显示待我审批的出差申请（本部门 / 被指派给本人的）。" },
-        { "type": "status-badge", "field": "status" },
         {
           "type": "table",
           "emptyText": "暂无待审批的出差申请",

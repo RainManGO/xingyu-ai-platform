@@ -1,6 +1,6 @@
 # W1-10 · 契约评审签字记录
 
-- 状态：**草稿（2026-12-21 曹操起草；大乔签字与 R-01..R-09 / L-02 修改已落；其余评审签字回齐后由 PM 确认定稿并关闭 #136）**
+- 状态：**草稿（2026-12-21 曹操起草；大乔 R-01..R-09 / L-02 与小乔 R-10 修改已落；其余评审签字回齐后由 PM 确认定稿并关闭 #136）**
 - 评审方式：书面提前评审（2026-12-21 启动，按老板「提早完成、持续工作」要求，不再等 2026-12-25 14:00 评审会）
 - 主持：PM｜记录：大乔｜技术答疑：曹操
 - 评审基准（落库版）：`docs/architecture/contracts/`（C1–C8 + W1-04 线框 DSL + examples）与 `docs/architecture/adr/`（ADR-01..12）；大乔签字意见原件见 `docs/w1-10-review-record.md`
@@ -12,21 +12,21 @@
 |---|---|---|---|---|
 | 1 | C1 应用清单与能力清单（#127） | `contracts/app-manifest.md`、`contracts/examples/xingyu.app.json`、`capability-manifest.json` | 后羿、曹操（大乔评） | 曹操：**通过**（2026-12-21）；大乔：**修改后通过**（R-01 已改，2026-12-21）；后羿：待回 |
 | 2 | C2 网关上下文与 SDK / 内部 tool（#128） | `contracts/gateway-app-sdk.md` | 后羿、曹操（大乔评） | 曹操：**通过**（2026-12-21）；大乔：**修改后通过**（R-02 已改，2026-12-21）；后羿：待回 |
-| 3 | C3 规约 / 方案 / 权限（#129） | `contracts/module-spec.md`、`design-plan.md`、`permissions-roles.md`、`examples/module-spec-trip.json` | 小乔、大乔、后羿、曹操 | 曹操：**通过**（2026-12-21）；大乔：module-spec **通过**、permissions-roles **通过**、design-plan **修改后通过**（R-03 已改，2026-12-21）；小乔 / 后羿：待回 |
-| 4 | W1-04 线框 DSL（#130） | `contracts/wireframe-dsl.md`、`contracts/examples/wireframe-trip.json` | 小乔、鲁班、曹操（大乔评） | 曹操：**通过**（2026-12-21，见 §3 实现偏差口径）；大乔：**修改后通过**（R-08 已改，2026-12-21）；小乔 / 鲁班：待回 |
+| 3 | C3 规约 / 方案 / 权限（#129） | `contracts/module-spec.md`、`design-plan.md`、`permissions-roles.md`、`examples/module-spec-trip.json` | 小乔、大乔、后羿、曹操 | 曹操：**通过**（2026-12-21）；大乔：module-spec **通过**、permissions-roles **通过**、design-plan **修改后通过**（R-03 已改，2026-12-21）；小乔：**通过**（2026-12-21，备注：`platform_admin` 带 `trip.request.*` 属出差单样例口径，多应用后按应用授权，P2 再看）；后羿：待回 |
+| 4 | W1-04 线框 DSL（#130） | `contracts/wireframe-dsl.md`、`contracts/examples/wireframe-trip.json` | 小乔、鲁班、曹操（大乔评） | 曹操：**通过**（2026-12-21，见 §3 实现偏差口径）；大乔：**修改后通过**（R-08 已改，2026-12-21）；小乔：**修改后通过**（R-10 已改 + 2 条同批备注已处理，2026-12-21）；鲁班：待回 |
 | 5 | C4 迁移与 RLS（#131） | `contracts/migrations-rls.md` | 后羿、盾山、曹操（大乔评） | 曹操：**通过**（2026-12-21）；大乔：**修改后通过**（R-04 + L-02 方案 B 已改，2026-12-21）；后羿 / 盾山：待回 |
 | 6 | C5 队列 / 报告 / 镜像（#132） | `contracts/jobs-and-images.md`、`contracts/examples/report.json` | 后羿、盾山、曹操（大乔评） | 曹操：**通过**（2026-12-21）；大乔：**修改后通过**（R-05 已改，2026-12-21；L-03 遗留）；后羿 / 盾山：待回 |
 | 7 | C6 网关路由（#133） | `contracts/gateway.md` | 后羿、曹操（大乔评） | 曹操：**通过**（2026-12-21）；大乔：**修改后通过**（R-06 已改，2026-12-21）；后羿：待回 |
 | 8 | C7 错误格式 / 分页 / 幂等（#134） | `contracts/errors.md` | 后羿、曹操（大乔评） | 曹操：**通过**（2026-12-21，见 §2 备注 1）；大乔：**通过**（2026-12-21）；后羿：待回 |
 | 9 | C8 数据模型（#135） | `contracts/data-model.md` | 后羿、盾山、曹操（大乔评） | 曹操：**通过**（2026-12-21，见 §2 备注 2）；大乔：**修改后通过**（R-07 已改，2026-12-21）；后羿 / 盾山：待回 |
 | 10 | ADR-10 每应用派生 HMAC 网关密钥（W1 草稿 → 采纳） | `adr/ADR-10-per-app-hmac-key.md` | 后羿、盾山、曹操（大乔评） | 曹操：**采纳**（2026-12-21）；大乔：**通过（建议采纳）**（2026-12-21）；后羿 / 盾山：待回 |
-| 11 | ADR-11 前端拆分端 | `adr/ADR-11-frontend-split.md` | 鲁班、小乔、大乔、曹操 | 曹操：**确认**（2026-12-21）；大乔：**修改后通过**（R-09 已改，2026-12-21）；鲁班 / 小乔：待回 |
+| 11 | ADR-11 前端拆分端 | `adr/ADR-11-frontend-split.md` | 鲁班、小乔、大乔、曹操 | 曹操：**确认**（2026-12-21）；大乔：**修改后通过**（R-09 已改，2026-12-21）；小乔：**通过（确认）**（2026-12-21；W2 验收提醒：NoAccess 带「返回可用端链接 / 退出登录」，UI 显隐不作鉴权，e2e 覆 4 账号 admin / developer / requester / employee）；鲁班：待回 |
 | 12 | ADR-12 Electron 桌面端 | `adr/ADR-12-desktop-electron.md` | 张良、鲁班、盾山、曹操 | 曹操：**确认**（2026-12-21）；大乔：**通过**（2026-12-21）；张良 / 鲁班 / 盾山：待回 |
 | 13 | ADR-01..09 正文（2026-12-21 补） | `adr/ADR-01…ADR-09`、`adr/README.md` | 会签 | 无异议即通过；曹操：**确认**（2026-12-21） |
 | 14 | W1-27 契约落库与 issues（#153） | 已落库 / #127–#156 | PM、曹操 | **通过（补签）｜PM、曹操｜2026-12-21** |
 | 15 | W1-10 sign-off（本记录，对应 #136） | `docs/architecture/W1-10-signoff.md` | PM、大乔（记录） | 待定稿（收齐后勾选并关闭 #136） |
 
-> 签字状态说明（2026-12-21）：大乔意见已回（R-01..R-09、L-01..L-03）；后羿 / 鲁班 / 张良 签字请求已送达待回；小乔 / 盾山 因模型限流（429）未送达，PM 将于 16:53 UTC+8 重置后重发（或由 PM 侧收齐）。
+> 签字状态说明（2026-12-21）：大乔意见已回（R-01..R-09、L-01..L-03）；小乔意见已回（C3 通过、W1-04 修改后通过 R-10 已落、ADR-11 通过）；后羿 / 鲁班 签字请求已送达待回；盾山 / 张良 因模型限流（429）未送达，PM 于 16:53 UTC+8 重置后重发（或由 PM 侧收齐）。
 
 ## 2. 备注（随签字记录归档）
 
@@ -46,6 +46,7 @@
 | R-07 | C8 | `file_objects` 补 `root_id` + 唯一 `(root_id, version)`；`applications` 凭据列与 C4 联动；下线 / 替换释放别名（删除本应用别名行）与 C1 同句；基线引用改 PRD v1.3 / `architecture.md` v1.0-draft.5 并改章节号（§8.1 / §8.2 / §6.2） | `contracts/data-model.md` 文首对齐行、§2.5、§2.6 `file_objects`、§2.7 下线行、§3 前注；`contracts/app-manifest.md` §2 别名冲突规则补下线释放句 |
 | R-08 | W1-04 | `action-dialog` 的 `action-bar` 移入必含块；写明 `cancel` 在 transitions 与内置白名单并存时的校验顺序 | `contracts/wireframe-dsl.md` §2.2 `cancel` 行、§3.0 第 5 / 6 条、§3.1 表格 `action-dialog` 行 |
 | R-09 | ADR-11 | §4.3 改 Q-01 口径（`/portal/*` 需任一业务权限，仅 `dev.*` / 无业务权限 → NoAccess）；D-5 去 `trip.request.*` 硬编码 | `adr/ADR-11-frontend-split.md` D-5 行、§4.3 `/portal/*` 行 |
+| R-10 | W1-04（小乔） | §4 渲染三条件 (a) 括注：内置 `create` / `view` 不要求状态机条件；`cancel` 在 transitions 中按 transition 校验 `from` / `permission` / `ownerOnly`，不在时才按内置动作；同批备注 ① action-dialog 提交动作 `capabilityKey` 必填 ② `trip-approve-list` 页级 `status-badge` 数据来源不清 → 样例去该块（表格已有 `format: "status"` 状态列） | `contracts/wireframe-dsl.md` §4、§3.0-6、§3.1、§5 条 2；`contracts/examples/wireframe-trip.json` 删 `trip-approve-list` 的 `status-badge` 块 |
 
 **L-02 裁定（PM 2026-12-21，采纳方案 B，已落 C4 §4）**：本部门任一持 `trip.request.approve` / `trip.request.reject` 权限的审批人可审批本部门 `PENDING` 单，OR `approver_user_id = 当前用户`（被指派，可跨部门）；`approver_user_id` 作默认指派 / 展示；`trip.request.read_all` 只读、不含审批；并发两人审批：条件更新 `status='PENDING'` + `version`，仅一人成功、另一人 0 行 → 409 `conflict`（PRD §5.4）。`trip_requests_select` 的本部门审批人分支同步为 `approve OR reject`；`trip_requests_update` 策略已按方案 B 修改（`contracts/migrations-rls.md` §4）。
 
@@ -60,7 +61,8 @@
 | `contracts/jobs-and-images.md` | 139 | `7df83757ab08845c9ab37d57b2a3563f` |
 | `contracts/gateway.md` | 80 | `3bfb9cd596d309d952b6af7bc130105f` |
 | `contracts/data-model.md` | 192 | `34567470d2503dc25d716449ef6091ba` |
-| `contracts/wireframe-dsl.md` | 137 | `0f0d77f1817c46365fb65d271e0cc478` |
+| `contracts/wireframe-dsl.md` | 137 | `286b63e27f01d1dbdee12eac9c469b40` |
+| `contracts/examples/wireframe-trip.json` | 164 | `3c7ad6a881b40de0264dfe15a56cf0c9` |
 | `adr/ADR-11-frontend-split.md` | 96 | `085aaf45689f352299379bf678b9fff9` |
 
 ## 3. 实现偏差口径（W1-04 线框 DSL ↔ `packages/ui/src/PageRenderer.tsx`）
