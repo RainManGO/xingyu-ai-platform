@@ -119,16 +119,17 @@ async function main() {
     const spec = await fetch(`${BASE}/api/openapi.json`);
     if (spec.ok) {
       const j = await spec.json();
-      openapiPaths = new Set(Object.keys(j.paths || {}));
+      openapiPaths = j.paths && typeof j.paths === 'object' ? j.paths : null;
     }
   } catch {
     openapiPaths = null;
   }
-  const hasPath = (p) => (openapiPaths ? openapiPaths.has(p) : false);
+  // 护栏用例需 POST 操作实装（仅有同路径 GET 不算，例如 GET /api/v1/apps/{key}/deployments 已存在但 POST 护栏未实装）
+  const hasPath = (p) => (openapiPaths ? Boolean(openapiPaths[p]?.post) : false);
   const guardReason = (p) =>
     openapiPaths === null
       ? '无法读取 /api/openapi.json（NODE_ENV=production？）→ 无法探测路由，未执行'
-      : `路由未实装：OpenAPI 无 ${p}`;
+      : `路由未实装：OpenAPI 无 POST ${p}`;
 
   // trip-request 应用路由探测：未登录 POST 若 401 说明路由已挂载，404 说明未实装
   let appProbeStatus = null;

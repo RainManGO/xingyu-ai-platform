@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# 星宇 AI 开发平台 · 关键 API e2e 一条命令运行器（K01–K08 + G01–G03 草稿；不依赖 Docker）
+# 星宇 AI 开发平台 · e2e 一条命令运行器（e2e-critical-api.mjs：K01–K08 + G01–G03；e2e-w3.mjs：W3 门户五态/动作确认/管理只读；不依赖 Docker）
 #
 # 做四件事：
 #   1) 若需要，构建 @xingyu/api（dist）
 #   2) 启动临时 PG15（本机 initdb/pg_ctl，端口默认 55433）→ init-db.sql → prisma migrate deploy
 #   3) demo:reset 种子（xingyu_migrator）→ 以 xingyu_app 角色启动 API（默认端口 3100）并等 /readyz
-#   4) 运行 scripts/qa/e2e-critical-api.mjs（platform 基线 P01–P05 可实跑；trip-request 应用路由/护栏路由未实装时标 SKIP）
+#   4) 运行 scripts/qa/e2e-critical-api.mjs（platform 基线 P01–P05；trip-request 应用路由/护栏路由未实装时标 SKIP）
+#      与 scripts/qa/e2e-w3.mjs（W3 门户五态 route / execute・cancel / 管理只读端点；注入 E2E_DB_URL 供夹具与 stub tool）
 #
 # 用法：bash scripts/qa/e2e.sh [--no-build]
 # 环境变量：E2E_PG_PORT(55433) E2E_API_PORT(3100) E2E_KEEP_WORK=1 E2E_GATEWAY_BASE ...
@@ -115,5 +116,9 @@ fi
 
 echo "== 运行 e2e-critical-api.mjs =="
 E2E_API_BASE="http://127.0.0.1:${APIPORT}" E2E_DEMO_PASSWORD="$DEMO_PASSWORD" node scripts/qa/e2e-critical-api.mjs
-EC=$?
-exit $EC
+EC1=$?
+echo "== 运行 e2e-w3.mjs =="
+E2E_API_BASE="http://127.0.0.1:${APIPORT}" E2E_DEMO_PASSWORD="$DEMO_PASSWORD" E2E_DB_URL="$MIGRATOR_URL" node scripts/qa/e2e-w3.mjs
+EC2=$?
+if [ "$EC1" != "0" ]; then exit $EC1; fi
+exit $EC2
