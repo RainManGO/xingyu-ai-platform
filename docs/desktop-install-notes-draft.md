@@ -1,6 +1,6 @@
-# 桌面端内部安装说明（D-3 / G-7 技术底稿，2026-12-21 已并入 deploy.md §10 与 user-guide.md §3.5）
+# 桌面端内部安装说明（D-3 / G-7 草稿，待合入 deploy.md §10 与 user-guide §3.5）
 
-- 状态：**已并入（2026-12-21，G-7 关闭）**——内容已合入 `docs/deploy.md` §10「桌面端（Electron，内部测试包）」与 `docs/user-guide.md` §3.5「桌面端（Electron，P1 内部测试包）」（大乔，`77f7bcb` 后）；W2 提前起草（张良，2026-12-21）。D-3 owner：盾山 / 大乔（文档），本文件保留为技术底稿，口径以 `deploy.md` / `user-guide.md` 为准。
+- 状态：草稿（已入库，待并入 deploy.md §10 / user-guide §3.5，G-7）；W2 提前起草（张良，2026-12-21）。D-3 owner：盾山 / 大乔（文档），本文件为技术底稿；合入时分别并入 `docs/deploy.md` §10「桌面端（Electron，内部测试包）」与 `docs/user-guide.md` §3.5「桌面端（Electron，P1 内部测试包）」，不要整篇照搬。
 - 适用范围：P1 内部测试包，macOS（arm64 + x64）与 Windows（x64），**未签名、不公证**；Linux 不做。
 
 ## 1. 安装包产物与获取
