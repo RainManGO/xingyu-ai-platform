@@ -6,7 +6,7 @@
 
 *Open-source AI development base for SMBs — build by conversation, deploy in one click, find any feature by asking.*
 
-> **状态：开发中（W1 契约冻结 / 脚手架搭建阶段）**。当前仓库含文档（`docs/`）、品牌资源（`assets/brand/`）与 W1 脚手架骨架（`package.json`、`pnpm-workspace.yaml`、`tsconfig.base.json`、`.env.example` 及 `apps/`、`packages/`、`templates/`、`docker/`、`scripts/` 等目录）；应用代码、Compose 与 CI 在 W1–W6 陆续合入，**尚未发布首个可运行版本**。本 README 的快速开始为最终形态口径（对齐 `docs/development.md` §2 与 `docs/architecture.md` §12.5），落地后即可照此 10 分钟跑起平台。
+> **状态：开发中（W2 · 基座身份 / 对话开发 / 规约 / 应用清单起步阶段）**。W1 已落库：文档基线（`docs/`）、契约 C1–C8 与 ADR（`docs/architecture/`）、品牌资源（`assets/brand/`）、OS1–OS8 开源文档与 monorepo 脚手架（`apps/`、`packages/`、`templates/`、`docker/`、`.env.example`、CI 草稿）；应用功能与 Compose 运行链路在 W2–W6 陆续合入，**尚未发布首个可运行版本**。本 README 的快速开始为最终形态口径（对齐 `docs/development.md` §2 与 `docs/architecture.md` §12.5），落地后即可照此 10 分钟跑起平台。
 
 ## 这是什么
 
@@ -90,6 +90,13 @@ xingyu-ai-platform/
 | [`docs/dev-standard.md`](docs/dev-standard.md) | 开发标准：目录边界、零业务硬编码、RFC 7807、迁移白名单、测试分层 |
 | [`docs/capability-guide.md`](docs/capability-guide.md) | 能力接入：`xingyu.app.json`、`capability-manifest.json`、app-sdk 与内部 tool 协议 |
 | [`docs/faq.md`](docs/faq.md) | 常见问题 |
+| [`docs/acceptance-trip-request.md`](docs/acceptance-trip-request.md) | 出差申请单端到端验收用例清单（W2 草案；W3/W4 门禁依据，映射 E1–E21 与 PRD §5.4） |
+| [`docs/copy-guide.md`](docs/copy-guide.md) | 用户可见文案规范（W2 草案）：22 错误码、门户五态、空态 / 登录 / 状态徽标 |
+| [`docs/demo-data.md`](docs/demo-data.md) | 演示数据与重置说明（OS3 / 与 W1-22 对齐）：3 账号 / 2 部门 / 24 权限码 / 7 能力 / 示例书签 |
+| [`docs/w3-gate-record-template.md`](docs/w3-gate-record-template.md) | W3 门禁演练验收记录表模板（W3 6 条门禁 → 用例 / 判定证据 / 缺陷登记 / 签字） |
+| [`docs/user-guide.md`](docs/user-guide.md) | 用户指南（W2 草案）：登录与落地、运行端门户五态与确认框、出差申请、开发端 G1 → 部署分阶段、待办 / 通知 / 文件、权限白话、桌面端 |
+| [`docs/architecture-overview.md`](docs/architecture-overview.md) | 架构总览导读（W2 草案）：五段闭环 → 7 服务拓扑、核心概念速查（术语表并入）、门户请求生命周期、数据与隔离、版本链与护栏、阅读顺序、ADR-01..12 索引 |
+| [`docs/contributor-guide.md`](docs/contributor-guide.md) | 贡献者上手指引（W2 草案）：能贡献什么、10 分钟本地跑起来（最终态 + 当前进度）、仓库地图、开发工作流与 CI、契约驱动、测试 L0–L8、常见坑、第一个 PR |
 
 协作：参与开发见 [`CONTRIBUTING.md`](CONTRIBUTING.md)，行为准则见 [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)，漏洞报告见 [`SECURITY.md`](SECURITY.md)，变更见 [`CHANGELOG.md`](CHANGELOG.md)。
 
