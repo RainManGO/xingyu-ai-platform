@@ -28,27 +28,27 @@ export function mockPortalRoute(query: string): PortalRouteResult {
 
   if (q.includes('不可用') || q.includes('维护')) {
     // MOCK：目标应用不可达的演示入口。
-    return { kind: 'navigate', route: '/app/trip-unavailable/trips', capability: { key: 'trip.request.list', name: '我的出差申请' } };
+    return { type: 'navigate', route: '/app/trip-unavailable/trips', capability: { key: 'trip.request.list', name: '我的出差申请' } };
   }
   if (q.includes('降级')) {
-    return { kind: 'fallback', degraded: true, menu: MOCK_MENU };
+    return { type: 'fallback', degraded: true, menu: MOCK_MENU };
   }
   if (q.includes('我的单')) {
     return {
-      kind: 'clarify',
+      type: 'clarify',
       options: [{ label: '我提交的' }, { label: '待我审批的' }],
       missingParams: [],
     };
   }
   if (q.includes('我提交的') || (q.includes('出差') && (q.includes('我的') || q.includes('我想看') || q.includes('看一下')) && !q.includes('审批'))) {
-    return { kind: 'navigate', route: '/app/trip-request/trips', capability: { key: 'trip.request.list', name: '我的出差申请' } };
+    return { type: 'navigate', route: '/app/trip-request/trips', capability: { key: 'trip.request.list', name: '我的出差申请' } };
   }
   if (q.includes('待我审批')) {
-    return { kind: 'navigate', route: '/app/trip-request/trips/pending', capability: { key: 'trip.request.approve.list', name: '待我审批' } };
+    return { type: 'navigate', route: '/app/trip-request/trips/pending', capability: { key: 'trip.request.approve.list', name: '待我审批' } };
   }
   if (q.includes('驳回') && q.includes('出差')) {
     return {
-      kind: 'confirm_action',
+      type: 'confirm_action',
       confirmation: {
         confirmationId: mockConfirmationId(),
         capabilityKey: 'trip.request.reject',
@@ -62,7 +62,7 @@ export function mockPortalRoute(query: string): PortalRouteResult {
   }
   if (q.includes('通过') && q.includes('出差')) {
     return {
-      kind: 'confirm_action',
+      type: 'confirm_action',
       confirmation: {
         confirmationId: mockConfirmationId(),
         capabilityKey: 'trip.request.approve',
@@ -75,9 +75,9 @@ export function mockPortalRoute(query: string): PortalRouteResult {
     };
   }
   if (q.includes('权限') || q.includes('管理员') || q.includes('删除')) {
-    return { kind: 'denied' };
+    return { type: 'denied', message: '你没有权限使用该功能，可从下方菜单进入你有权的功能' };
   }
-  return { kind: 'fallback', menu: MOCK_MENU };
+  return { type: 'fallback', menu: MOCK_MENU };
 }
 
 /** MOCK：模拟 confirm_action 执行成功（失败分支在真实模式下由 API 返回）。 */

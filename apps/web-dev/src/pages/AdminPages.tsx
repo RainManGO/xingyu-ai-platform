@@ -21,7 +21,7 @@ export function AppsPage() {
         rows={[]}
         emptyText="暂无应用"
       />
-      <Alert tone="info">列表数据待 API 就绪后接入（占位）。</Alert>
+      <Alert tone="info">后端端点待补：GET /api/v1/apps（响应建议 Page&lt;AdminApplication&gt;，字段按 C8 applications；排除 db_password）。</Alert>
     </div>
   );
 }
@@ -58,14 +58,14 @@ export function AppDetailPage() {
           <p className="text-sm text-muted-foreground">暂无部署日志（占位，待部署日志接口就绪后接入，≤1MB 截断）。</p>
         </CardContent>
       </Card>
-      <Alert tone="info" title="占位说明">回滚 / 下线 / 确认能力 Manifest 均为写请求，接入时需带 Idempotency-Key 与 X-CSRF-Token，并按 app.rollback / app.offline 权限显隐。</Alert>
+      <Alert tone="warning" title="后端端点待补">详情 GET /api/v1/apps/:key（AdminApplication）、部署历史 GET /api/v1/apps/:key/deployments（Page&lt;AdminDeployment&gt;）、日志 GET /api/v1/apps/:key/deployments/:id/logs；回滚 / 下线 / 确认 Manifest 为写请求（C7 §3：POST /api/v1/apps/:key/rollback、/offline，必带 Idempotency-Key 与 X-CSRF-Token，按 app.rollback / app.offline 权限显隐）。</Alert>
     </div>
   );
 }
 
 /** /dev/admin/* —— 用户/角色/权限查看、能力管理、审计、AI 会话列表、待办。 */
 export function AdminUsersPage() {
-  return <PagePlaceholder title="用户 / 角色 / 权限查看" description="只读列表占位：用户、角色与权限码查看。" todo="待用户/角色只读接口就绪后接入。" />;
+  return <PagePlaceholder title="用户 / 角色 / 权限查看" description="只读列表占位：用户、角色与权限码查看（C8 users/roles/permissions）。" todo="后端端点待补：GET /api/v1/admin/users、/admin/roles、/admin/permissions（响应建议 Page<AdminUser>/AdminRole[]/AdminPermission[]）。" />;
 }
 export function AdminCapabilitiesPage() {
   return (
@@ -76,7 +76,7 @@ export function AdminCapabilitiesPage() {
         rows={[]}
         emptyText="暂无能力"
       />
-      <Alert tone="info">能力列表只读占位，待能力接口就绪后接入。</Alert>
+      <Alert tone="info">后端端点待补：GET /api/v1/admin/capabilities（响应建议 Page&lt;AdminCapability&gt;，字段按 C8 §2.7）。</Alert>
     </div>
   );
 }
@@ -89,7 +89,7 @@ export function AdminAuditPage() {
         rows={[]}
         emptyText="暂无审计记录"
       />
-      <Alert tone="info">审计只读列表占位，待审计查询接口就绪后接入。</Alert>
+      <Alert tone="info">后端端点待补：GET /api/v1/admin/audit-events（?actorId=&amp;eventType=&amp;limit=&amp;cursor=，响应建议 Page&lt;AdminAuditEvent&gt;，字段按 C8 audit_events）。</Alert>
     </div>
   );
 }
@@ -141,7 +141,7 @@ export function AdminTodosPage() {
         rows={[]}
         emptyText="暂无待确认待办"
       />
-      <Alert tone="info" title="改派">改派为 API 调用占位；Gate 待确认项可直达 /dev/sessions/:id。</Alert>
+      <Alert tone="warning" title="后端端点待补">GET /api/v1/admin/todos（Page&lt;AdminTodo&gt;，字段按 C8 todo_tasks）；改派写接口待补；Gate 待确认项可直达 /dev/sessions/:id。</Alert>
     </div>
   );
 }
@@ -161,7 +161,7 @@ export function AdminFilesPage() {
         rows={[]}
         emptyText="暂无文件"
       />
-      <Alert tone="warning" title="仅占位">管理动作待文件接口与权限码就绪后接入。</Alert>
+      <Alert tone="warning" title="后端端点待补">现有 GET /api/v1/files 需 refType+refId（C8 file_objects 按对象归属），无「全量文件列表」端点；建议后羿补 GET /api/v1/admin/files（Page&lt;FileObject&gt;，?refType=&amp;refId=）后再接入只读列表，上传/重命名/归档写动作不在本只读页范围。</Alert>
     </div>
   );
 }

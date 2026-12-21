@@ -73,7 +73,7 @@ export function PortalHome() {
       }
       if (e.key === 'Escape') {
         setCommandOpen(false);
-        setResult((prev) => (prev?.kind === 'confirm_action' ? prev : null));
+        setResult((prev) => (prev?.type === 'confirm_action' ? prev : null));
         setRouteError(null);
         inputRef.current?.blur();
       }
@@ -84,7 +84,7 @@ export function PortalHome() {
 
   // navigate：提示后跳应用页壳 / 目标路由。
   React.useEffect(() => {
-    if (result?.kind !== 'navigate') return;
+    if (result?.type !== 'navigate') return;
     if (!isSafeRoute(result.route)) return;
     const timer = window.setTimeout(() => location.assign(result.route as string), 600);
     return () => window.clearTimeout(timer);
@@ -104,7 +104,7 @@ export function PortalHome() {
         ? mockPortalRoute(q)
         : await apiFetch<PortalRouteResult>('/api/v1/portal/route', {
             method: 'POST',
-            body: JSON.stringify({ query: q } satisfies PortalRouteRequest),
+            body: JSON.stringify({ utterance: q } satisfies PortalRouteRequest),
           });
       setResult(res);
     } catch (err) {
@@ -185,7 +185,7 @@ export function PortalHome() {
 
       {success && <Alert tone="success" title={success} />}
 
-      {result?.kind === 'navigate' && (
+      {result?.type === 'navigate' && (
         isSafeRoute(result.route) ? (
           <Alert tone="info" title={`已找到：${result.capability?.name ?? '目标页面'} → 正在打开`} />
         ) : (
@@ -196,7 +196,7 @@ export function PortalHome() {
         )
       )}
 
-      {result?.kind === 'clarify' && (
+      {result?.type === 'clarify' && (
         <Card className="space-y-3 p-4">
           <p className="text-sm font-medium">请选择你要使用的功能</p>
           {result.missingParams && result.missingParams.length > 0 && (
@@ -212,11 +212,11 @@ export function PortalHome() {
         </Card>
       )}
 
-      {result?.kind === 'denied' && (
+      {result?.type === 'denied' && (
         <Alert tone="warning" title="你没有权限使用该功能，可从下方菜单进入你有权的功能" />
       )}
 
-      {result?.kind === 'fallback' && (
+      {result?.type === 'fallback' && (
         <Alert
           tone="info"
           title="没找到对应功能，试试下面的菜单"
@@ -225,7 +225,7 @@ export function PortalHome() {
         </Alert>
       )}
 
-      {result?.kind === 'confirm_action' && result.confirmation && (
+      {result?.type === 'confirm_action' && result.confirmation && (
         <ConfirmDialog
           confirmation={result.confirmation}
           mock={mock}
@@ -237,7 +237,7 @@ export function PortalHome() {
         />
       )}
 
-      {(!result || result.kind !== 'confirm_action') && (
+      {(!result || result.type !== 'confirm_action') && (
         <MenuSection menu={menu} />
       )}
     </div>

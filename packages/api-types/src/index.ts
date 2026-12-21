@@ -119,9 +119,119 @@ export interface FileRenameRequest {
   name: string;
 }
 
-// 以下为门户（portal）占位契约：apps/api 尚未提供 /api/v1/portal/* 端点，保持类型供 MOCK 使用。
+// ===== C8 平台表只读视图类型（apps/api 尚未提供对应查询端点，供后续对接；字段取自 C8 §2） =====
+// 注意：applications.db_password 属平台内部凭据，契约禁止进入 API 响应，故不在此声明。
+
+/** users + user_directory 视图（C8 §1 #1、视图定义见 C4 §5）。 */
+export interface AdminUser {
+  id: string;
+  tenantId: string;
+  displayName: string | null;
+  email: string | null;
+  username: string | null;
+  departmentId: string | null;
+  departmentName?: string | null;
+  status: string;
+  roles: string[];
+  createdAt: string;
+}
+
+/** roles（C8 §1 #4）。 */
+export interface AdminRole {
+  id: string;
+  tenantId: string | null;
+  key: string;
+  name: string;
+  permissions: string[];
+}
+
+/** permissions（C8 §1 #3）。 */
+export interface AdminPermission {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+}
+
+/** capabilities（C8 §2.7）。 */
+export interface AdminCapability {
+  id: string;
+  key: string;
+  name: string;
+  type: 'page' | 'tool';
+  permissionCode: string;
+  status: 'draft' | 'published' | 'deprecated';
+  applicationId: string | null;
+  source: 'seed' | 'deployment';
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** audit_events（C8 §1 #11）；params 中的敏感字段由服务端脱敏。 */
+export interface AdminAuditEvent {
+  id: string;
+  tenantId: string;
+  eventType: string;
+  actorId: string | null;
+  sessionId: string | null;
+  capabilityKey?: string | null;
+  params?: Record<string, unknown>;
+  result?: 'success' | 'failure';
+  createdAt: string;
+}
+
+/** applications（C8 §2.5，不含 db_password）。 */
+export interface AdminApplication {
+  id: string;
+  tenantId: string;
+  key: string;
+  name: string;
+  status: 'draft' | 'active' | 'offline';
+  activeDeploymentId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** app_deployments（C8 §2.5）。 */
+export interface AdminDeployment {
+  id: string;
+  applicationId: string;
+  codeVersionId: string;
+  mode: 'deploy' | 'rollback';
+  status: 'pending' | 'building' | 'migrating' | 'starting' | 'healthy' | 'failed' | 'superseded';
+  templateVersion: string;
+  imageTag: string;
+  errorCode: string | null;
+  errorMessage: string | null;
+  logsRef: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** todo_tasks（C8 §2.6）。 */
+export interface AdminTodo {
+  id: string;
+  tenantId: string;
+  userId: string;
+  type: string;
+  refType: string;
+  refId: string;
+  title: string;
+  source: string;
+  status: 'open' | 'done' | 'reassigned';
+  dueHint?: string | null;
+  doneAt?: string | null;
+  reassignedFrom?: string | null;
+  createdAt: string;
+}
+
+// 以下为门户（portal）类型：apps/api 尚未提供 /api/v1/portal/* 端点，契约取自架构 §8.4 / C7 §3，供 MOCK 使用。
 export interface PortalRouteRequest {
-  query: string;
+  /** 用户话语；架构 §8.4 时序图与 portal.route 审计字段统一称 utterance。 */
+  utterance: string;
 }
 
 export interface PortalMenuItem {
@@ -150,22 +260,41 @@ export interface PortalConfirmation {
   expiresAt?: string;
 }
 
-export interface PortalRouteResult {
-  kind: 'navigate' | 'confirm_action' | 'clarify' | 'denied' | 'fallback';
-  route?: string;
-  capability?: { key: string; name: string };
-  confirmation?: PortalConfirmation;
-  options?: PortalClarifyOption[];
-  missingParams?: string[];
-  degraded?: boolean;
-  menu?: PortalMenuItem[];
-  message?: string;
+/** 五态返回（架构 §8.4）：以 type 判别；denied 不得携带任何能力细节。 */
+export type PortalRouteResult =
+  | { type: 'navigate'; capability: { key: string; name: string }; route: string }
+  | { type: 'confirm_action'; confirmation: PortalConfirmation }
+  | { type: 'clarify'; options: PortalClarifyOption[]; missingParams?: string[] }
+  | { type: 'denied'; message: string }
+  | { type: 'fallback'; menu: PortalMenuItem[]; degraded?: boolean };
+
+/** POST /api/v1/portal/actions/prepare（C7 §3）：由 route 阶段服务端生成一次性确认单，前端不直接调用。 */
+export interface PortalActionPrepareRequest {
+  capabilityKey: string;
+  params: Record<string, unknown>;
 }
 
+/** action_confirmations（C8 §2.8）：status 为 pending/used/expired，有效期 5 分钟。 */
+export interface PortalActionConfirmation {
+  confirmationId: string;
+  capabilityKey: string;
+  params: Record<string, unknown>;
+  summary: string;
+  expiresAt: string;
+  status: 'pending' | 'used' | 'expired';
+}
+
+/** POST /api/v1/portal/actions/execute（C7 §3 必带 Idempotency-Key 头）。 */
 export interface ConfirmExecuteRequest {
   confirmationId: string;
   comment?: string;
-  idempotencyKey?: string;
+}
+
+/** 执行结果（架构 §8.4 时序图：ok + result + auditId）。 */
+export interface ConfirmExecuteResult {
+  ok: true;
+  result?: Record<string, unknown>;
+  auditId: string;
 }
 
 // 通知与待办接口后端尚未提供，保持占位类型。

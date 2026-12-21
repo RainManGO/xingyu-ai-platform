@@ -94,6 +94,19 @@ describe('apiFetch — 与后端 RFC7807 / CSRF / 登录契约对齐', () => {
     expect(headers.get('Content-Type')).toContain('application/json');
   });
 
+  it('门户 route 请求体使用契约字段 utterance（非 query）', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ type: 'fallback', menu: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await apiFetch<{ type: string }>('/api/v1/portal/route', {
+      method: 'POST',
+      body: JSON.stringify({ utterance: '我想看我的出差申请' }),
+    });
+    expect(result.type).toBe('fallback');
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body).toEqual({ utterance: '我想看我的出差申请' });
+    expect(body).not.toHaveProperty('query');
+  });
+
   it('RFC7807 problem 解析 code/requestId/errors，并优先使用中文文案', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
       type: 'about:blank',
