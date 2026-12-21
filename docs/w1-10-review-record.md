@@ -110,7 +110,7 @@
      | A | 仅 `approverUserId` 指定审批人可审批 | PRD §5.4 并发用例措辞改为「同一审批人并发 / 仅被指定审批人成功」；C4 不改 | 并发用例的「两个审批人」语义需改写；「本部门待审批队列」仅作可见范围 | 未采纳 |
 
    - 裁定口径（三行）：① **谁可审批**：本部门任一持 `trip.request.approve` / `trip.request.reject` 的审批人可审批本部门 PENDING 单，或 `approver_user_id` = 当前用户的待审批单；② **`approverUserId` 含义**：默认指派 / 展示，不限制其他同部门审批人审批；③ **`read_all`**：只读，不含审批；并发两人审批同一单时只有一个成功、另一个 409 `conflict`（PRD §5.4）。
-   - 已同步：R-04(b) 修改条款（owner 曹操：C4 §4 + 模板生成 SQL）；`docs/acceptance-trip-request.md` 新增 TRIP-07（v0.3）；`docs/user-guide.md` §2.3 / §4（v0.2）；`docs/demo-data.md` §2.2 注（v0.3）。曹操改完契约回执后本项关闭。
+   - 已同步：R-04(b) 修改条款（owner 曹操：C4 §4 + 模板生成 SQL）；`docs/acceptance-trip-request.md` 新增 TRIP-07（v0.3）；`docs/user-guide.md` §2.3 / §4（v0.2）；`docs/demo-data.md` §2.2 注（v0.3）。**2026-12-21 已关闭：曹操已改完 C4 §4（`230055d5`）并经大乔核对一致。**
 2. **文件存储路径三元组**：C5 §5 / `architecture.md` §5.3 写 `/data/files/<tenantId>/<storageKey>`，ADR-06 / `architecture.md` §8.5 写 `<tenantId>/<rootId>/<version>`；C8 `file_objects` 无 `root_id`、无 `(root_id, version)` 唯一。→ 已在 R-05(a) / R-07(a) 给出改法，owner 曹操。
 3. **基线版本引用漂移**：C8 文首「架构 v1.1 / PRD v1.1」与 §3 注的章节号需改为当前基线（PRD v1.3、`architecture.md` v1.0-draft.5；状态机 §8.1、部署 §8.2、RLS §6.2）。→ R-07(c)。
 4. **业务权限措辞硬编码**：C6 / ADR-11 的「业务权限（`trip.request.*`）」应写成「任一业务权限（非 `dev.*` / `app.*` / `platform.*` 前缀）」，与 `architecture.md` §2.3 一致。→ R-06 / R-09(b)。

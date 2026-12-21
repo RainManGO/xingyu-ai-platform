@@ -18,7 +18,7 @@
   - `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、`CHANGELOG.md`
   - `docs/deploy.md`（部署与运维）、`docs/dev-standard.md`（开发标准）、`docs/capability-guide.md`（能力接入）、`docs/faq.md`（常见问题）
 - **W2 产品 / 文档草案（大乔，2026-12-21）**
-  - `docs/acceptance-trip-request.md`：出差申请单端到端验收用例清单（70 条新增 + 31 条引用；映射 E1–E21、PRD §5.3 / §5.4、W3 / W4 门禁）
+  - `docs/acceptance-trip-request.md`：出差申请单端到端验收用例清单（71 条新增 + 31 条引用；映射 E1–E21、PRD §5.3 / §5.4、W3 / W4 门禁；含 L-02 审批授权 TRIP-07）
   - `docs/copy-guide.md`：用户可见文案规范（22 错误码中文文案 + 下一步建议、字段级模板、门户五态、空态 / 登录 / 状态徽标、禁用词）
   - `docs/demo-data.md`：演示数据与重置说明（OS3；3 账号 / 2 部门 / 24 权限码 / 5 角色 / 7 能力 / 出差申请书签 / 与 W1-22 对齐清单）
   - `docs/w3-gate-record-template.md`：W3 门禁演练验收记录表模板（W3 末门禁 6 条 → 用例 / 判定证据 / 缺陷登记 / 结论签字）

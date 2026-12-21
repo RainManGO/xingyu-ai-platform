@@ -1,6 +1,6 @@
 # 演示数据与重置说明（OS3 · demo-data）
 
-> 状态：**W2 草案 v0.2**（2026-12-21，大乔）。依据：PRD v1.3 §5.2 / §7.1 OS3、`docs/architecture/contracts/permissions-roles.md`（C3 §3）、`docs/architecture/contracts/data-model.md`、`docs/architecture.md` §12.5、`docs/development.md` §2 / §5.3 / §9.6。
+> 状态：**W2 草案 v0.3**（2026-12-21，大乔；v0.3 补 L-02 审批授权口径）。依据：PRD v1.3 §5.2 / §7.1 OS3、`docs/architecture/contracts/permissions-roles.md`（C3 §3）、`docs/architecture/contracts/data-model.md`、`docs/architecture.md` §12.5、`docs/development.md` §2 / §5.3 / §9.6。
 > **与 W1-22 对齐状态**：W1-22「种子数据骨架」排在 W2 前半，截至 2026-12-21 仓库**尚无** `apps/api/prisma/seed.ts`、`demo-reset` 脚本与 `pnpm demo:reset`（`scripts/` 目前为空）。本文先定「种子应含什么 + 重置行为 + 与验收用例的对应」，W1-22 落库后按 §7 核对清单逐项对齐并回填实际文件名 / 账号。
 
 ## 1. 目的与原则
@@ -46,6 +46,7 @@
 
 - 说明：`developer` 含 `dev.code.review`、`dev.test.confirm`、`app.deploy`、`app.rollback` 是 P1 允许兼岗（每次动作记 `acting_role` 并写审计）；`trip.request.read_all`、`platform.todo.reassign` 仅 `platform_admin`。
 - 角色种子 `roles.tenant_id` 归属演示租户；权限码全局唯一（`permissions.code @unique`）。
+- **审批授权口径（L-02，PM 2026-12-21 裁定方案 B）**：本部门任一持 `trip.request.approve` / `trip.request.reject` 的审批人可审批本部门 PENDING 单，OR `approver_user_id` = 当前用户；`approverUserId` 作默认指派 / 展示；`trip.request.read_all` 只读（不跨部门审批，`admin` 能否审批仅按「本部门 + 审批权限」或「被指派」判断）；并发两人审批同一单仅 1 成功、另 1 个 409 `conflict`（PRD §5.4）。第二个审批人（`approver2`，部门 A、`approver` 角色）按 Q-02 走 `tests/e2e` 夹具，**不进 demo 账号**；C4 §4 `trip_requests_update` 已按此更新。
 
 ### 2.3 能力种子（7 个）
 
@@ -117,7 +118,7 @@
 | SEED-02 | `approver` 账号 + 可撤销的 `trip.request.approve` 授予 |
 | SEED-03 | `demo:reset` 幂等（§4） |
 | SEED-04 | 应用 schema `app_trip_request` + 2 张应用表（§2.4） |
-| TRIP-01..06 | 部门 A 的 `PENDING` / `APPROVED` / `WITHDRAWN`、部门 B 的 `PENDING` 申请 + 3 账号 |
+| TRIP-01..07 | 部门 A 的 `PENDING` / `APPROVED` / `WITHDRAWN`、部门 B 的 `PENDING` 申请 + 3 账号；TRIP-07 另需 e2e 夹具 `approver2`（部门 A、`approver` 角色，非 demo 账号） |
 | K03 / K04 | 部门 B 的 `PENDING` 申请 + 第二租户（测试内构造，不污染种子） |
 | PORTAL-03..08 | 7 个能力 + 别名 + 示例话语 + `approver` / `employee` 权限差异 |
 | E2E-01 | §5 演示路径全链路 |
@@ -135,6 +136,7 @@
 | 7 | 待办 / 通知样例；重置后 `approver` 有 1 条 open 待办 + 1 条未读通知 | 待核对 | ☐ |
 | 8 | `demo:reset` 幂等 + 生产 `DEMO_SEED=false` 拒绝执行 | 待核对 | ☐ |
 | 9 | Q-02：K03 的「B 部门审批人」用 `admin` 覆盖（已裁定，不新增 demo 账号） | 已定（PM 2026-12-21） | ☑ |
+| 10 | L-02：审批授权方案 B（本部门持权审批人或被指派）；demo 账号不变，e2e 夹具 `approver2`（部门 A 审批人）由 `tests/e2e` 自建、不进 demo 种子 | 已定（PM 2026-12-21） | ☑ |
 
 ## 变更记录
 
@@ -142,3 +144,4 @@
 |---|---|---|
 | 2026-12-21 | W2 草案 v0.1 | 首版 demo 数据说明（OS3）：3 账号 / 2 部门 / 24 权限码 / 5 角色 / 7 能力 / 出差申请书签 / 重置流程 / 验收对应 / W1-22 对齐清单 |
 | 2026-12-21 | v0.2 | Q-02 已裁定（K03 用 `admin` 覆盖，不新增 demo 账号；e2e 测试账号放测试夹具 / 独立测试种子） |
+| 2026-12-21 | v0.3 | L-02 已裁定（方案 B）：§2.2 增审批授权口径说明；§6 TRIP-01..06 → TRIP-01..07（TRIP-07 需夹具 `approver2`）；§7 增第 10 项 |
