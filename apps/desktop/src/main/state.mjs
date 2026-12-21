@@ -1,7 +1,7 @@
 // Pure shell state transitions (address / connect / retry / load failure).
 // Electron-free so node:test can drive the exact logic used by index.ts.
 
-import { normalizePlatformOrigin } from './pure.mjs'
+import { isPlatformOrigin, normalizePlatformOrigin } from './pure.mjs'
 import { DEFAULT_URL } from './pages.mjs'
 
 /**
@@ -17,6 +17,20 @@ export function resolveStartupOrigin(envValue, configValue) {
 /** Main-frame load failure destination: error page once connected, else address page. */
 export function routeAfterLoadFailure(connected) {
   return connected ? '/error' : '/address'
+}
+
+/**
+ * True when a main-frame HTTP response is 5xx from the current platform origin.
+ * Sub-resources, other origins, local pages, 2xx/3xx/4xx and invalid URLs are ignored.
+ */
+export function shouldShowErrorPage(statusCode, resourceType, url, currentOrigin) {
+  return (
+    typeof statusCode === 'number' &&
+    statusCode >= 500 &&
+    resourceType === 'mainFrame' &&
+    Boolean(currentOrigin) &&
+    isPlatformOrigin(url, currentOrigin)
+  )
 }
 
 /**

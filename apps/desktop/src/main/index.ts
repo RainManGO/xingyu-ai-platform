@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, protocol } from 'electron'
+import { app, BrowserWindow, ipcMain, protocol, session } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -6,7 +6,12 @@ import { applySecurityBaseline, loadLocalPage, openExternal } from './security.j
 import { getWindowBounds, saveWindowBounds } from './windows.js'
 import { DEFAULT_URL, LOCAL_ORIGIN, LOCAL_SCHEME, localPageHtml } from './pages.mjs'
 import { isPlatformOrigin, shouldTakeSingleInstanceLock } from './pure.mjs'
-import { resolveLocalRoute, resolveStartupOrigin, routeAfterLoadFailure } from './state.mjs'
+import {
+  resolveLocalRoute,
+  resolveStartupOrigin,
+  routeAfterLoadFailure,
+  shouldShowErrorPage,
+} from './state.mjs'
 
 // Built main lives at apps/desktop/out/main/ → 4 levels up reaches the workspace root.
 const iconPath = fileURLToPath(new URL('../../../../assets/brand/desktop-512.png', import.meta.url))
@@ -98,6 +103,18 @@ function createWindow(): void {
     // Certificate errors (-200..-219) are handled by the certificate-error page.
     const isCertError = code <= -200 && code >= -219
     if (isMainFrame && code !== -3 && !isCertError) showLoadFailure()
+  })
+
+  // HTTP 5xx main-frame response from the current platform origin → /error page.
+  // Only one onCompleted listener exists per session: the single-window shell
+  // registers here (recreating the window replaces the previous listener) and
+  // skips closed/other windows via webContentsId. Cert errors have no 5xx status,
+  // so they stay on /certificate-error; local page responses fail the origin check.
+  session.defaultSession.webRequest.onCompleted((details) => {
+    if (details.webContentsId !== wc.id || wc.isDestroyed()) return
+    if (!shouldShowErrorPage(details.statusCode, details.resourceType, details.url, currentOrigin)) return
+    if (wc.getURL().startsWith(`${LOCAL_ORIGIN}/error`)) return
+    loadLocalPage(wc, '/error')
   })
 
   // Intercept the JS-free local form routes (xingyu-local://local/connect?...).

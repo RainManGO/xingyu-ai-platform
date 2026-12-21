@@ -5,6 +5,7 @@ import {
   resolveLocalRoute,
   resolveStartupOrigin,
   routeAfterLoadFailure,
+  shouldShowErrorPage,
 } from '../src/main/state.mjs'
 
 const A = 'http://localhost:8080'
@@ -93,4 +94,44 @@ test('/address link (and unknown local paths): prefill current origin or default
     prefill: DEFAULT_URL,
   })
   assert.deepEqual(resolveLocalRoute('/other', new URLSearchParams(), A), { action: 'address', prefill: A })
+})
+
+test('shouldShowErrorPage: main-frame 5xx from the current platform origin → true', () => {
+  for (const code of [500, 502, 503, 599]) {
+    assert.equal(shouldShowErrorPage(code, 'mainFrame', `${A}/dev/sessions/1`, A), true)
+    assert.equal(shouldShowErrorPage(code, 'mainFrame', `${B}/`, B), true)
+  }
+})
+
+test('shouldShowErrorPage: 2xx/3xx/4xx statuses → false', () => {
+  for (const code of [200, 204, 302, 400, 401, 403, 404, 499]) {
+    assert.equal(shouldShowErrorPage(code, 'mainFrame', `${A}/`, A), false)
+  }
+})
+
+test('shouldShowErrorPage: other origin or local page → false', () => {
+  assert.equal(shouldShowErrorPage(503, 'mainFrame', 'https://other.example.com/', A), false)
+  assert.equal(shouldShowErrorPage(503, 'mainFrame', 'http://localhost:8081/', A), false)
+  assert.equal(shouldShowErrorPage(503, 'mainFrame', 'xingyu-local://local/error', A), false)
+})
+
+test('shouldShowErrorPage: non-mainFrame resources → false', () => {
+  for (const type of ['image', 'script', 'stylesheet', 'xhr', 'fetch', 'subFrame', 'other']) {
+    assert.equal(shouldShowErrorPage(500, type, `${A}/app.js`, A), false)
+  }
+})
+
+test('shouldShowErrorPage: null/empty currentOrigin → false', () => {
+  assert.equal(shouldShowErrorPage(500, 'mainFrame', `${A}/`, null), false)
+  assert.equal(shouldShowErrorPage(500, 'mainFrame', `${A}/`, ''), false)
+  assert.equal(shouldShowErrorPage(500, 'mainFrame', `${A}/`, undefined), false)
+})
+
+test('shouldShowErrorPage: invalid URL or status does not throw and returns false', () => {
+  assert.equal(shouldShowErrorPage(500, 'mainFrame', 'not a url', A), false)
+  assert.equal(shouldShowErrorPage(500, 'mainFrame', '', A), false)
+  assert.equal(shouldShowErrorPage(500, 'mainFrame', null, A), false)
+  assert.equal(shouldShowErrorPage(0, 'mainFrame', `${A}/`, A), false)
+  assert.equal(shouldShowErrorPage(-3, 'mainFrame', `${A}/`, A), false)
+  assert.equal(shouldShowErrorPage(undefined, 'mainFrame', `${A}/`, A), false)
 })
