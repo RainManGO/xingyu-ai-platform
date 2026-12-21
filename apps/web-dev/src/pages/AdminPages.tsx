@@ -1,16 +1,75 @@
 import * as React from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Table } from '@xingyu/ui';
+import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Table, type TableColumn } from '@xingyu/ui';
 import type { DevSession, Page } from '@xingyu/api-types';
-import { apiFetch, ApiError } from '../api/client';
+import { apiFetch } from '../api/client';
 import { PagePlaceholder } from './Placeholder';
+
+/** 只读列表卡片：Card + 筛选 + Table（空/加载/失败态）；管理页不含任何编辑入口。 */
+function ReadOnlyTableCard<T extends object>({
+  title,
+  columns,
+  rows,
+  emptyText,
+  filterPlaceholder = '筛选…',
+  load,
+}: {
+  title: string;
+  columns: Array<TableColumn<T>>;
+  rows: readonly T[];
+  emptyText: string;
+  filterPlaceholder?: string;
+  /** 接口就绪后传入；未就绪时仅用 rows（空数组）展示占位空态。 */
+  load?: () => Promise<readonly T[]>;
+}) {
+  const [filter, setFilter] = React.useState('');
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [data, setData] = React.useState<readonly T[]>(rows);
+  React.useEffect(() => {
+    if (!load) { setData(rows); return; }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    load()
+      .then((r) => { if (active) setData(r); })
+      .catch(() => { if (active) setError('加载失败'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [load, rows]);
+  const visible = filter.trim()
+    ? data.filter((row) => Object.values(row as Record<string, unknown>).some((v) => String(v ?? '').toLowerCase().includes(filter.trim().toLowerCase())))
+    : data;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <input
+          aria-label={`${title}筛选`}
+          className="w-full max-w-xs rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder={filterPlaceholder}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+        {error ? (
+          <Alert tone="danger" title={error}>请稍后重试，或调整筛选条件。</Alert>
+        ) : (
+          <Table columns={columns} rows={visible} loading={loading} emptyText={filter ? '没有匹配的记录' : emptyText} />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 /** /dev/apps —— 应用列表只读（部署历史 / 日志 / 回滚 / 下线 / manifest 占位见 AppDetailPage）。 */
 export function AppsPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">应用管理</h1>
-      <Table
+      <ReadOnlyTableCard
+        title="应用列表（只读）"
         columns={[
           { key: 'name', header: '应用名' },
           { key: 'key', header: '应用 Key' },
@@ -71,7 +130,8 @@ export function AdminCapabilitiesPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">能力管理</h1>
-      <Table
+      <ReadOnlyTableCard
+        title="能力列表（只读）"
         columns={[{ key: 'key', header: '能力 Key' }, { key: 'name', header: '名称' }, { key: 'type', header: '类型' }, { key: 'permissionCode', header: '权限码' }]}
         rows={[]}
         emptyText="暂无能力"
@@ -84,36 +144,28 @@ export function AdminAuditPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">审计查询</h1>
-      <Table
+      <ReadOnlyTableCard
+        title="审计记录（只读）"
         columns={[{ key: 'createdAt', header: '时间' }, { key: 'actor', header: '操作人' }, { key: 'eventType', header: '事件' }, { key: 'summary', header: '摘要' }]}
         rows={[]}
         emptyText="暂无审计记录"
+        filterPlaceholder="按时间 / 操作人 / 事件筛选"
       />
       <Alert tone="info">后端端点待补：GET /api/v1/admin/audit-events（?actorId=&amp;eventType=&amp;limit=&amp;cursor=，响应建议 Page&lt;AdminAuditEvent&gt;，字段按 C8 audit_events）。</Alert>
     </div>
   );
 }
 export function AdminSessionsPage() {
-  const [sessions, setSessions] = React.useState<DevSession[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    let mounted = true;
-    apiFetch<Page<DevSession>>('/api/v1/dev/sessions')
-      .then((r) => { if (mounted) setSessions(r.items); })
-      .catch((err: unknown) => {
-        if (mounted) setError(err instanceof ApiError ? err.message : '会话列表加载失败，请稍后重试');
-      })
-      .finally(() => { if (mounted) setLoading(false); });
-    return () => { mounted = false; };
+  const load = React.useCallback(async () => {
+    const r = await apiFetch<Page<DevSession>>('/api/v1/dev/sessions');
+    return r.items;
   }, []);
 
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">AI 开发会话列表</h1>
-      {error && <Alert tone="danger" title={error} />}
-      <Table<DevSession>
+      <ReadOnlyTableCard
+        title="开发会话（只读）"
         columns={[
           { key: 'title', header: '标题', render: (row) => (
             <Link className="rounded text-primary underline-offset-4 hover:underline" to={`/sessions/${row.id}`}>
@@ -123,25 +175,25 @@ export function AdminSessionsPage() {
           { key: 'state', header: '状态' },
           { key: 'updatedAt', header: '更新时间' },
         ]}
-        rows={sessions}
-        loading={loading}
+        rows={[]}
+        load={load}
         emptyText="暂无开发会话"
       />
     </div>
   );
 }
-
 /** /dev/admin/todos —— 只做跳转与改派（改派为 API 调用占位）。 */
 export function AdminTodosPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">待确认待办</h1>
-      <Table
+      <ReadOnlyTableCard
+        title="待确认待办（只读）"
         columns={[{ key: 'title', header: '待办' }, { key: 'status', header: '状态' }, { key: 'action', header: '操作' }]}
         rows={[]}
         emptyText="暂无待确认待办"
       />
-      <Alert tone="warning" title="后端端点待补">GET /api/v1/admin/todos（Page&lt;AdminTodo&gt;，字段按 C8 todo_tasks）；改派写接口待补；Gate 待确认项可直达 /dev/sessions/:id。</Alert>
+      <Alert tone="info" title="改派">改派为 API 调用占位；Gate 待确认项可直达 /dev/sessions/:id。</Alert>
     </div>
   );
 }
@@ -156,12 +208,13 @@ export function AdminFilesPage() {
         <Button variant="outline" size="sm" disabled title="待文件接口就绪">重命名</Button>
         <Button variant="outline" size="sm" disabled title="待文件接口就绪">归档</Button>
       </div>
-      <Table
+      <ReadOnlyTableCard
+        title="文件列表（只读）"
         columns={[{ key: 'name', header: '文件名' }, { key: 'size', header: '大小' }, { key: 'updatedAt', header: '更新时间' }]}
         rows={[]}
         emptyText="暂无文件"
       />
-      <Alert tone="warning" title="后端端点待补">现有 GET /api/v1/files 需 refType+refId（C8 file_objects 按对象归属），无「全量文件列表」端点；建议后羿补 GET /api/v1/admin/files（Page&lt;FileObject&gt;，?refType=&amp;refId=）后再接入只读列表，上传/重命名/归档写动作不在本只读页范围。</Alert>
+      <Alert tone="warning" title="仅占位">管理动作待文件接口与权限码就绪后接入。</Alert>
     </div>
   );
 }

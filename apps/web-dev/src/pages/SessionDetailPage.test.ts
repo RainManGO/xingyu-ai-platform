@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { stageView } from './SessionDetailPage';
+
+describe('会话详情 G1→G5 阶段条可点性', () => {
+  it('当前阶段为 G3（index 2）：G1/G2 已完成可点，G3 当前不可点，G4/G5 未开始不可点', () => {
+    expect(stageView(2, 0)).toEqual({ done: true, current: false, clickable: true });
+    expect(stageView(2, 1)).toEqual({ done: true, current: false, clickable: true });
+    expect(stageView(2, 2)).toEqual({ done: false, current: true, clickable: false });
+    expect(stageView(2, 3)).toEqual({ done: false, current: false, clickable: false });
+    expect(stageView(2, 4)).toEqual({ done: false, current: false, clickable: false });
+  });
+
+  it('G1 阶段（index 0）：无已完成，当前不可点', () => {
+    expect(stageView(0, 0)).toEqual({ done: false, current: true, clickable: false });
+    expect(stageView(0, 1).clickable).toBe(false);
+  });
+
+  it('全部完成（currentStage = 5）：五步全部已完成可点', () => {
+    for (let i = 0; i < 5; i++) {
+      expect(stageView(5, i).clickable).toBe(true);
+      expect(stageView(5, i).done).toBe(true);
+    }
+  });
+});

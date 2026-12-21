@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
-import { Alert, Badge, Button, Card, Skeleton } from '@xingyu/ui';
+import { Alert, Badge, Button, Card, Skeleton, cn } from '@xingyu/ui';
 import type { DevSessionDetail } from '@xingyu/api-types';
 import { apiFetch } from '../api/client';
 
@@ -76,6 +76,11 @@ function stageIndexOf(state: string): number {
   return index >= 0 ? index : 0;
 }
 
+/** 阶段条单步状态：已完成可点看历史；当前/未开始不可点。 */
+export function stageView(currentStage: number, i: number): { done: boolean; current: boolean; clickable: boolean } {
+  return { done: i < currentStage, current: i === currentStage, clickable: i < currentStage };
+}
+
 interface SessionData {
   state: string;
   allowedActions: string[];
@@ -137,25 +142,69 @@ export function SessionDetailPage() {
         </Alert>
       )}
 
-      <nav className="flex flex-wrap gap-2" aria-label="阶段导航">
-        {STAGES.map((stage, i) => (
-          <Button
-            key={stage.gate}
-            size="sm"
-            variant={i === activeStage ? 'default' : 'outline'}
-            aria-current={i === activeStage ? 'step' : undefined}
-            onClick={() => setActiveStage(i)}
-          >
-            {stage.label}
-            {i === currentStage ? '（当前）' : i < currentStage ? ' ✓' : ''}
-          </Button>
-        ))}
+      <nav className="flex flex-wrap items-center" aria-label="阶段导航">
+        {STAGES.map((stage, i) => {
+          const { done, current, clickable } = stageView(currentStage, i);
+          const dot = done ? (
+            <span aria-hidden="true">✓</span>
+          ) : (
+            <span aria-hidden="true">{i + 1}</span>
+          );
+          const label = (
+            <>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium',
+                  done && 'border-primary bg-primary text-primary-foreground',
+                  current && 'border-primary text-foreground',
+                  !done && !current && 'border-border text-muted-foreground',
+                )}
+              >
+                {dot}
+              </span>
+              <span className={cn('text-sm', current ? 'font-semibold' : '', !done && !current ? 'text-muted-foreground' : '')}>
+                {stage.label}
+              </span>
+              {current && <span className="text-xs text-muted-foreground">（当前）</span>}
+            </>
+          );
+          return (
+            <React.Fragment key={stage.gate}>
+              <button
+                type="button"
+                disabled={!clickable}
+                aria-current={current ? 'step' : undefined}
+                title={done ? '查看历史版本（只读）' : current ? '当前阶段' : '未开始'}
+                onClick={clickable ? () => setActiveStage(i) : undefined}
+                className={cn(
+                  'flex items-center gap-2 rounded-sm px-1 py-1 text-left',
+                  clickable && 'cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  !clickable && 'cursor-default',
+                )}
+              >
+                {label}
+              </button>
+              {i < STAGES.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className={cn('mx-2 h-px w-6 shrink-0', i < currentStage ? 'bg-primary' : 'bg-border')}
+                />
+              )}
+            </React.Fragment>
+          );
+        })}
       </nav>
 
       <Card className="space-y-3 p-6">
         <div className="flex items-center gap-2">
           <h2 className="text-base font-semibold">{viewing.label} · {artifact.title}</h2>
-          {activeStage !== currentStage && <Badge tone="neutral">历史版本（只读）</Badge>}
+          {activeStage !== currentStage && (
+            <>
+              <Badge tone="neutral">历史版本（只读）</Badge>
+              <Button variant="ghost" size="sm" onClick={() => setActiveStage(currentStage)}>返回当前阶段</Button>
+            </>
+          )}
         </div>
         <p className="text-sm text-muted-foreground">{artifact.summary}</p>
         <ul className="list-disc space-y-1 pl-5 text-sm">

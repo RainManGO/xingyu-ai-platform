@@ -35,6 +35,14 @@ function isSafeRoute(route?: string): boolean {
   return typeof route === 'string' && route.startsWith('/') && !route.startsWith('//') && !route.includes('\\');
 }
 
+/** 路由失败 → 展示文案与色调；429 走 warning，其余 danger 且只用通用文案（不暴露后端细节）。 */
+export function routeErrorOf(err: unknown): { text: string; tone: 'warning' | 'danger' } {
+  if (err instanceof ApiError && err.code === 'rate_limited') {
+    return { text: '操作太快，请稍后再试', tone: 'warning' };
+  }
+  return { text: '服务暂不可用，请稍后重试', tone: 'danger' };
+}
+
 /** 门户首页：⌘K 命令框 + 五态结果 + 授权菜单兜底 + D-C 切换入口。 */
 export function PortalHome() {
   const { permissions } = useAuth();
@@ -44,10 +52,11 @@ export function PortalHome() {
   const [query, setQuery] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [result, setResult] = React.useState<PortalRouteResult | null>(null);
-  const [routeError, setRouteError] = React.useState<string | null>(null);
+  const [routeError, setRouteError] = React.useState<{ text: string; tone: 'warning' | 'danger' } | null>(null);
   const [success, setSuccess] = React.useState<string | null>(null);
   const [menu, setMenu] = React.useState<PortalMenuItem[]>(mock ? MOCK_MENU : []);
   const [commandOpen, setCommandOpen] = React.useState(false);
+  const routeAbortRef = React.useRef<AbortController | null>(null);
 
   // 授权菜单兜底（真实接口失败不阻塞命令框）。
   React.useEffect(() => {
@@ -72,6 +81,10 @@ export function PortalHome() {
         return;
       }
       if (e.key === 'Escape') {
+        // Esc 取消正在理解的路由请求（保留确认弹窗，避免误触取消副作用）。
+        routeAbortRef.current?.abort();
+        routeAbortRef.current = null;
+        setLoading(false);
         setCommandOpen(false);
         setResult((prev) => (prev?.type === 'confirm_action' ? prev : null));
         setRouteError(null);
@@ -94,6 +107,9 @@ export function PortalHome() {
     const q = text.trim();
     if (!q || loading) return;
     const useMock = mockOverride ?? mock;
+    routeAbortRef.current?.abort();
+    const controller = new AbortController();
+    routeAbortRef.current = controller;
     setQuery(q);
     setLoading(true);
     setRouteError(null);
@@ -105,12 +121,14 @@ export function PortalHome() {
         : await apiFetch<PortalRouteResult>('/api/v1/portal/route', {
             method: 'POST',
             body: JSON.stringify({ utterance: q } satisfies PortalRouteRequest),
+            signal: controller.signal,
           });
-      setResult(res);
+      if (!controller.signal.aborted) setResult(res);
     } catch (err) {
-      setRouteError(err instanceof ApiError ? err.message : '服务暂不可用，请稍后重试');
+      if (controller.signal.aborted) return; // Esc 取消：无提示、无副作用
+      setRouteError(routeErrorOf(err));
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }
 
@@ -181,7 +199,7 @@ export function PortalHome() {
         <p role="status" aria-busy="true" className="text-sm text-muted-foreground">正在理解…</p>
       )}
 
-      {routeError && <Alert tone="danger" title="操作失败">{routeError}</Alert>}
+      {routeError && <Alert tone={routeError.tone} title={routeError.tone === 'warning' ? '请求过于频繁' : '操作失败'}>{routeError.text}</Alert>}
 
       {success && <Alert tone="success" title={success} />}
 
@@ -375,10 +393,9 @@ function ConfirmDialog({
         aria-labelledby="confirm-dialog-title"
         className="w-full max-w-md space-y-4 rounded-lg border bg-card p-6 shadow-lg"
       >
-        <h2 id="confirm-dialog-title" className="text-base font-semibold">
-          {confirmation.capabilityName ?? confirmation.capabilityKey}
-        </h2>
+        <h2 id="confirm-dialog-title" className="text-base font-semibold">确认执行</h2>
         <div className="space-y-1 text-sm">
+          <p className="font-medium">{confirmation.capabilityName ?? confirmation.capabilityKey}</p>
           <p className="text-muted-foreground">参数摘要</p>
           <p>{confirmation.summary ?? JSON.stringify(confirmation.params ?? {}, null, 2)}</p>
         </div>
@@ -395,7 +412,7 @@ function ConfirmDialog({
           />
         </label>
         <p className="text-xs text-muted-foreground">
-          有效期 5 分钟内有效（剩余 {minutes}:{seconds}）
+          确认单 5 分钟内有效（剩余 {minutes}:{seconds}）
         </p>
         {expired && <Alert tone="danger" title="确认已过期，请重新发起" />}
         {error && <Alert tone="danger">{error}</Alert>}

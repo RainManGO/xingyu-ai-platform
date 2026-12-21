@@ -209,15 +209,15 @@ function readFromData(data: unknown, key: string): unknown {
   return undefined;
 }
 
-/** W1-04 §3.2 / §7.4 页面级错误文案（覆盖通用错误码文案）。 */
+/** W1-04 §3.2 / §7.4 页面级错误文案（原因 + 下一步；不暴露后端原始 message）。 */
 const PAGE_ERROR_TEXT: Record<string, string> = {
-  forbidden: '无权限查看',
-  not_found: '不存在或无权访问',
-  app_unavailable: '应用暂不可用',
+  forbidden: '无权限查看，请申请权限后重试',
+  not_found: '不存在或无权访问，请核对链接后重试',
+  app_unavailable: '应用暂不可用，请稍后重试',
 };
 
 function errorText(error: NonNullable<RenderContext['error']>): string {
-  return PAGE_ERROR_TEXT[error.code] ?? ERROR_MESSAGES[error.code] ?? error.message ?? '加载失败';
+  return PAGE_ERROR_TEXT[error.code] ?? ERROR_MESSAGES[error.code] ?? '加载失败，请稍后重试';
 }
 
 function rowsOf(data: unknown): Record<string, unknown>[] {
@@ -673,8 +673,12 @@ function PagedTable({
   const [page, setPage] = React.useState(0);
   const rowActions = (block.rowActions ?? []).filter((a) => shouldRenderAction(a, ctx, spec));
   const columns = [
-    ...block.columns.map((col) => ({ key: col.field, header: col.label ?? fieldDef(spec, col.field)?.label ?? col.field })),
-    ...(rowActions.length ? [{ key: '__actions', header: '操作' }] : []),
+    ...block.columns.map((col) => ({
+      key: col.field,
+      header: col.label ?? fieldDef(spec, col.field)?.label ?? col.field,
+      align: col.format === 'money' ? ('right' as const) : undefined,
+    })),
+    ...(rowActions.length ? [{ key: '__actions', header: '操作', align: undefined }] : []),
   ];
   const allRows = rowsOf(ctx.data).map((row) => {
     const mapped: Record<string, React.ReactNode> = {};
@@ -710,6 +714,7 @@ function PagedTable({
         columns={columns.map((col) => ({
           key: col.key,
           header: col.header,
+          align: col.align,
           render: (row: Record<string, React.ReactNode>) => row[col.key] ?? '—',
         }))}
         rows={visibleRows}
@@ -730,6 +735,7 @@ function renderTable(block: Extract<Block, { type: 'table' }>, ctx: RenderContex
   const columns = block.columns.map((col) => ({
     key: col.field,
     header: col.label ?? fieldDef(spec, col.field)?.label ?? col.field,
+    align: col.format === 'money' ? ('right' as const) : undefined,
   }));
   if (ctx.loading) {
     return (
