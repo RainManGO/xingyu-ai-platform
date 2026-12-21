@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useParams } from 'react-router-dom';
 import { Alert, Badge, Button, Card, Skeleton, cn } from '@xingyu/ui';
 import type { DevSessionDetail } from '@xingyu/api-types';
-import { apiFetch } from '../api/client';
+import { apiFetch, ApiError } from '../api/client';
 
 /**
  * 会话详情：单页分阶段 G1→G5（不采用多 tab）。按 state 展示当前产物 + allowedActions，
@@ -86,32 +86,57 @@ interface SessionData {
   allowedActions: string[];
 }
 
+/** 显式 MOCK 标记：仅当 VITE_SESSION_MOCK=true 时启用，真实字段未就绪时展示占位；默认关闭。 */
+const FORCE_MOCK = import.meta.env.VITE_SESSION_MOCK === 'true';
+
+/** 会话详情加载错误分类：404 → 会话不存在；其它 → 错误态文案（不静默回退 MOCK）。 */
+export function sessionLoadErrorOf(err: unknown): { notFound: boolean; message: string } {
+  if (err instanceof ApiError && err.code === 'not_found') {
+    return { notFound: true, message: '会话不存在' };
+  }
+  return { notFound: false, message: err instanceof ApiError ? err.message : '会话详情加载失败，请稍后重试' };
+}
+
 export function SessionDetailPage() {
   const { id } = useParams();
   const [session, setSession] = React.useState<SessionData | null>(null);
   const [usingMock, setUsingMock] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [notFound, setNotFound] = React.useState(false);
   const [activeStage, setActiveStage] = React.useState(0);
 
   React.useEffect(() => {
     let mounted = true;
     setSession(null);
+    setLoadError(null);
+    setNotFound(false);
+    if (FORCE_MOCK) {
+      setSession({ state: MOCK_STATE, allowedActions: MOCK_STATE_ACTIONS[MOCK_STATE] });
+      setActiveStage(stageIndexOf(MOCK_STATE));
+      setUsingMock(true);
+      return () => { mounted = false; };
+    }
     apiFetch<DevSessionDetail>(`/api/v1/dev/sessions/${id}`)
       .then((r) => {
         if (!mounted) return;
-        const state = r.state ?? MOCK_STATE;
-        setSession({ state, allowedActions: r.allowedActions ?? MOCK_STATE_ACTIONS[state] ?? [] });
-        setActiveStage(stageIndexOf(state));
+        setSession({ state: r.state, allowedActions: r.allowedActions ?? [] });
+        setActiveStage(stageIndexOf(r.state));
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (!mounted) return;
-        // MOCK: 接口未就绪时展示演示状态，不阻塞页面。
-        setSession({ state: MOCK_STATE, allowedActions: MOCK_STATE_ACTIONS[MOCK_STATE] });
-        setActiveStage(stageIndexOf(MOCK_STATE));
-        setUsingMock(true);
+        const result = sessionLoadErrorOf(err);
+        if (result.notFound) setNotFound(true);
+        else setLoadError(result.message);
       });
     return () => { mounted = false; };
   }, [id]);
 
+  if (notFound) {
+    return <Alert tone="warning" title="会话不存在">该会话不存在或无权访问，请返回工作台刷新列表。</Alert>;
+  }
+  if (loadError) {
+    return <Alert tone="danger" title={loadError}>请稍后重试。</Alert>;
+  }
   if (!session) {
     return (
       <div className="space-y-3" aria-busy="true">
@@ -138,7 +163,7 @@ export function SessionDetailPage() {
 
       {usingMock && (
         <Alert tone="warning" title="演示数据">
-          会话接口未就绪，当前展示为 MOCK 占位数据；接口就绪后自动切换为真实 state / allowedActions。
+          当前以 VITE_SESSION_MOCK=true 展示 MOCK 占位数据（state / allowedActions 非真实）；关闭该开关后走真实 GET /api/v1/dev/sessions/:id。
         </Alert>
       )}
 

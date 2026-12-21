@@ -211,6 +211,13 @@ export interface AdminDeployment {
   createdAt: string;
 }
 
+/** GET /api/v1/app-deployments/:id（契约 §7.11；/apps/:key/deployments/:id/logs 仅后端兼容别名）。 */
+export interface DeploymentLogs {
+  deploymentId: string;
+  items: string[];
+  truncated: boolean;
+}
+
 /** todo_tasks（C8 §2.6）。 */
 export interface AdminTodo {
   id: string;
