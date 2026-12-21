@@ -22,7 +22,7 @@
 | F7 管理后台只读最小页（应用 / 部署日志 / 能力 / 审计 / 会话 / 文件管理） | `user-guide.md` §3.3–3.4 | `acceptance` UI-06、NFR-04 | `copy-guide.md` §5 空态 | `demo-data.md` §2.4 | ADR-01 / 09 | 🟡 | 各只读页的筛选项 / 列名（审计事件中文名映射）待补 |
 | 桌面端 D-1 / D-2（Electron 壳、地址页、错误页） | `user-guide.md` §3.5；`deploy.md` §10 | `acceptance` DESK-01..10 | `copy-guide.md` §5 桌面端错误 | — | ADR-12、C6 | 🟡 | 安装说明（未签名包首次打开步骤）待 W4 前补 `deploy.md` / `user-guide` |
 | OS1–OS8 公开文档（README / user-guide / architecture-overview / contributor-guide / deploy / faq / demo-data） | 全部 | — | — | `demo-data.md` §7 | — | ✅ | `demo-data.md` §7 核对清单 8 项待 W1-22 落库后回填 |
-| 示例业务出差申请单（F2） | `user-guide.md` §2.3 | `acceptance` TRIP-01..06 | `copy-guide.md` §3 字段级 | `demo-data.md` §2.4 | C3 `examples/module-spec-trip.json`、W1-04 | ✅ | — |
+| 示例业务出差申请单（F2） | `user-guide.md` §2.3 | `acceptance` TRIP-01..07（含 L-02 审批授权 TRIP-07） | `copy-guide.md` §3 字段级 | `demo-data.md` §2.4 | C3 `examples/module-spec-trip.json`、W1-04 | ✅ | — |
 
 ## 2. 缺口汇总（按优先级）
 

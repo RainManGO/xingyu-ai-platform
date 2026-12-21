@@ -1,6 +1,6 @@
 # 出差申请单端到端验收用例清单（W2 草案）
 
-> 状态：**W2 已审（PM 2026-12-21 按映射表复核无异议）· v0.2**，作为 **W3 / W4 门禁依据**（对应 PRD §8.1 门禁与开发详细文档 §9.9 / §9.10）。Q-01 / Q-02 口径已裁定（见 §17）。
+> 状态：**W2 已审（PM 2026-12-21 按映射表复核无异议）· v0.3**，作为 **W3 / W4 门禁依据**（对应 PRD §8.1 门禁与开发详细文档 §9.9 / §9.10）。Q-01 / Q-02 / Q-03（L-02 审批授权，方案 B）口径已裁定（见 §17）。
 > 依据：`docs/prd.md` v1.3 §5.3 / §5.4 / §1 端规划 / §9.4；`docs/development.md` §9.2–§9.10；契约 C1–C8（`docs/architecture/contracts/`）。口径冲突时以契约为准，发现的冲突列在 §17。
 > 出差申请单是 P1 验收整体平台的**示例 / 测试夹具**；本清单验收的是平台本体（生成、护栏、沙箱、部署、能力注册、门户、权限、审计）。
 
@@ -8,7 +8,7 @@
 
 - **沿用编号不重造**：`K01–K08`、`G01–G03`、`N01–N02`、`T01–T03`、`F01–F02`、`R01–R03`、`DESK-01..10` 直接引用 `docs/development.md` §9.2 / §9.4 / §9.5；本文只补其未编号的端到端 / 分组用例（`E2E / SEED / TRIP / DEV / GEN / SBX / DEP / PORTAL / GW / UI / NFR`）。
 - **执行前置**：每次执行关键用例前 `demo:reset`（`pnpm demo:reset`，种子见 [`demo-data.md`](demo-data.md)）；测试库独立 schema 或事务回滚，不污染种子。
-- **账号简称**：`admin`（platform_admin）/ `employee`（申请人）/ `approver`（审批人）。
+- **账号简称**：`admin`（platform_admin）/ `employee`（申请人）/ `approver`（审批人）；`approver2` 为 e2e 测试夹具账号（部门 A、`approver` 角色，按 Q-02 裁定不进 demo 账号列表，用于 TRIP-07 与并发审批用例）。
 - **优先级**：`P0` = 门禁必过 / 越权或安全类（一律 P0）；`P1` = P1 验收必过；`P2` = 记录基线或后续迭代。
 - **结果记录**：用例 ID、执行时间、commit、环境（参考机 4C/8GB/40GB SSD）、结果（pass/fail/blocked）、证据（报告 / 日志 / 截图 / 审计查询）、缺陷号（关联用例 ID 回归）。
 - **缺陷分级与 SLA**：按 `docs/development.md` §9.6 正式口径（P0 当天修或触发再砍清单；P1 W3/W4 门禁前修；P2 本周迭代内；P3 W5–W6 缓冲）。
@@ -19,7 +19,7 @@
 |---|---|---|---|---|---|---|
 | A 端到端主链路 | `E2E` | 全链路走通、降级链路、W3 最小链路 | 4 | W3-4 / W4-1 | L8 | 盾山 / 全体 |
 | B 种子与权限矩阵 | `SEED` | 24 权限码 / 5 角色 / 表数口径 / 撤权即时 | 4 | W3-2 | L2 | 盾山 / 后羿 |
-| C 出差申请业务规则 | `TRIP` | commentRequired、ownerOnly、数据范围、审计链、字段校验 | 6 | W4-1 | L3 | 盾山 / 后羿 |
+| C 出差申请业务规则 | `TRIP` | commentRequired、ownerOnly、数据范围、审批授权（L-02）、审计链、字段校验 | 7 | W4-1 | L3 | 盾山 / 后羿 |
 | D AI 开发链路与护栏 | `DEV` | G1–G4、冻结、驳回、缺项、改派、超时、旧报告作废 | 10 | W4-1 / W4-2 | L3 | 盾山 / 后羿 / 鲁班 |
 | E 生成与制品 | `GEN` | F20 零 LLM、artifact-validator、迁移加法、templateVersion | 5 | W3-3 | L1 / L2 | 后羿 / 盾山 |
 | F 沙箱测试与报告 | `SBX` | 关键用例、skipped、重算、9 原因、优先级、隔离清单、fail closed | 9 | W3-6 / W4-3 | L4 | 盾山 / 后羿 |
@@ -31,7 +31,7 @@
 | L 附件 / 通知 / 待办 / 文件 | `N/T/F/R` | §9.4 既有编号（引用） | 10（引用） | W3-2 / W4-5 | L2 / L3 | 盾山 / 后羿 |
 | M 非功能 | `NFR` | 性能、备份恢复、隐私合规 | 4 | 实测 / 演练 | 压测 / 手动 | 盾山 / 后羿 |
 
-> 合计：新增 **70 条**（E2E 4 + SEED 4 + TRIP 6 + DEV 10 + GEN 5 + SBX 9 + DEP 8 + PORTAL 11 + GW 2 + UI 7 + NFR 4）+ 引用既有 **31 条**（K01–K08、G01–G03、N01–N02、T01–T03、F01–F02、R01–R03、DESK-01..10）。
+> 合计：新增 **71 条**（E2E 4 + SEED 4 + TRIP 7 + DEV 10 + GEN 5 + SBX 9 + DEP 8 + PORTAL 11 + GW 2 + UI 7 + NFR 4）+ 引用既有 **31 条**（K01–K08、G01–G03、N01–N02、T01–T03、F01–F02、R01–R03、DESK-01..10）。
 
 ## 2. A · 端到端主链路
 
@@ -59,10 +59,11 @@
 |---|---|---|---|---|---|
 | TRIP-01 | P0 | 审批意见 commentRequired | `approver` 对 PENDING 单：① approve 不带 `approvalComment`；② reject 不带 `approvalComment`；③ reject 带意见；④ approve 带意见 | ① 200 → APPROVED；② 422 `validation_failed` + `errors[].field=approvalComment`；③ 200 → REJECTED 且意见落库；④ 200 且意见落库 | E3、E4、C3 `commentRequired` |
 | TRIP-02 | P0 | 撤回 ownerOnly | `employee` 撤回自己的 PENDING 单 → WITHDRAWN；`employee` 对他人的 PENDING 单调 cancel；`approver` 调 cancel | 本人：200 → WITHDRAWN；他人：404 或 0 行（不泄露存在性）；无 `trip.request.cancel` / 非 owner：403 / 404 | C3 `ownerOnly`、PRD §5.2 |
-| TRIP-03 | P0 | 数据范围一致 | 分别用 `employee` / `approver` / `admin` 查列表与详情：① applicant 自己的；② 他部门申请；③ 本部门 / 被指派待审批；④ 自己已处理 | 申请人仅见自己的；审批人见本部门 / 被指派待审批 + 自己已处理；`admin`（`read_all`）见全部；范围外详情 404、列表 0 行（K03 同口径） | PRD §5.2、C4 §4 |
+| TRIP-03 | P0 | 数据范围一致 | 分别用 `employee` / `approver` / `admin` 查列表与详情：① applicant 自己的；② 他部门申请；③ 本部门 / 被指派待审批；④ 自己已处理 | 申请人仅见自己的；审批人见本部门 / 被指派待审批 + 自己已处理；`admin`（`read_all`）见全部但只读（审批授权见 TRIP-07）；范围外详情 404、列表 0 行（K03 同口径） | PRD §5.2、§5.4；C4 §4 |
 | TRIP-04 | P0 | 审计链可追溯 | 门户审批成功后查 `audit_events` | 能串起 route → confirmation → execute：含 `action.execute`、`capabilityKey`、`params`（脱敏）、`confirmationId`、`actor_role`、`result`；每次写操作都有审计（审计完整率 100%） | PRD §5.3 审计、§9.4 |
 | TRIP-05 | P1 | 示例字段级校验 | POST 创建申请：`endDate < startDate`；`estimatedCost = -1` / 非数字 / 超 1,000,000；`title` > 100 字；`destination` 缺失；`reason` > 1000 字；`approvalComment` > 500 字 | 均 422 `validation_failed` + 字段级 `errors[]`（`field` / `code` / `message`），例：`endDate` `gte`「结束日期不能早于开始日期」；无副作用 | K08、C3 fields、PRD §5.4-6 |
-| TRIP-06 | P0 | 非法流转无副作用 | 对 APPROVED / REJECTED / WITHDRAWN 单再调 approve / reject / cancel；并发审批与撤回 | 状态类 409 `invalid_transition`，数据不变、无多余 audit；并发审批仅 1 成功、另 1 个 409 `conflict`；审批与撤回并发仅 1 成功 | K05、K06、PRD §5.3 状态机与并发 |
+| TRIP-06 | P0 | 非法流转无副作用 | 对 APPROVED / REJECTED / WITHDRAWN 单再调 approve / reject / cancel；两个审批人（`approver` + 夹具 `approver2`）并发审批同一 PENDING 单；审批与撤回并发 | 状态类 409 `invalid_transition`，数据不变、无多余 audit；并发审批仅 1 成功、另 1 个 409 `conflict`（授权见 TRIP-07）；审批与撤回并发仅 1 成功 | K05、K06、PRD §5.3 状态机与 §5.4 |
+| TRIP-07 | P0 | 审批授权规则（L-02 方案 B） | 用夹具 `approver2`（部门 A、`approver` 角色）与 `approver`、`admin` 分别对 PENDING 单直接调 approve / reject：① 部门 A、默认指派 `approver`（未指派 `approver2`）；② 部门 A、被指派 `approver2`；③ 部门 A、未指派 `admin`；④ `approver` 与 `approver2` 同时审批部门 A 同一单 | ① `approver2` 200 → APPROVED / REJECTED（同部门任一持 `trip.request.approve`/`reject` 审批人可审批本部门 PENDING 单）；② `approver2` 200；③ `admin` 被拒（403 `forbidden` 或 404 `not_found`，RLS update 0 行；`read_all` 只读、不跨部门审批）；④ 仅 1 个 200，另 1 个 409 `conflict`（PRD §5.4）；`approverUserId` 仅作默认指派 / 展示 | PRD §5.2、§5.4；PM 2026-12-21 裁定 L-02（方案 B）；C4 §4 |
 
 ## 5. D · AI 开发链路与护栏
 
@@ -205,13 +206,13 @@
 | 1 | 无权限（API 403；门户 denied 不泄露） | K02、PORTAL-07、UI-03 |
 | 2 | 非法状态流转 409 / 422 无副作用 | TRIP-06、K05 |
 | 3 | 不存在 / 另一部门 / 另一租户 → 404 或 0 行 | K03、K04、TRIP-03 |
-| 4 | 重复提交 / 连点 / 重复审批 → 幂等只成功一次 | K07、PORTAL-10 |
+| 4 | 重复提交 / 连点 / 重复审批 → 幂等只成功一次 | K07、PORTAL-10、TRIP-07 |
 | 5 | 会话过期 → 401 → 跳登录 + 提示 | K01、UI-07 |
 | 6 | 输入非法 → 422 字段级错误 | K08、TRIP-05 |
 | 7 | 提示注入 → 只当数据、不执行 | PORTAL-09 |
 | 8 | 模型超时 / 故障 → `degraded`，别名 / 菜单可完成 | PORTAL-08、E2E-03 |
 | 9 | 歧义输入 → clarify 2–3 候选 | PORTAL-06 |
-| 10 | 跨部门越权（连接复用 / 换 token 重放）→ 0 行 / 403 | K03、K04 |
+| 10 | 跨部门越权（连接复用 / 换 token 重放）→ 0 行 / 403 | K03、K04、TRIP-07③ |
 | 11 | 部署失败 → `failed`、日志可查、旧版继续、可重试 / 回滚 | DEP-04 |
 | 12 | 并发部署 → 互斥，不产生并行重复构建 | DEP-06 |
 | 13 | 部署中访问 → 旧版继续，不半新半旧 | DEP-07 |
@@ -258,9 +259,10 @@
 
 1. **Q-01（已裁定，PM 2026-12-21）**：仅含 `dev.*`、无业务权限的账号访问 `/portal/*`（含 `/portal/` 首页、`/portal/notifications|todos|files`）→ **NoAccess，不展示空壳**——以 PRD §5.3 为准；开发文档 §7.2.4 已同步修正为「`/portal/*` 需任一业务权限（同 D-C 的 `isBusinessPermission()`）；仅含 `dev.*` / 无业务权限的已登录用户访问 → 渲染 `NoAccess`」（2026-12-21 核对）；鲁班前端按此实现；D-C 开发端「进入门户」按业务权限显隐，一致。已写入 UI-03。
 2. **Q-02（已裁定，PM 2026-12-21）**：K03「B 部门审批人直连 A 部门申请」用现有 `admin`（部门 B、`read_all`、跨部门按 404 语义）覆盖，**不新增 demo 账号**；盾山 e2e 如需独立测试账号，放 `tests/e2e` 测试夹具 / 独立测试种子，不进 demo 账号列表。已同步 [`demo-data.md`](demo-data.md)。
-3. **未验证项（需实测）**：NFR-01 / NFR-02 所有数字、沙箱资源峰值（4C/8GB 参考机）、镜像大小 / 启动时间、桌面包体 / 内存、覆盖率基线——均「需实测」，不作承诺。
-4. **P1-M 不做（不进 P1 门禁）**：F8 门户反馈、方案 / 报告导出、行级评论 / 并排 diff、改派 UI、版本链 UI、完整文件管理页、任意历史版本回滚 UI、golden set 完整 e2e 矩阵 → P1.5（W7–W8）；`E2E-04` 第二模块零改平台为 P2 方向。
-5. **契约单测向量与 RLS 套件**（W3-1 / W3-2 的底层）由盾山 / 后羿维护在 `apps/api/test`，本文只引用不重复列条目。
+3. **Q-03（L-02 已裁定，PM 2026-12-21，方案 B）**：审批授权按「本部门任一持 `trip.request.approve`/`reject` 权限的审批人可审批本部门 PENDING 单，OR `approver_user_id` = 当前用户」；`approverUserId` 作默认指派 / 展示；`read_all` 仍只读（不跨部门审批）；并发两人审批同一单仅 1 成功、另 1 个 409 `conflict`（PRD §5.4）。已写入 TRIP-06 / TRIP-07；C4 §4 已由曹操同步（`trip_requests_update` 策略）；第二审批人 `approver2` 走 `tests/e2e` 夹具（Q-02）。
+4. **未验证项（需实测）**：NFR-01 / NFR-02 所有数字、沙箱资源峰值（4C/8GB 参考机）、镜像大小 / 启动时间、桌面包体 / 内存、覆盖率基线——均「需实测」，不作承诺。
+5. **P1-M 不做（不进 P1 门禁）**：F8 门户反馈、方案 / 报告导出、行级评论 / 并排 diff、改派 UI、版本链 UI、完整文件管理页、任意历史版本回滚 UI、golden set 完整 e2e 矩阵 → P1.5（W7–W8）；`E2E-04` 第二模块零改平台为 P2 方向。
+6. **契约单测向量与 RLS 套件**（W3-1 / W3-2 的底层）由盾山 / 后羿维护在 `apps/api/test`，本文只引用不重复列条目。
 
 ## 变更记录
 
@@ -268,3 +270,4 @@
 |---|---|---|
 | 2026-12-21 | W2 草案 v0.1 | 首版验收用例清单（E2E/SEED/TRIP/DEV/GEN/SBX/DEP/PORTAL/GW/UI/NFR 共 70 条新增 + 31 条引用），映射 E1–E21 与 PRD §5.4 27 条；待 PM 审 |
 | 2026-12-21 | v0.2（PM 已审） | PM 复核无异议；Q-01 / Q-02 已裁定并写入 UI-03 与 §17 |
+| 2026-12-21 | v0.3 | L-02 已裁定（PM 2026-12-21，方案 B）→ 新增 TRIP-07 审批授权规则（含 e2e 夹具 `approver2`）；TRIP-03 / TRIP-06 同步；新增 1 条，合计 70 → 71；§17 增 Q-03 |

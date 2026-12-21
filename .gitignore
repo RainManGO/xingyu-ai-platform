@@ -17,3 +17,6 @@ pnpm-debug.log*
 
 # Electron 图标源目录（icon.icns）需入库
 !apps/desktop/build/
+
+# 桌面端 electron-vite 构建产物
+apps/desktop/out/
