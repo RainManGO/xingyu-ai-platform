@@ -1,6 +1,6 @@
 # 部署与运维（deploy）
 
-> 状态：**W1 初版（2026-12-21 随 PR #165 合并 `a51f7c2` 与架构 v1.0.1 / C7-2026-12-21-01 同步；并入桌面端安装说明 G-7）**（开源交付文档 OS7）。依据 `docs/architecture.md` §5 / §12.4（v1.0.1）与 `docs/development.md` §2 / §10。仓内 `.env.example` 已落库（只列变量名）；`docker/compose.yml` 已扩为 7 服务（含 `sandbox-runner` / `deploy-runner`，未实跑），`scripts/` 部分已落库（`quickstart.sh` 待 W3）；未实测项以「需实测」标注。
+> 状态：**W1 初版（2026-12-21 随 PR #165 合并 `a51f7c2` 与架构 v1.0.1 / C7-2026-12-21-01 同步；并入桌面端安装说明 G-7；同步 W3 第二批 `5c873e4` 后端：compose api/migrate 非 root 用户与文件卷、runner R-1..R-3、OpenAPI 访问规则）**（开源交付文档 OS7）。依据 `docs/architecture.md` §5 / §12.4（v1.0.1）与 `docs/development.md` §2 / §10。仓内 `.env.example` 已落库（只列变量名）；`docker/compose.yml` 已扩为 7 服务（含 `sandbox-runner` / `deploy-runner`，未实跑），`scripts/` 部分已落库（`quickstart.sh` 待 W3）；未实测项以「需实测」标注。
 
 ## 1. 前提
 
@@ -20,15 +20,16 @@
 | 服务 | 职责 | 网络 / 卷 / 特权 |
 |---|---|---|
 | `caddy` | 托管 `web-dev/dist`（`/dev/*`）与 `web-portal/dist`（`/portal/*`、`/login*`）；反代 `/api/*`、`/app/*`、`/login*`、`/healthz`、`/readyz`；统一注入安全响应头（CSP 基线）；`/` → 302 `/login` | default；无特权；宿主 `8080:80`（HTTPS 可选 `443:443`） |
-| `api` | 平台 REST `/api/v1/*`；gateway 代理 `/app/:appKey/*`；会话 / CSRF；调用内部 tool | default + `xingyu-apps`；非 root；持 `DATABASE_URL`、`GATEWAY_MASTER_SECRET`、`SESSION_SECRET`、`LLM_*` |
+| `api` | 平台 REST `/api/v1/*`；gateway 代理 `/app/:appKey/*`；会话 / CSRF；调用内部 tool；门户五态 / 动作确认；管理只读端点；`GET /api/openapi.json` | default + `xingyu-apps`；非 root（`user: 1000:1000`）；挂 `xingyu-data:/data/files`（`FILE_DATA_DIR=/data/files`）；持 `DATABASE_URL`、`GATEWAY_MASTER_SECRET`、`SESSION_SECRET`、`LLM_*` |
 | `worker` | `node dist/worker.js`（W2 骨架）：outbox 定时扫描（默认 5s）、`dev.plan.generate` 消费占位（`stubPlanGenerate`）、非法 payload 审计 `dev.step.failed`；通知 / 待办 outbox 补偿、清理 / 对账、备份任务待 W2–W3 实装 | `xingyu-net`（default）；非 root（`user: 1000:1000`）；不挂 `docker.sock`；持 `DATABASE_URL`、`LLM_*`；无 `SESSION_SECRET` / `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL` |
-| `migrate` | 平台迁移（`prisma migrate deploy`）+ 角色 / 扩展初始化（`docker/init-db.sql`）；`restart: "no"` 一次性 | default；`MIGRATE_DATABASE_URL`；非 root |
+| `migrate` | 平台迁移（`prisma migrate deploy`，4 个迁移）+ 角色 / 扩展初始化（`docker/init-db.sql`）；`restart: "no"` 一次性 | default；`MIGRATE_DATABASE_URL`；非 root（`user: 1000:1000`） |
 | `deploy-runner` | 消费 `app.deploy`：物化、离线构建、迁移前备份、应用迁移、启动 / 健康检查 / 切换、回滚、下线、清理（`RUNNER_ROLE=deploy`） | `xingyu-apps` + default；挂 `/var/run/docker.sock`（已接受风险 D4）+ `xingyu-data:/data`；持 `MIGRATE_DATABASE_URL`；**不持有 `GATEWAY_MASTER_SECRET`** |
 | `sandbox-runner` | 消费 `dev.test.run`：一次性沙箱容器组（builder / app / test / 临时 PG）、限额、超时、清理、报告解析与判定（`RUNNER_ROLE=sandbox`） | default；挂 `/var/run/docker.sock`（D4）+ `xingyu-data:/data/sandbox`；不持 LLM key；非 root |
 | `postgres` | 平台表（`public`）+ 应用 schema（`app_<key>`）+ pg-boss schema；RLS | `pgdata` 卷；default + `xingyu-apps`；不发布宿主机端口 |
 
 - `xingyu-apps` 为 `internal: true` 内部网络：`api`、`deploy-runner`、`postgres`、各业务应用容器；业务应用容器**无宿主机端口**，只经网关 `/app/:appKey/*` 访问。
 - 沙箱每次测试另建 `--internal` 临时网络（无外网、无端口映射），builder 容器 `--network none`，跑完 `docker rm -f`。
+- **runner 容器加固（W3 第二批 R-1..R-3，`5c873e4`）**：docker run 必填 `--network`（仅 `none` 或 `xingyu-*`）、默认 `--user 1001:1001`；镜像白名单仅 `ghcr.io/<ORG>/xingyu-app-{builder|runtime|sandbox-test}:<tag>`（`ORG` 默认 `RainManGO`）与 `postgres:17`；`--pull never`；`FORBIDDEN_ENV_KEYS` 拒绝 `ADMIN_DATABASE_URL` / `TEST_DATABASE_URL` / `SEED_TEST_DATABASE_URL` / `POSTGRES_PASSWORD` / `COOKIE_SECRET` 等及 `*_MASTER_SECRET` / `*_API_KEY` 后缀（例外 `GATEWAY_HMAC_SECRET`）。
 
 ## 3. 配置（`.env`）
 
@@ -44,15 +45,18 @@
 | `APP_ORIGIN` | 外部访问 origin，默认 `http://localhost:8080` |
 | `FILE_MAX_SIZE_MB` / `FILE_MIME_ALLOWLIST` / `ATTACHMENT_MAX_COUNT_PER_REF` / `TENANT_FILE_QUOTA_MB` / `FILE_STORAGE_BACKEND` | 附件限额与白名单（默认 10MB / jpg,png,webp,pdf / 单业务对象 ≤5 / 租户 1GB / P1 仅 `local`） |
 | `XINGYU_DATA_DIR` / `DEPLOY_BACKUP_KEEP` | `/data`；部署前备份保留份数默认 3 |
+| `FILE_DATA_DIR` | 本地文件存储根目录，默认 `/data/files`；compose `api` 挂 `xingyu-data:/data/files` 并注入该变量 |
 | `DEV_MESSAGE_RETENTION_DAYS` | 对话消息保留天数（可配置） |
 | `GATEWAY_MAX_BODY_MB` | 网关请求体上限，默认 20（由 Fastify 全局 body limit 承担，超限 413 `file_too_large`；Caddy 未加 `request_body` 限额） |
 | `WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED` | worker 的 outbox 定时扫描周期，默认 5000 ms（空值用默认；非数字 / 负数启动失败）；设 `1` 关闭定时扫描（worker 仍消费 `dev.plan.generate`） |
 | `RUNNER_ROLE` / `RUNNER_RECONCILE_INTERVAL_MS` / `RUNNER_RECONCILE_DISABLED` | runner 角色（`sandbox` / `deploy`，必填，缺失 fail closed）、对账周期默认 60000 ms（`0` 仅启动跑一次）、设 `1` 关闭对账 |
+| `ORG` | 可选，runner 镜像白名单组织名（默认 `RainManGO`）；非法值回落默认 |
 | `SANDBOX_*` | 沙箱开关、并发 = 1、超时（总 600000 / build 240000 / test 300000 ms）、CPU / 内存限额、日志截断 ≤1MB |
 | `DEMO_SEED` / `DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD` | 仅本地演示；**生产务必 `DEMO_SEED=false` 并替换 demo 账号与口令** |
 | `XINGYU_PLATFORM_URL` | 仅桌面端用，默认 `http://localhost:8080` |
 
 - `GATEWAY_HMAC_SECRET` **不在平台 `.env` 配置**：由 `deploy-runner` 按应用派生 `appSecret` 注入该应用容器；master 不下发。
+- `GET /api/openapi.json`：非 production 公开；production 需平台管理员会话（无 / 无效会话 401 `unauthorized`，非管理员 403 `forbidden`），`OPENAPI_ENABLED` 不绕过。CI `quality` 以 `pnpm gen:types` + `git diff --exit-code` 校验 `packages/api-types/src/openapi.d.ts` 无 diff。
 - 生产必须把所有占位值替换为随机值；密钥只经环境变量注入，不写文件、不入库、不进日志 / 审计 / 错误响应 / 前端包。
 
 ## 4. 启动
@@ -184,3 +188,4 @@ docker compose up -d && curl -fsS http://localhost:8080/readyz
 | 2026-12-21 | worker / outbox 同步 | `worker` 服务行补入口 `node dist/worker.js`、`user: 1000:1000`、仅 `xingyu-net`、无 `SESSION_SECRET` / `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL`、不挂 `docker.sock` 与 W2 占位说明；env 表补 `WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED` |
 | 2026-12-21 | PR #165 合并（`a51f7c2`）+ 架构 v1.0.1 / C7-2026-12-21-01 同步 | 文首基线更新为架构 v1.0.1、compose 7 服务现状；部署拓扑 / env 无新增（门户 execute body `{ confirmationId, comment? }` 属应用层契约，见 `docs/architecture/contracts/errors.md` C7-2026-12-21-01） |
 | 2026-12-21 | 桌面安装说明并入（G-7） | §10 补独立 workflow `.github/workflows/desktop-package.yml`（触发 / 矩阵 / artifact）、本地打包 + `check-artifact.mjs` + `ELECTRON_MIRROR`、地址与错误处理、`userData` / 覆盖安装、`extraResources` 图标，并链接 `user-guide.md` §3.5；§12 加 Electron 下载失败 / 安装被拦截排查行 |
+| 2026-12-21 | W3 第二批同步（`5c873e4`） | §2 compose `api` 补 `user: 1000:1000`、挂 `xingyu-data:/data/files` + `FILE_DATA_DIR=/data/files`，`migrate` 补 `user: 1000:1000`、迁移 4 个；补 runner 加固 R-1..R-3 bullet；§3 env 补 `FILE_DATA_DIR` / `ORG`，注明 `GET /api/openapi.json` 生产访问规则与 `pnpm gen:types` CI 无 diff |
