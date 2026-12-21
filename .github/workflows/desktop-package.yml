@@ -1,0 +1,77 @@
+# D-9 / D-2 W3：桌面端两平台未签名打包（独立 workflow，不改 ci.yml）。
+# 触发：workflow_dispatch / tag desktop-v* / main 上桌面端或品牌图标等路径变更。
+# 注意：GitHub Actions 的 paths 过滤只对分支 push 生效，tag push 不受 paths 限制。
+# W3 后期：tag 挂 Release（上传 dmg/zip/exe）需另加 permissions: contents: write 与 release job，本文件暂不实现。
+
+name: Desktop Package
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'desktop-v*'
+    paths:
+      - 'apps/desktop/**'
+      - 'assets/brand/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/desktop-package.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            script: dist:mac
+            artifacts: |
+              apps/desktop/release/*.dmg
+              apps/desktop/release/*.zip
+          - os: windows-latest
+            script: dist:win
+            artifacts: |
+              apps/desktop/release/*.exe
+    runs-on: ${{ matrix.os }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @xingyu/desktop test
+      - run: pnpm --filter @xingyu/desktop typecheck
+      - run: pnpm --filter @xingyu/desktop build
+      - run: pnpm --filter @xingyu/desktop ${{ matrix.script }}
+      - name: verify icons present
+        shell: bash
+        run: |
+          test -s apps/desktop/build/icon.icns
+          test -s assets/brand/desktop.ico
+      - name: verify app.asar contents
+        shell: bash
+        run: node apps/desktop/scripts/check-artifact.mjs --root apps/desktop/release
+      - name: list artifacts
+        shell: bash
+        run: ls -la apps/desktop/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xingyu-desktop-${{ matrix.os }}
+          path: ${{ matrix.artifacts }}
+          retention-days: 30
+          if-no-files-found: error

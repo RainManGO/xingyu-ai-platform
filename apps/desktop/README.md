@@ -14,7 +14,7 @@
 
 ## W3 待办 / 未实现
 
-- **两平台未签名打包 CI 草稿**：见 `docs/desktop-package-ci.draft.yml`（草稿文件，故意不在 `.github/workflows/` 下）；由后羿 / PM 合入 `.github/workflows/ci.yml` 或拆独立 workflow，W3 待填项（tag 挂 Release、artifactName 精确校验、路径触发确认）见文件头注释。
+- **两平台未签名打包 CI**：已落盘独立 workflow `.github/workflows/desktop-package.yml`（`workflow_dispatch` / tag `desktop-v*` / `main` 上 `apps/desktop/**` 等路径触发；macos-latest `dist:mac` dmg+zip arm64/x64、windows-latest `dist:win` nsis x64；`CSC_IDENTITY_AUTO_DISCOVERY=false`；图标校验 + `node apps/desktop/scripts/check-artifact.mjs --root apps/desktop/release` 校验 app.asar + upload-artifact 30 天），**不改** `ci.yml`（现有 quality / desktop-package 骨架 job 不受影响）。草稿 `docs/desktop-package-ci.draft.yml` 保留作历史参考。W3 后期待办：tag 挂 GitHub Release（需 `contents: write` + release job）；Windows 包首次 CI 跑完核对 exe 名与 ico 图标。
 
 ## 开发命令（需先有根 workspace 的 node_modules）
 
@@ -25,6 +25,7 @@ pnpm --filter @xingyu/desktop typecheck   # tsc --noEmit
 pnpm --filter @xingyu/desktop test        # node --test（无需 Electron）
 pnpm --filter @xingyu/desktop dist:mac    # macOS dmg + zip（arm64/x64）
 pnpm --filter @xingyu/desktop dist:win    # Windows nsis（x64）
+pnpm --filter @xingyu/desktop verify:artifact  # 校验 apps/desktop/release 下 app.asar 内容（需先 --dir 打包）
 ```
 
 本目录自包含：`tsconfig.json` 与 `electron.vite.config.ts` 不依赖根 workspace 文件即可类型检查/构建。
@@ -33,7 +34,7 @@ pnpm --filter @xingyu/desktop dist:win    # Windows nsis（x64）
 
 图标不复制进本目录，统一从 workspace 根 `assets/brand/` 引用（单一来源）：
 
-- macOS `BrowserWindow({ icon })`：`assets/brand/desktop-512.png`
+- macOS `BrowserWindow({ icon })`：`assets/brand/desktop-512.png`（打包后由 `extraResources` 拷到 `Contents/Resources/assets/brand/desktop-512.png`，`src/main/index.ts` 在 `app.isPackaged` 时用 `process.resourcesPath` 解析）
 - Windows `BrowserWindow({ icon })` / electron-builder `win.icon`：`assets/brand/desktop.ico`
 - dmg 需要的 `build/icon.icns` 由 `desktop-512.png` 用 macOS 自带 `sips` 生成：
 
