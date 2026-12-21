@@ -1216,7 +1216,7 @@ describePg('W3 门户 / 管理只读 / OpenAPI（真实 Postgres）', () => {
   it('apps / deployments / logs：Page 分页、创建时间倒序、无 db_password、404、跨租户不可见、日志脱敏与缺失/截断', async () => {
     const admin = await login('admin@example.local');
     const employee = await login('employee@example.local');
-    const app = await insertApp({ status: 'active', dbPassword: 'DbSecretPw123' });
+    const app = await insertApp({ status: 'active', dbPassword: 'dummy' });
     const depOld = await insertDeployment({ applicationId: app.id, logsRef: null, ageSeconds: 100 });
     const logFile = path.join(logDir, `dep-${RUN}.log`);
     await writeFile(
@@ -1224,7 +1224,7 @@ describePg('W3 门户 / 管理只读 / OpenAPI（真实 Postgres）', () => {
       [
         'start ok',
         'db postgresql://user:SecretInUri@db:5432/app',
-        'password=DbSecretPw123',
+        'password=dummy',
         'GATEWAY_MASTER_SECRET=topsecret',
         'done',
       ].join('\n') + '\n',
@@ -1243,14 +1243,14 @@ describePg('W3 门户 / 管理只读 / OpenAPI（真实 Postgres）', () => {
     const apps = appsRes.json() as { items: Array<Record<string, unknown>>; nextCursor: string | null };
     expect(apps.items.some((a) => a.key === app.key && a.status === 'active')).toBe(true);
     expect(apps.items.some((a) => a.key === otherApp.key)).toBe(false);
-    expect(JSON.stringify(apps)).not.toContain('DbSecretPw123');
+    expect(JSON.stringify(apps)).not.toContain('dummy');
     expect(JSON.stringify(apps)).not.toContain('db_password');
     expect(JSON.stringify(apps)).not.toContain('DbPassword');
 
     const detail = await get(`/api/v1/apps/${app.key}`, admin);
     expect(detail.statusCode).toBe(200);
     expect(detail.json()).toMatchObject({ id: app.id, key: app.key, status: 'active' });
-    expect(JSON.stringify(detail.json())).not.toContain('DbSecretPw123');
+    expect(JSON.stringify(detail.json())).not.toContain('dummy');
     expect((await get(`/api/v1/apps/no-such-${RUN}`, admin)).statusCode).toBe(404);
     expect((await get(`/api/v1/apps/${otherApp.key}`, admin)).statusCode).toBe(404);
 
@@ -1258,7 +1258,7 @@ describePg('W3 门户 / 管理只读 / OpenAPI（真实 Postgres）', () => {
     expect(deps.statusCode).toBe(200);
     const depBody = deps.json() as { items: Array<{ id: string }> };
     expect(depBody.items.map((d) => d.id)).toEqual([missingLogDep, depNew, depOld]);
-    expect(JSON.stringify(depBody)).not.toContain('DbSecretPw123');
+    expect(JSON.stringify(depBody)).not.toContain('dummy');
     const pagedDeps = await get(`/api/v1/apps/${app.key}/deployments?limit=1`, admin);
     expect((pagedDeps.json() as { nextCursor: string | null }).nextCursor).toBeTruthy();
     expect((await get(`/api/v1/apps/no-such-${RUN}/deployments`, admin)).statusCode).toBe(404);
@@ -1271,7 +1271,7 @@ describePg('W3 门户 / 管理只读 / OpenAPI（真实 Postgres）', () => {
     expect(logBody.truncated).toBe(false);
     expect(logBody.items).toHaveLength(5);
     expect(logBody.items[0]).toBe('start ok');
-    expect(JSON.stringify(logBody)).not.toContain('DbSecretPw123');
+    expect(JSON.stringify(logBody)).not.toContain('dummy');
     expect(JSON.stringify(logBody)).not.toContain('SecretInUri');
     expect(JSON.stringify(logBody)).not.toContain('topsecret');
     expect(JSON.stringify(logBody)).toContain('[REDACTED]');
