@@ -212,3 +212,13 @@
 - `docker/Dockerfile.api` W1 占位 → Compose 起平台 / Caddy 运行期路由 / 模板镜像 `--network none` 离线构建仍未跑；compose 新增 worker/sandbox-runner/deploy-runner 仅 `docker compose config` 级（本地 Docker 不可用）。
 - worker 进程级冒烟（后羿本地已做）未进 CI/验收脚本；`runWorkerCleanup` / `runWorkerReconcile` 占位未测试。
 - 桌面双平台打包（W3）；K01–K08 + G01–G03 e2e 需应用/护栏路由实装后真跑；负向 CI 门禁（`docs/qa/ci-negative-gates.md`）未执行；OpenAPI / `gen:types` 门禁未验证。
+
+## 13. W3 待办（待下一批门户/管理端点落地后执行）
+
+1. **worker 进程冒烟纳入 CI**：当前 `worker.ts`（`node dist/worker.js`）只有单测（`queue.spec.ts` worker 配置/占位 2 条）与后羿本地 PG15 冒烟（自动扫描 stale design_plan → 建 job → stub 完成、SIGINT/SIGTERM exit 0），CI 未启真实 worker 进程。建议在 ci.yml quality 或独立 job 增加一步：临时 PG（或复用 postgres service）→ init-db + migrate + Q14 → 起 `node dist/worker.js`（`WORKER_OUTBOX_INTERVAL_MS=1000`）→ 插入 stale `design_plans` 行 → 断言 pgboss `dev.plan.generate` job 被消费（或 stub 日志）→ SIGTERM 后 exit 0；同时验证 `DATABASE_URL` 缺失时 exit 1。落地后把 `docs/qa/queue-outbox-gaps.md` §4 的「worker 进程级冒烟未进 CI」标为关闭。
+2. **W3 e2e 用例（下一批后羿/鲁班面板/端点落地后补进 `scripts/qa/e2e-critical-api.mjs` 或新增 `scripts/qa/e2e-w3.mjs`）**：
+   - 门户路由入口：`POST /api/v1/portal/route`（body `{ utterance }`），五态按架构 §8.4 为 **navigate / confirm_action / clarify / denied / fallback**；断言响应 `type` 与各态字段（navigate 的 capability/route；confirm_action 的 confirmation.params/summary/expiresAt 必填；clarify 的 options/missingParams；fallback 的 menu 与 `degraded?`），以及 `route` 阶段不写业务数据、`portal.route` 审计含 route_kind/degraded 等；**denied 返回通用文案，不泄露能力细节**。
+   - 动作确认链路（与五态路由分开）：`confirm_action` → `POST /api/v1/portal/actions/execute`（body `{ confirmationId, comment? }`，`comment` 按 `stateMachine.transitions[].commentField` 写入 params、不入 `params_hash`、`commentRequired` 必填校验且 ≤500 字；`Idempotency-Key` 必填、同 key 同 body 重放同响应、同 key 不同 body → 409 conflict）；`POST /api/v1/portal/actions/prepare`；`POST /api/v1/portal/actions/confirmations/:id/cancel`。
+   - 管理只读端点：`GET /api/v1/admin/dev/sessions`、`GET /api/v1/admin/audit/events` 等权限/分页/字段断言（对照 C7 §3 与 `docs/copy-guide.md`）。
+   - 验收前先核对 C7 冻结路径与 `docs/architecture.md` §8.4 字段口径（`b9b8f84` execute body 支持 comment）；不可用的路由按 SKIP 如实报告，不伪造 PASS。
+3. **其他遗留**：Docker Compose 运行期 / Caddy 路由 / 模板镜像离线构建（待 `docker/Dockerfile.api` 实装 + Docker 环境）；桌面双平台打包（W3）；负向 CI 门禁（`docs/qa/ci-negative-gates.md` 未执行）；OpenAPI / `gen:types` 无 diff 门禁。
