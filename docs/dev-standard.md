@@ -53,7 +53,7 @@
 
 - G1 规约确认 / G2 方案确认 / G3 代码 review / G4 测试报告确认由服务端 `DevGuardService` 强制（不只 UI）：未确认方案调 F20 → 409 `guard_plan_not_confirmed`；未过 G3 进测试 → 409 `guard_code_not_reviewed`；未过 G4 部署 → 409 `guard_test_not_confirmed`；产物篡改 → 409 `hash_mismatch` / `stale_report`；每次违反写 `dev.guard.violation` 审计。
 - G2 确认前校验 DesignPlan 必填项（字段 / 状态机 / 权限矩阵），`missingItems` 非空标出缺项并禁止确认（422 `validation_failed` 或 409）。
-- 确认单（F5）：有效期 **5 分钟**，状态 `pending | used | expired`；平台调用前校验 `confirmationId` 属于当前用户、动作、参数 hash 一致且 `pending` 未过期；成功（200）后同事务置 `used`，失败不核销可重试至过期；平台**不自动重试** tool 调用（超时 / 网络失败标 `failed`），幂等由业务状态机保证（重复动作 409 `conflict`）。
+- 确认单（F5）：有效期 **5 分钟**，状态 `pending | used | expired`；平台调用前校验 `confirmationId` 属于当前用户、动作、参数 hash 一致且 `pending` 未过期；建单时把 `params` / `summary` 落库（迁移 `20261221000200_action_confirmation_params`），execute 从服务端存值取参；成功（200）后同事务置 `used`，失败不核销可重试至过期；平台**不自动重试** tool 调用（超时 / 网络失败标 `failed`），幂等由业务状态机保证（重复动作 409 `conflict`）；`cancel` 未使用置 `expired`，已过期幂等 200，不写审计事件（C8 §5 无 cancel 事件，记为偏差）。
 - 冻结后的方案 / 代码 / 报告不可原地修改，只能新版本 + 重新确认。
 - 异步：pg-boss；outbox 补偿；业务写 + audit + notify + todo 同一事务；业务表是事实源。
 
@@ -82,7 +82,7 @@
 
 - 关键用例（权限 / 安全 / 并发 / 幂等）由基座模板固定维护、按规约参数化，**不由 AI 生成**。
 - **缺陷分级与 SLA**：P0（数据丢失 / 越权 / 安全破防 / 门禁不过）当天修或触发再砍清单；P1 W3 / W4 门禁前修；P2 本周迭代内；P3 W5–W6 缓冲；安全 / 越权类一律 P0，不留 P1.5。
-- CI 全绿口径（OS8）：lint / typecheck / test / build + 许可证扫描 + 密钥扫描（`gitleaks`）+ DCO。
+- CI 全绿口径（OS8）：lint / typecheck / `pnpm gen:types` 无 diff（`packages/api-types/src/openapi.d.ts`）/ test / build + 许可证扫描 + 密钥扫描（`gitleaks`）+ DCO。
 
 ## 10. 依赖与许可证
 
@@ -93,6 +93,6 @@
 ## 11. 提交、PR 与文档基线
 
 - DCO：`git commit -s`；1–2 maintainer review；PR 走 CI（`dco` / `secrets` / `licenses` / `quality` / `desktop-package`）。
-- 文档基线：`docs/prd.md` v1.3（唯一需求基线，含 E1–E21，974 行 / md5 `40ea8cb2…`）、`docs/architecture.md` v1.0（2026-12-21 定稿冻结，md5 以当前文件为准）、`docs/development.md` 最终稿（md5 以当前文件为准）；契约为 `docs/architecture/contracts/`（C1–C8 + wireframe-dsl，W1 冻结）。
+- 文档基线：`docs/prd.md` v1.3（唯一需求基线，含 E1–E21，974 行 / md5 `40ea8cb2…`）、`docs/architecture.md` v1.0.1（2026-12-21 定稿冻结；契约变更 C7-2026-12-21-01：门户 execute body `{ confirmationId, comment? }`、C8-2026-12-21-01：`action_confirmations` 增 `params` / `summary`；2037 行 / 232,317 字节 / md5 `df864d0b0a6947b5262f2f89a6add44f`）、`docs/architecture/contracts/data-model.md`（201 行 / 22,804 字节 / md5 `609aec6c2949d04df00afcbb7eaa2a68`）、`docs/development.md` 最终稿（md5 以当前文件为准）；契约为 `docs/architecture/contracts/`（C1–C8 + wireframe-dsl，W1 冻结，契约变更 2 条：C7-2026-12-21-01、C8-2026-12-21-01）。
 - 改行为或对外接口时同步更新对应文档与 [`CHANGELOG.md`](../CHANGELOG.md)；术语与口径以已冻结契约为准，发现冲突在 PR / issue 里指出，不各自改口径。
 - 部署与运维见 [`deploy.md`](deploy.md)；能力接入见 [`capability-guide.md`](capability-guide.md)。

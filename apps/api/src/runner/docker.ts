@@ -18,6 +18,8 @@ export const DOCKER_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
 const CONTAINER_ID_RE = /^[0-9a-f]{12,64}$/;
 const IMAGE_REF_RE =
   /^[A-Za-z0-9][A-Za-z0-9_.-]*(?::[0-9]+)?(?:\/[A-Za-z0-9][A-Za-z0-9_.-]*)*(?::[A-Za-z0-9_][A-Za-z0-9_.+-]{0,127})?(?:@sha256:[0-9a-f]{64})?$/;
+const ALLOWED_RUN_IMAGE_ORG_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+const ALLOWED_RUN_IMAGE_TAG_RE = /^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,127}$/;
 const LABEL_KEY_RE = /^xingyu\.[a-z0-9][a-z0-9_.-]*$/;
 const LABEL_VALUE_RE = /^[A-Za-z0-9_.:+-]+$/;
 const ENV_KEY_RE = /^[A-Z_][A-Z0-9_]*$/;
@@ -31,7 +33,23 @@ const FORBIDDEN_ENV_KEYS = new Set([
   'GATEWAY_MASTER_SECRET',
   'SESSION_SECRET',
   'MIGRATE_DATABASE_URL',
+  'ADMIN_DATABASE_URL',
+  'TEST_DATABASE_URL',
+  'SEED_TEST_DATABASE_URL',
+  'POSTGRES_PASSWORD',
+  'COOKIE_SECRET',
 ]);
+
+export function runnerImageOrg(): string {
+  const raw = process.env.ORG?.trim();
+  return raw && ALLOWED_RUN_IMAGE_ORG_RE.test(raw) ? raw : 'RainManGO';
+}
+
+function isForbiddenEnvKey(key: string): boolean {
+  if (key === 'GATEWAY_HMAC_SECRET') return false;
+  if (FORBIDDEN_ENV_KEYS.has(key)) return true;
+  return key.endsWith('_MASTER_SECRET') || key.endsWith('_API_KEY');
+}
 
 function fail(message: string): never {
   throw new DockerArgsError(message);
@@ -54,6 +72,19 @@ export function assertImageRef(ref: string): string {
   return ref;
 }
 
+/** R-2：docker run 镜像白名单（模板镜像 + 临时 Postgres）；其余镜像一律拒绝。 */
+export function assertAllowedRunImage(ref: string): string {
+  assertImageRef(ref);
+  if (ref === 'postgres:17') return ref;
+  const prefix = `ghcr.io/${runnerImageOrg()}/xingyu-`;
+  if (ref.startsWith(prefix)) {
+    const rest = ref.slice(prefix.length);
+    const match = rest.match(/^(app-builder|app-runtime|sandbox-test):(.+)$/);
+    if (match && ALLOWED_RUN_IMAGE_TAG_RE.test(match[2]!)) return ref;
+  }
+  fail(`镜像不在 runner 白名单内：${ref}`);
+}
+
 function assertTarget(target: string): string {
   if (RUNNER_RESOURCE_NAME_RE.test(target) || CONTAINER_ID_RE.test(target)) return target;
   return fail(`非法容器/网络目标：${target}`);
@@ -74,13 +105,15 @@ function assertEnvPair(pair: string): void {
   const key = pair.slice(0, idx);
   const value = pair.slice(idx + 1);
   if (!ENV_KEY_RE.test(key)) fail(`非法 env key：${key}`);
-  if (FORBIDDEN_ENV_KEYS.has(key)) fail(`禁止注入平台密钥/迁移连接：${key}`);
+  if (isForbiddenEnvKey(key)) fail(`禁止注入平台密钥/迁移连接：${key}`);
   if (!ENV_VALUE_RE.test(value)) fail(`非法 env value（${key}）`);
 }
 
 function assertNonRootUser(user: string): void {
   if (!/^[1-9][0-9]*(?::[1-9][0-9]*)?$/.test(user)) fail(`容器必须以非 root 数字 uid 运行：${user}`);
 }
+
+export const DEFAULT_RUN_USER = '1001:1001';
 
 function assertNetworkMode(mode: string): void {
   if (mode === 'none') return;
@@ -155,6 +188,10 @@ const RUN_FLAGS: Record<string, RunFlag> = {
       if (!/^[1-9][0-9]*[bkmg]$/i.test(v)) fail(`非法 memory 限额：${v}`);
     },
   },
+  '--pull': {
+    kind: 'value',
+    validate: (v) => (v === 'never' ? undefined : fail(`pull 策略仅允许 never：${v}`)),
+  },
   '--user': { kind: 'value', validate: assertNonRootUser },
   '-u': { kind: 'value', validate: assertNonRootUser },
   '--env': { kind: 'value', validate: assertEnvPair },
@@ -184,7 +221,7 @@ function validateRun(args: readonly string[]): void {
     if (token === '--') {
       image = args[i + 1];
       if (image === undefined) fail('docker run 缺少镜像');
-      assertImageRef(image);
+      assertAllowedRunImage(image);
       i += 1;
       continue;
     }
@@ -207,7 +244,7 @@ function validateRun(args: readonly string[]): void {
       continue;
     }
     image = token;
-    assertImageRef(image);
+    assertAllowedRunImage(image);
   }
   if (image === undefined) fail('docker run 缺少镜像');
 }
@@ -358,7 +395,7 @@ export function assertDockerArgs(args: readonly string[]): void {
 export interface DockerRunSpec {
   name: string;
   image: string;
-  network?: string;
+  network: string;
   labels?: Record<string, string>;
   env?: Record<string, string>;
   volumes?: string[];
@@ -373,17 +410,24 @@ export interface DockerRunSpec {
 
 /** 生成并校验 `docker run` argv；强制基线：只读根、cap-drop ALL、no-new-privileges、pids 上限。 */
 export function buildDockerRunArgs(spec: DockerRunSpec): string[] {
+  if (typeof spec.network !== 'string' || spec.network.length === 0) {
+    fail('docker run 必须指定网络模式（none 或 xingyu-*）');
+  }
+  assertNetworkMode(spec.network);
+  const user = spec.user ?? DEFAULT_RUN_USER;
+  assertNonRootUser(user);
   const args: string[] = ['run'];
+  args.push('--pull', 'never');
   if (spec.detach) args.push('--detach');
   args.push('--name', spec.name);
   args.push('--read-only');
   args.push('--cap-drop', 'ALL');
   args.push('--security-opt', 'no-new-privileges:true');
   args.push('--pids-limit', String(spec.pidsLimit ?? 256));
-  if (spec.user !== undefined) args.push('--user', spec.user);
+  args.push('--user', user);
   if (spec.cpus !== undefined) args.push('--cpus', String(spec.cpus));
   if (spec.memory !== undefined) args.push('--memory', spec.memory);
-  if (spec.network !== undefined) args.push('--network', spec.network);
+  args.push('--network', spec.network);
   for (const [key, value] of Object.entries(spec.labels ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
     args.push('--label', `${key}=${value}`);
   }

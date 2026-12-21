@@ -12,6 +12,7 @@
     "test": "pnpm -r run test",
     "lint": "pnpm -r run lint",
     "typecheck": "pnpm -r run typecheck",
+    "gen:types": "pnpm --filter @xingyu/api exec tsx src/scripts/dump-openapi.ts ../../packages/api-types/openapi.generated.json && pnpm --filter @xingyu/api-types exec openapi-typescript openapi.generated.json -o src/openapi.d.ts && rm -f packages/api-types/openapi.generated.json",
     "demo:reset": "docker compose run --rm api node dist/scripts/demo-reset.js"
   }
 }

@@ -43,6 +43,24 @@ export function routeErrorOf(err: unknown): { text: string; tone: 'warning' | 'd
   return { text: '服务暂不可用，请稍后重试', tone: 'danger' };
 }
 
+/** 提交前校验审批意见：必填缺失 / 超 500 字 → 可读提示（不提交、不核销确认单）。 */
+export function validateComment(raw: string, required: boolean): string | null {
+  const trimmed = raw.trim();
+  if (required && !trimmed) return '请填写审批意见';
+  if (trimmed.length > 500) return '审批意见最多 500 字';
+  return null;
+}
+
+/** execute 失败文案：409 已被审批不关弹窗可重试；429 限流稍后重试；其余按 ERROR_MESSAGES 或通用提示。 */
+export function executeErrorOf(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === 'conflict') return '已被审批，请刷新后查看最新状态';
+    if (err.code === 'rate_limited') return '操作太快，请稍后再试';
+    return err.message;
+  }
+  return '执行结果未确认，请到出差申请详情核对后再试';
+}
+
 /** 门户首页：⌘K 命令框 + 五态结果 + 授权菜单兜底 + D-C 切换入口。 */
 export function PortalHome() {
   const { permissions } = useAuth();
@@ -350,8 +368,9 @@ function ConfirmDialog({
       setError('确认已过期，请重新发起');
       return;
     }
-    if (confirmation.commentRequired && !comment.trim()) {
-      setError('请填写审批意见');
+    const commentError = validateComment(comment, !!confirmation.commentRequired);
+    if (commentError) {
+      setError(commentError);
       return;
     }
     setSubmitting(true);
@@ -372,12 +391,8 @@ function ConfirmDialog({
       }
       onSuccess();
     } catch (err) {
-      // 失败不核销确认单：保持弹窗打开可重试（同 Idempotency-Key）。
-      if (err instanceof ApiError) {
-        setError(err.code === 'conflict' ? '已被审批，请刷新后查看最新状态' : err.message);
-      } else {
-        setError('执行结果未确认，请到出差申请详情核对后再试');
-      }
+      // 失败不核销确认单：保持弹窗打开可重试（同 Idempotency-Key）；429 也只在失败后解锁按钮，不长时间锁死。
+      setError(executeErrorOf(err));
       setSubmitting(false);
     }
   }
@@ -411,11 +426,11 @@ function ConfirmDialog({
             onChange={(e) => setComment(e.target.value)}
           />
         </label>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground" aria-live="polite" aria-atomic="true">
           确认单 5 分钟内有效（剩余 {minutes}:{seconds}）
         </p>
         {expired && <Alert tone="danger" title="确认已过期，请重新发起" />}
-        {error && <Alert tone="danger">{error}</Alert>}
+        {error && <div role="alert" aria-live="assertive"><Alert tone="danger">{error}</Alert></div>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={cancel} disabled={submitting}>取消</Button>
           <Button onClick={() => void execute()} disabled={submitting || expired}>

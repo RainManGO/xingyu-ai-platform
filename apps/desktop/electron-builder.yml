@@ -7,6 +7,10 @@ directories:
 files:
   - out/**
   - package.json
+# BrowserWindow icon in packaged builds (dev resolves the workspace asset directly).
+extraResources:
+  - from: ../../assets/brand/desktop-512.png
+    to: assets/brand/desktop-512.png
 mac:
   target:
     - target: dmg

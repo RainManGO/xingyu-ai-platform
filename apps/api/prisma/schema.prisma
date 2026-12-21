@@ -292,6 +292,8 @@ model ActionConfirmation {
   userId         String   @map("user_id") @db.Uuid
   capabilityKey  String   @map("capability_key")
   paramsHash     String   @map("params_hash")
+  params         Json     @default("{}")
+  summary        String   @default("")
   status         ActionConfirmationStatus @default(pending)
   expiresAt      DateTime @map("expires_at") @db.Timestamptz
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz

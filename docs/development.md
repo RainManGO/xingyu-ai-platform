@@ -2,8 +2,8 @@
 
 - 状态：**W1-10 已定稿（2026-12-21 提前评审签字；C1–C8 / W1-04 冻结，ADR-10 采纳）**；主笔：后羿；汇总：鲁班（前端）、张良（桌面端）、盾山（测试与质量）
 - 唯一需求基线：`docs/prd.md` v1.3（已定稿 2026-12-21，974 行 / 189,418 字节，md5 `40ea8cb27c39b91ea7d26cbeb53b175c`；E21 已同步附件状态码口径 + 定位澄清；F1 密码哈希记 P1 偏差为 Node 内置 scrypt）——**本文不修改 prd.md**
-- 实现依据：`docs/architecture.md` v1.0（2026-12-21 定稿冻结；2034 行 / 229,663 字节，md5 `e87bdbfe8f68252303cafd128a620a77`）、ADR-11（前端拆分）、ADR-12（Electron 桌面端）、W1 契约 C1–C8、W1 issue 表（W1-01..27 + D-1..D-3）
-- 落点：**已落库 `docs/development.md`**（已随 PR #164 合入 main）；W2 第一批实现已合入，状态以仓库实际为准
+- 实现依据：`docs/architecture.md` v1.0.1（2026-12-21 定稿冻结；v1.0.1 契约变更 C7-2026-12-21-01、C8-2026-12-21-01；2037 行 / 232,317 字节，md5 `df864d0b0a6947b5262f2f89a6add44f`）、`docs/architecture/contracts/data-model.md`（201 行 / 22,804 字节，md5 `609aec6c2949d04df00afcbb7eaa2a68`，含 C8-2026-12-21-01）、ADR-11（前端拆分）、ADR-12（Electron 桌面端）、W1 契约 C1–C8（含 C7-2026-12-21-01、C8-2026-12-21-01）、W1 issue 表（W1-01..27 + D-1..D-3）
+- 落点：**已落库 `docs/development.md`**（已随 PR #164 合入 main）；W2 第一批 + 第二批（PR #165 合并 `a51f7c2`）实现已合入，文档同步至架构 v1.0.1 / C7-2026-12-21-01 / C8-2026-12-21-01；W3 第二批（后羿 `5c873e4` + 鲁班 `602deff`，随 PR w3-batch2 推送；契约 C8 `663585c`）同步门户五态 / 动作确认 / 管理只读端点 / `pnpm gen:types` / R-1..R-3 / compose 文件卷，状态以仓库实际为准
 - 阅读顺序：先读 §1 文档地图与 §2 仓库结构，再按角色读对应章节；§12 为跨角色一致性核对表
 
 ---
@@ -15,7 +15,7 @@
 | 文档 | 作用 | 状态 |
 |---|---|---|
 | `docs/prd.md` v1.3 | **唯一需求基线**：做什么、为什么、验收口径 | 定稿（2026-12-21） |
-| `docs/architecture.md` v1.0（曹操主笔） | 架构决策与 ADR、模块边界、数据模型、6 周计划；§7 接口契约、§8 核心流程、§6 数据架构、§16.4 跨草稿口径统一项（已定，PM 2026-12-20） | 已落库定稿 v1.0（W1-10 2026-12-21 提前评审签字，`8e5f402`） |
+| `docs/architecture.md` v1.0.1（曹操主笔） | 架构决策与 ADR、模块边界、数据模型、6 周计划；§7 接口契约、§8 核心流程、§6 数据架构、§16.4 跨草稿口径统一项（已定，PM 2026-12-20）；v1.0.1 契约变更 C7-2026-12-21-01（门户 execute body `{ confirmationId, comment? }`、§8.4 五态字段说明）、C8-2026-12-21-01（`action_confirmations` 增 `params` / `summary`，data-model §2.8 / §6 / §7） | 已落库定稿 v1.0.1（W1-10 2026-12-21 提前评审签字；契约变更 `b9b8f84`、`663585c`） |
 | 本文 | **怎么开发**：目录、环境、规范、各端实现详解、issue 映射 | 已定稿（2026-12-21 W1-10 签字） |
 | W1 契约 C1–C8 | 可执行 schema、错误码、表结构、测试向量（本文引用，不重复展开） | 已冻结（2026-12-21） |
 | W1 issue 表 | 任务拆分与依赖（见 §11） | 草稿 |
@@ -40,7 +40,7 @@ xingyu-ai-platform/
 ├── docs/                       # prd.md、architecture.md、development.md、architecture/（contracts、adr、signoff）、qa/、deploy.md、user-guide.md 等
 ├── docker/                     # Dockerfile.api / app-builder / app-runtime / sandbox-test / builder-entry.sh / runtime-entry.sh / compose.yml / init-db.sql
 ├── apps/
-│   ├── api/                    # NestJS+Fastify；入口 main.ts / worker.ts / runner.ts（RUNNER_ROLE=sandbox|deploy）；启动装配 bootstrap.ts；scripts/（demo-reset、write-runner-shim 生成 dist/runner.js + dist/worker.js）
+│   ├── api/                    # NestJS+Fastify；入口 main.ts / worker.ts / runner.ts（RUNNER_ROLE=sandbox|deploy）；启动装配 bootstrap.ts；openapi.ts（/api/openapi.json）；scripts/（demo-reset、dump-openapi 导出 OpenAPI、write-runner-shim 生成 dist/runner.js + dist/worker.js）
 │   ├── web-dev/                # 开发端（ADR-11），base /dev/
 │   ├── web-portal/             # 运行端（ADR-11），base /portal/ + 应用页壳 + /login
 │   └── desktop/                # Electron 壳（ADR-12），main（index/windows/security/state/pages/pure）+ 最小 preload + tests/
@@ -48,7 +48,7 @@ xingyu-ai-platform/
 │   ├── app-sdk/                # @xingyu/app-sdk
 │   ├── generator-core/         # 生成器 + CLI（xingyu-gen）
 │   ├── ui/                     # 共享组件 + 主题 + PageRenderer（从 apps/web 移入）
-│   └── api-types/              # openapi.d.ts，两端共用
+│   └── api-types/              # src/index.ts DTO + src/openapi.d.ts（根 pnpm gen:types 生成，CI 校验无 diff），两端共用
 ├── templates/app-base/         # 基座模板（见 §6）
 ├── eval/                       # portal_golden.jsonl（≥20 条，待落库）
 ├── scripts/                    # template-version.mjs、build-template-images.sh、offline-images.sh、verify-offline-build.sh、fixtures/（quickstart.sh 待落库）
@@ -67,7 +67,13 @@ templates/app-base/           # package.json + pnpm-lock.yaml（锁定依赖预�
 apps/api/src/runner.ts        # W1-16 runner 入口（node dist/runner.js；RUNNER_ROLE=sandbox|deploy）
 apps/api/src/runner/          # service.ts / docker.ts / reconcile.ts（队列 claim、docker 参数白名单、孤儿/超时对账；见 §4.6）
 apps/api/src/worker.ts        # W2 worker 入口（node dist/worker.js；outbox-dispatcher 默认 5s、dev.plan.generate 消费占位、清理/对账占位；见 §4.6）
-apps/api/src/queue/           # boss.ts / queues.ts / outbox-dispatcher.ts / invalid-payload-audit.ts（队列注册、outbox 扫描、非法 payload 审计）
+apps/api/src/queue/           # boss.ts / queues.ts / outbox-dispatcher.ts / invalid-payload-audit.ts（队列注册、outbox 扫描（含 NOT EXISTS 防重投）、非法 payload 审计）
+apps/api/src/portal/          # portal.controller.ts / portal.service.ts / actions.service.ts / decision.ts / llm.ts（五态 route / menu、prepare / execute / cancel、R-7 comment、幂等 24h）
+apps/api/src/admin/           # admin.controller.ts / admin.service.ts / apps.controller.ts / redact.ts（管理只读端点 §7.11、部署日志 DeploymentLogs、脱敏）
+apps/api/src/capability/      # capability.ts（能力加载、参数校验、commentField / commentRequired 策略）
+apps/api/src/openapi.ts       # GET /api/openapi.json（非 production 公开；production 需平台管理员会话）
+apps/api/src/scripts/dump-openapi.ts  # 离线导出 OpenAPI（根 pnpm gen:types 调用）
+packages/api-types/src/openapi.d.ts   # 根 pnpm gen:types 生成的 OpenAPI 类型（已落库；CI 校验无 diff）
 docker/                       # 4 个 Dockerfile（api / app-builder / app-runtime / sandbox-test）+ builder-entry.sh / runtime-entry.sh + init-db.sql + compose.yml（7 服务：postgres / migrate / api / worker / sandbox-runner / deploy-runner / caddy；卷 xingyu-data；网络 xingyu-net + internal xingyu-apps）
 ```
 
@@ -96,7 +102,7 @@ docker compose up -d                      # migrate 一次性 + 种子
 ```bash
 pnpm install --frozen-lockfile
 pnpm -r lint | typecheck | test | build   # 覆盖两应用与共享包
-pnpm --filter @xingyu/api-types gen:types # openapi-typescript 生成 packages/api-types/openapi.d.ts（根脚本待补，由后羿后续加）
+pnpm gen:types  # 根命令：dump-openapi 离线导出 OpenAPI → openapi-typescript 生成 packages/api-types/src/openapi.d.ts（CI 校验无 diff）
 pnpm demo:reset  # 或 docker compose run --rm api node dist/scripts/demo-reset.js
 scripts/quickstart.sh                     # 检查 Docker/内存/磁盘/端口
 scripts/offline-images.sh save|load       # 模板镜像离线导入导出
@@ -135,10 +141,12 @@ scripts/offline-images.sh save|load       # 模板镜像离线导入导出
 | 沙箱/部署 | `RUNNER_ROLE` | 必填 `sandbox` / `deploy` | runner 角色：`sandbox` 消费 `dev.test.run`、`deploy` 消费 `app.deploy`；缺失/未知 fail closed（启动失败） |
 | 沙箱/部署 | `RUNNER_RECONCILE_INTERVAL_MS` | `60000` | 启动对账 + 定时对账周期（ms）；`0` 仅启动时跑一次，非法值启动失败 |
 | 沙箱/部署 | `RUNNER_RECONCILE_DISABLED` | 未设（设 `1` 关闭） | `1` 时关闭启动对账与定时对账 |
+| 沙箱/部署 | `ORG` | 未设（默认 `RainManGO`） | 可选：runner 镜像白名单组织名（`ghcr.io/<ORG>/xingyu-app-{builder\|runtime\|sandbox-test}:<tag>`）；非法值回落默认 |
 | 文件/附件 | `FILE_MAX_SIZE_MB` | `10` | D6 默认，env 可覆盖 |
 | 文件/附件 | `FILE_MIME_ALLOWLIST` | `image/jpeg,image/png,image/webp,application/pdf` | — |
 | 文件/附件 | `ATTACHMENT_MAX_COUNT_PER_REF` / `TENANT_FILE_QUOTA_MB` | `5` / `1024` | 单业务对象附件上限（通用名，不写死出差）；由 ModuleSpec / capability 可参数化 |
 | 文件/附件 | `FILE_STORAGE_BACKEND` | `local` | P1 只接受 local |
+| 文件/附件 | `FILE_DATA_DIR` | `/data/files` | 本地文件存储根目录（compose `api` 挂 `xingyu-data:/data/files` + `FILE_DATA_DIR=/data/files`）；管理端部署日志路径也以 `XINGYU_DATA_DIR` / `FILE_DATA_DIR` 兜底 |
 | 演示/种子 | `DEMO_SEED` | `true` | 仅本地演示 |
 | 演示/种子 | `DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD` | `admin@example.local` / 占位 | — |
 | 桌面端 | `XINGYU_PLATFORM_URL` | `http://localhost:8080` | Electron 壳用，存 `userData/config.json` |
@@ -252,9 +260,22 @@ signature = lower_hex_hmac_sha256(appSecret, UTF-8(canonical))
 - `singletonKey` = 业务主键（planId/testRunId/deploymentId），重复入队不重复执行；队列级 `retryLimit=0`（业务状态机自管重试）；worker 崩溃由 pg-boss 过期重投（expireInMinutes 沙箱 15 / 部署 20 / 方案 5）；payload 用 Zod parse，非法 → 标失败 + 审计（`queue/invalid-payload-audit.ts`：带合法 `tenantId` 时在租户事务写 `dev.step.failed` 审计、reason `internal_error`，否则仅记日志；worker 与两个 runner 共用 `onInvalidPayload` hook），不重试。
 - **幂等**：写接口支持 `Idempotency-Key`（C7 §3），表 `idempotency_keys` 唯一 `(tenant_id, key)`，存 `key → (request_hash, status, response)` 24h；同 key 同 body 重放返回原响应，同 key 不同 body → **409 `conflict`**（PM 2026-12-20 裁定；C8 §2.8 备注已改）。部署另有 `pg_advisory_xact_lock` + 部分唯一索引互斥（`deploy_in_progress`）。
 
-**API 路径（PM 2026-12-20 裁定，以 C7 §3 为准）**：部署触发 `POST /api/v1/apps/:key/deployments`（body `{codeVersionId}`）、回滚 `POST /api/v1/apps/:key/rollback`、下线 `POST /api/v1/apps/:key/offline`；门户准备 `POST /api/v1/portal/actions/prepare`、执行 `POST /api/v1/portal/actions/execute`、确认单取消 `POST /api/v1/portal/actions/confirmations/:id/cancel`。架构 v1.1 旧写法作废。
+**API 路径（PM 2026-12-20 裁定，以 C7 §3 为准）**：部署触发 `POST /api/v1/apps/:key/deployments`（body `{codeVersionId}`）、回滚 `POST /api/v1/apps/:key/rollback`、下线 `POST /api/v1/apps/:key/offline`；门户准备 `POST /api/v1/portal/actions/prepare`、执行 `POST /api/v1/portal/actions/execute`（body `{ confirmationId, comment? }`，C7-2026-12-21-01，见下条）、确认单取消 `POST /api/v1/portal/actions/confirmations/:id/cancel`。架构 v1.1 旧写法作废。
+
+**门户 execute 与 `comment`（C7-2026-12-21-01 / 架构 v1.0.1，2026-12-21 PM 裁决方案 a）**：`POST /api/v1/portal/actions/execute` body = `{ confirmationId: string, comment?: string }`。`comment` trim 后 ≤500 字（超长 → 422 `validation_failed`，field `comment` code `max_length`）；服务端按该能力 ModuleSpec `stateMachine.transitions[].commentField`（如 `approvalComment`）映射写入内部 tool 的 `params[commentField]`（C6 §3 内部 tool body 仍为 `{ params, confirmationId }`）；**`comment` 不参与 `params_hash`**（仍只对 `prepare` 的 `params` 计算）；`commentRequired: true`（如 reject）缺 `comment` 或空白 → 422 `validation_failed`（field `comment` code `required`），不消耗确认单；能力 / 转移未声明 `commentField` 时忽略 `comment`；`comment` 计入 `Idempotency-Key` 的 body 比较（同 key 不同 `comment` → 409 `conflict`）；除 `comment` 外不接受任何客户端改参。`confirm_action` 响应中 `params` / `summary` / `expiresAt` 必填，`capabilityName?` / `commentRequired?` 为可选说明性字段（缺省前端按 `capabilityKey` / `JSON.stringify(params)` / 非必填降级）。
 
 **动作确认单（F5，PM 2026-12-20 裁定）**：有效期 **5 分钟**（PRD v1.3 F5；`action_confirmations.expires_at = created_at + interval '5 minutes'`）；状态集 `pending | used | expired`——平台调用前校验 `confirmationId` 属于当前用户、动作、参数 hash 一致且 `pending` 未过期；应用只原样写入审计、不自行核销；平台在成功响应（200）后**同事务置 `used` + `used_at`**，失败不核销可重试至过期，过期由清理任务标 `expired`。内部 tool 调用 `POST /app/<appKey>/internal/tools/<capabilityKey>`（C2 §3）超时 5s，超时/网络失败标 `failed`、不自动重试（防重复执行）。
+
+**W3 第二批后端实装（2026-12-21，`5c873e4`，随 PR w3-batch2）**：
+
+- **门户五态与确认单（已实装）**：`POST /api/v1/portal/route`（body `{ utterance }` trim 1–500 字）返回 `navigate` / `confirm_action` / `clarify` / `denied` / `fallback`（别名快路径 → LLM 选候选（2s 超时）→ 词法降级；denied 统一文案不泄露能力名）；route 不写业务数据，只建确认单 + 写 `portal.route` 审计（`candidate_keys` / `chosen_key` / `route_kind` / `confidence` / `model` / `latency_ms` / `degraded` / `utterance_hash` / `utterance_length`）；`GET /api/v1/portal/menu` 按实时权限过滤；`POST /api/v1/portal/actions/prepare`、`POST /api/v1/portal/actions/execute`、`POST /api/v1/portal/actions/confirmations/:id/cancel` 已实装。确认单建单时把 `params` / `summary` 落库（迁移 `20261221000200_action_confirmation_params`），execute 从服务端存值读取 params 并校验 `params_hash`，客户端不可改参。
+- **execute 幂等与 R-7 `comment`（已实装）**：`Idempotency-Key` 必填（`[A-Za-z0-9_.:-]{1,128}`）；`comment` trim 后 ≤500 字（超长 422 `validation_failed`，field `comment` code `max_length`）；按 `stateMachine.transitions[].commentField` 写入内部 tool `params`，不入 `params_hash`，但计入请求 hash（同 key 同 body 24h 重放原响应，同 key 不同 body 409 `conflict`）；`commentRequired` 缺 / 空白 → 422 `validation_failed`（code `required`），释放幂等占位且不核销确认单；他人 / 不存在确认单 404 `not_found`；已使用 → 409 `invalid_transition`；过期（校验时发现时置 `expired`）→ 409 `invalid_transition`；成功后同事务置 `used` + `used_at`、写 `action.execute` 审计（`confirmationId` / `capabilityKey` / `commentProvided` / 可选 `upstreamAuditId`）并缓存响应 24h。`cancel`：未使用 → 置 `expired` 返回 `{ ok: true }`；已过期 → 幂等 200 `{ ok: true }`；已使用 → 409 `invalid_transition`；**偏差记录**：`cancel` 不写审计事件（C8 §5 未定义 cancel 事件，后续如需审计由契约变更补）。
+- **管理只读端点（契约 §7.11 路径，R-8，已实装）**：`GET /api/v1/admin/audit/events`（`platform.audit.read`；`actorId` / `eventType` / 游标分页；旧 `/api/v1/admin/audit-events` 已移除 → 404）、`GET /api/v1/admin/dev/sessions`（`platform.audit.read`，只读全租户）、`GET /api/v1/app-deployments/:id`（`app.deploy`；返回 `DeploymentLogs { deploymentId, items, truncated }`，日志 ≤1MB 截断 + 脱敏；`/api/v1/apps/:key/deployments/:id/logs` 仅兼容别名）、`GET /api/v1/admin/todos`（登录 + 本人 + 按待办类型过滤权限）、`GET /api/v1/admin/files`（登录 + 可访问文件规则，复用 `files.listAccessible`）、`/api/v1/admin/{users,roles,permissions,capabilities}`（只读；`platform.identity.manage` / `platform.capability.write`）、`/api/v1/apps`、`/apps/:key`、`/apps/:key/deployments`（`app.deploy`）；审计参数与部署日志经 `admin/redact.ts` 脱敏（敏感键与连接串 / Bearer / key=value 文本）。
+- **OpenAPI**：`GET /api/openapi.json` 实装（`openapi.ts`）：非 production 公开 200；production 必须有平台管理员会话（`platform_admin` 或任一 `platform.*` 权限）——无 / 无效会话 401 `unauthorized`，非管理员 403 `forbidden`，`OPENAPI_ENABLED` 不绕过。根命令 `pnpm gen:types`（`dump-openapi.ts` + `openapi-typescript`）离线导出并生成 `packages/api-types/src/openapi.d.ts`；CI `quality` 增 `pnpm gen:types` + `git diff --exit-code` 无 diff 检查。
+- **outbox 防重投（R-6）**：三张源表 stale 扫描加 `NOT EXISTS (pgboss.job 同 name + singleton_key 且 state ∈ created/retry/active/completed)`；`resolveJobRelation` 自动探测 job 表所在 `pgboss*` schema（兼容多 schema / 测试角色）。
+- **runner 加固（R-1..R-3）**：`buildDockerRunArgs` 要求 `network` 必填（`none` 或 `xingyu-*`）、默认 `--user 1001:1001`；docker run 镜像白名单 `ghcr.io/<ORG>/xingyu-app-{builder|runtime|sandbox-test}:<tag>`（`ORG` 默认 `RainManGO`）与 `postgres:17`；`--pull never`；`FORBIDDEN_ENV_KEYS` 扩展（+ `ADMIN_DATABASE_URL` / `TEST_DATABASE_URL` / `SEED_TEST_DATABASE_URL` / `POSTGRES_PASSWORD` / `COOKIE_SECRET`，并按后缀拦 `*_MASTER_SECRET` / `*_API_KEY`，例外 `GATEWAY_HMAC_SECRET`）。
+- **compose**：`api` 增 `user: 1000:1000`、挂 `xingyu-data:/data/files` + `FILE_DATA_DIR=/data/files`；`migrate` 增 `user: 1000:1000`（仍未实跑）。
+- **迁移**：`20261221000200_action_confirmation_params`（`ALTER TABLE action_confirmations ADD COLUMN IF NOT EXISTS params jsonb NOT NULL DEFAULT '{}'::jsonb, ADD COLUMN IF NOT EXISTS summary text NOT NULL DEFAULT ''`；只加列，符合 C4 加法白名单；契约 C8-2026-12-21-01 已登记）。
 
 **worker（`node dist/worker.js`，W2 骨架）**：`DATABASE_URL` 必填（缺失 fail closed 退出 1）；启动 `startPgBoss` + 幂等 `ensureQueues(ALL_QUEUES)`，`startOutboxDispatcher` 默认每 5s 扫描（`WORKER_OUTBOX_INTERVAL_MS` 可调，`WORKER_OUTBOX_DISABLED=1` 关闭；扫描短事务用系统上下文 `app.is_system=true` 解 FORCE RLS，提交后再 `boss.send`）；消费 `dev.plan.generate`（`localConcurrency=1`）；当前 `stubPlanGenerate` 占位（不改 `design_plans` 状态、不写假产物，TODO W2），清理 / 对账为占位（TODO W2）；SIGINT/SIGTERM 优雅停止退出 0。compose 中 worker 仅 `xingyu-net`、非 root（`user: 1000:1000`）、持 `DATABASE_URL` + `LLM_*`，无 `SESSION_SECRET` / `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL`，不挂 `docker.sock`。
 
@@ -278,7 +299,7 @@ signature = lower_hex_hmac_sha256(appSecret, UTF-8(canonical))
 
 ### 5.1 Prisma 基线与迁移
 
-- 平台自身迁移：`apps/api/prisma/migrations/`，`prisma migrate deploy`（`MIGRATE_DATABASE_URL`），与应用迁移 `app_schema_migrations` **分开**。
+- 平台自身迁移：`apps/api/prisma/migrations/`，`prisma migrate deploy`（`MIGRATE_DATABASE_URL`），与应用迁移 `app_schema_migrations` **分开**。已落 4 个迁移：`20261220000000_init`、`20261221000000_rls_indexes_grants`、`20261221000100_pgboss_schema`、`20261221000200_action_confirmation_params`（`action_confirmations` 增 `params jsonb NOT NULL DEFAULT '{}'` / `summary text NOT NULL DEFAULT ''`，W3 第二批 `5c873e4`；契约 C8-2026-12-21-01 已登记）。
 - 表数口径（PRD §10、C8 §1）：**29 张新建/改造平台表（含 `idempotency_keys`）+ 1 视图 `user_directory`（非表）+ 2 张应用自有表**（`trip_requests`/`trip_request_events`，建在 `app_<key>` schema，不计入 29）；既有未改核心表 `tenants`/`sessions` 不计入。
 - 所有含 `tenant_id` 的业务表：`ENABLE + FORCE ROW LEVEL SECURITY` + 租户策略（`USING` + `WITH CHECK` 同断言）。
 - 关键索引/约束（C8 §4）：`module_specs(session_id,version)` 唯一、`design_plans(session_id,version)` 唯一、`code_versions(session_id,version)` 唯一、`dev_confirmations(session_id,gate,artifact_id,content_hash)` 唯一（W1-10 拟改为去 `content_hash`）、`code_version_files(code_version_id,path)` 唯一、`code_reviews` 部分唯一 approved、`test_reports(test_run_id)` 唯一、`notifications(tenant_id,user_id,dedupe_key)` 唯一、`todo_tasks` 部分唯一 open、`idempotency_keys(tenant_id,key)` 唯一、`app_deployments` 部分唯一活跃、`capability_aliases(tenant_id,alias_normalized)` 唯一。
@@ -331,7 +352,7 @@ apps/
       api/              # 薄封装（同 §7.3，各自一份）
 packages/
   ui/             # shadcn/ui 原语 + 主题 + 状态组件 + Layout + PageRenderer（W1-04 渲染器）
-  api-types/      # openapi.d.ts（`pnpm --filter @xingyu/api-types gen:types` 由 openapi-typescript 生成，CI 校验无 diff；根脚本待补）
+  api-types/      # src/index.ts DTO + src/openapi.d.ts（根 `pnpm gen:types` 离线生成，CI 校验无 diff）
 ```
 
 职责边界（ADR-11 D-1/D-2/D-6）：
@@ -344,6 +365,10 @@ packages/
 | `packages/api-types` | OpenAPI 生成的类型，两端共用；**不抽公共 API client 包**——两端各留薄封装（§7.3） |
 
 依赖方向：`web-dev / web-portal → ui + api-types`，共享包不反向依赖应用。业务应用页面渲染复用 `packages/ui` 的 `PageRenderer`（与开发端 F18 方案页同一渲染器）；线框 DSL 4 类页面不变。
+
+> **前端当前进度（2026-12-21，PR #165 合并 `a51f7c2`）**：`packages/api-types` 占位类型已替换为真实 DTO（MeResponse / LoginResponse / DevSession / FileObject / Page 等）+ C8 管理端 DTO + 门户契约类型；`web-dev` 会话列表 / 详情接真实 `/api/v1/dev/sessions`（详情 404 回退占位），管理端只读页标注 11 条待补端点（文案对齐 §7.11），G1→G5 步骤条、ReadOnlyTableCard 套 6 个只读页；`web-portal` 门户首页字段按 gateway 契约对齐（route `utterance`、五态 `type`、`ConfirmExecuteRequest` 带 `comment?`、幂等走 `Idempotency-Key` 头；当时 route / execute / confirmations 仍走 `VITE_PORTAL_MOCK`，后端未实现（W3 第二批 `5c873e4` 已实装，见下段））；W2 视觉走查对齐（A1Star 星群线稿、TableColumn.align、PageRenderer money 列右对齐、errorText 白名单不透传后端 message、EmptyState compact / NoAccess 星群、门户 429 warning 不暴露 message、Esc 取消在途请求、确认弹窗标题与 5 分钟倒计时）。测试（CI merge `a51f7c2`）：ui 3 files / 53、web-dev 3 files / 15、web-portal 3 files / 18，0 skip。
+>
+> **前端当前进度（2026-12-21，W3 第二批 `602deff`）**：`web-dev` 会话详情 404 →「会话不存在」错误态、不再回退 MOCK（MOCK 仅显式 `VITE_SESSION_MOCK=true`）；管理只读页全部接真实 API（`ADMIN_ENDPOINTS` 对齐契约 §7.11：admin users / roles / permissions / capabilities / audit/events / todos / files、apps、apps/:key、apps/:key/deployments、app-deployments/:id、admin/dev/sessions；新增 `AdminRolesPage`；原「11 条待补端点」占位移除）；`web-portal` 确认弹窗提交前校验 `comment`（必填缺失 / trim 后 >500 字拦截，不提交不核销）、execute 409 / 429 失败文案、`aria-live` 无障碍；`packages/api-types` 增 `DeploymentLogs` 并重新生成 `openapi.d.ts`（`gen:types`）；门户默认 `PORTAL_MOCK_DEFAULT`（`VITE_PORTAL_MOCK !== 'false'`）仍为 MOCK，可页内切换真实接口（route / menu / execute / cancel 已对接真实端点）。测试（本地 / 后羿口径，PR w3-batch2 推送后以 CI 为准）：web-dev 4 files / 21（`adminEndpoints.test.ts` 4、`SessionDetailPage.test.ts` 5、`client.test.ts` 6、`adminTypes.test.ts` 6）、web-portal 3 files / 24（`PortalHome.test.ts` 8、`client.test.ts` 9、`portalMock.test.ts` 7）、ui 3 files / 53。
 
 ### 7.2 路由表与守卫
 
@@ -398,7 +423,7 @@ fetch(url, {
 ```
 
 - **CSRF**：登录/退出/CSRF 接口在 `/api/v1/auth/*`；写方法（POST/PUT/PATCH/DELETE）带 `X-CSRF-Token`（与 session 绑定），网关校验，失败 403 `csrf_failed`；前端不重复校验。
-- **类型**：请求/响应类型从 `packages/api-types/openapi.d.ts` 引入（`pnpm --filter @xingyu/api-types gen:types` 生成，CI 校验无 diff；根脚本待补）。
+- **类型**：请求/响应类型从 `packages/api-types/src/openapi.d.ts` 引入——根命令 `pnpm gen:types`（后端 `dump-openapi` 离线导出 + `openapi-typescript`）生成，CI `quality` 用 `git diff --exit-code` 校验无 diff；`packages/api-types/src/index.ts` 为真实 DTO + C8 管理端 DTO + 门户契约类型（含 `ConfirmExecuteRequest.comment?`、`DeploymentLogs`）。
 - **RFC7807 错误映射**：错误体 `{ type, title, status, detail, code, requestId, errors? }`（`Content-Type: application/problem+json`）。封装统一解析为 `{ code, message, requestId, fieldErrors? }`：`code` 用于 §7.4 的 `notice tone=danger` 文案映射；`requestId` 与响应头 `X-Request-Id` 一致，错误提示可附带便于排查；`errors[]` 仅 422/400 展开为字段级提示。
 - **401 跳转**：任一请求 401 → 跳 `/login?next=<当前 URL>`（编码后，G-03：含路径与查询串），并在登录页显示「登录已过期」提示；**未完成表单不自动保存**。避免死循环——`/login` 页自身的 `/me` 401 不跳转。
 - **幂等**：部署/回滚/确认门/门户执行等写请求带 `Idempotency-Key`（**C7 §3**）；同 key 不同 body → 409 `conflict`，前端按冲突提示，不自动重试。
@@ -479,13 +504,14 @@ render(page: WireframePage, ctx: {
 
 ```
 apps/desktop/
-├── package.json          # @xingyu/desktop 0.1.0（独立 semver）, private, productName xingyu-desktop；scripts: build/dev/dist:mac/dist:win/typecheck/test
+├── package.json          # @xingyu/desktop 0.1.0（独立 semver）, private, productName xingyu-desktop；scripts: build/dev/dist:mac/dist:win/typecheck/test/verify:artifact
 ├── electron.vite.config.ts  # 只编 main + preload；不配 renderer 构建（产物 out/，打包在 release/）
 ├── tsconfig.json
 ├── electron-builder.yml     # 打包配置（§8.4）
 ├── build/                   # 图标：icon.icns（W2 由 assets/brand/desktop-512.png 生成）
-├── docs/desktop-package-ci.draft.yml  # 打包 CI 草稿（未合入 .github/workflows/）
-├── tests/                   # node:test：pages.test.mjs / security.test.mjs / state.test.mjs
+├── docs/desktop-package-ci.draft.yml  # 打包 CI 历史草稿（77f7bcb 已落独立 workflow `.github/workflows/desktop-package.yml`）
+├── scripts/check-artifact.mjs  # 产物校验：release/ 下 app.asar 仅含 out/** + package.json，无源码 / .env / source map / 密钥
+├── tests/                   # node:test：pages.test.mjs / security.test.mjs / state.test.mjs / artifact.test.mjs
 └── src/
     ├── main/
     │   ├── index.ts         # app 生命周期、单实例、窗口、地址/连接/重试状态机
@@ -500,7 +526,7 @@ apps/desktop/
 
 - `electron-vite` 只编译 `main` + `preload`，**不内置 renderer、不打包任何 Web 代码/静态产物**；`web-dev`/`web-portal`/`packages/*` 零改动，不 fork。
 - devDependencies 白名单：`electron`（精确锁定 `X.Y.Z`，升级视同换包重测）+ `electron-builder` + `electron-vite` + `typescript`；运行时依赖 0。**P1 不引入 `@electron/fuses`**（改写二进制，移 P1.5）。
-- W1 阶段为占位目录（仅 `package.json` + README）；W2 已落最小壳（张良，`cf2065f` / `81d9aa3`）：地址页 / 错误页 / 证书错误页、导航与安全基线、窗口记忆，以及 `tests/` 3 个 `node:test` 文件（页面、安全白名单、地址/连接/重试状态机）。
+- W1 阶段为占位目录（仅 `package.json` + README）；W2 已落最小壳（张良，`cf2065f` / `81d9aa3`）：地址页 / 错误页 / 证书错误页、导航与安全基线、窗口记忆，以及 `tests/` 3 个 `node:test` 文件（页面、安全白名单、地址/连接/重试状态机）；PR #165（`08d981a`）补主框架 HTTP 5xx → 本地 `/error`（`webRequest.onCompleted`，仅主框架 / 当前 origin / 当前窗口；4xx 与子资源不改），`state.test.mjs` +6，`node:test` 34 通过；`77f7bcb` 落桌面打包独立 workflow + `check-artifact.mjs` + `extraResources` 图标，`artifact.test.mjs` +6，`node:test` 40 通过（本地实跑 40/40）。
 
 ### 8.2 启动加载流程
 
@@ -526,7 +552,7 @@ apps/desktop/
 ### 8.4 地址页 / 错误页 / 窗口记忆 / 构建
 
 - **地址页**：启动时无合法 env/config 地址，或启动阶段首次连接失败 → 本地地址页（输入框预填 `http://localhost:8080` 或已尝试地址，仅预填不自动连接），仅允许 http/https、校验单一 origin，存 `userData/config.json` 后连接；跨机内部测试走 HTTPS（`Secure` Cookie 在非 localhost HTTP 下不生效），壳不降级、不提供忽略证书开关。
-- **错误页**：已成功加载过主框架后的运行期失败（`did-fail-load` 非证书错误 / 超时 / 断网）→ 本地原生错误页（通用文案 +「重试」重连当前 origin +「修改地址」），不暴露堆栈/URL；证书错误走 `/certificate-error`（无绕过）；**HTTP 5xx 当前直接渲染平台响应页，落本地错误页为 W3 待办**（`apps/desktop/README.md`）；P1 不做离线缓存/离线模式/本地数据库。
+- **错误页**：已成功加载过主框架后的运行期失败（`did-fail-load` 非证书错误 / 超时 / 断网）→ 本地原生错误页（通用文案 +「重试」重连当前 origin +「修改地址」），不暴露堆栈/URL；证书错误走 `/certificate-error`（无绕过）；**HTTP 5xx（PR #165 `08d981a` 已落）**：平台主框架返回 `statusCode ≥ 500` 时经 `session.defaultSession.webRequest.onCompleted` 监听（仅主框架、仅当前平台 origin、仅当前窗口），状态机 `shouldShowErrorPage` 判定后加载 `xingyu-local://local/error`，保留「重试」「修改地址」双入口；4xx 与子资源不改；证书错误仍走 `/certificate-error`；P1 不做离线缓存/离线模式/本地数据库。
 - **窗口记忆**：初始 `1200×800`、最小 `1024×720`、可最大化；`close` 写 `userData/window.json`（不监听 `resize`），恢复时按显示器可用区域夹取防 off-screen。
 
 ```bash
@@ -536,11 +562,14 @@ pnpm --filter @xingyu/desktop test        # node --test tests/*.test.mjs（无�
 pnpm --filter @xingyu/desktop dev         # 本地开发（可开 devtools 排障）
 pnpm --filter @xingyu/desktop dist:mac    # 本地 macOS dmg + zip（arm64/x64）
 pnpm --filter @xingyu/desktop dist:win    # Windows nsis（x64），本地 macOS 无需 Windows（走 CI）
+pnpm --filter @xingyu/desktop verify:artifact  # node apps/desktop/scripts/check-artifact.mjs --root apps/desktop/release
 ```
 
+- Electron 二进制下载不通时设 `ELECTRON_MIRROR=https://registry.npmmirror.com/-/binary/electron/` 与 `ELECTRON_CUSTOM_DIR=31.7.7`；mac 本地打包需 `apps/desktop/build/icon.icns`（由 `sips` 从 `assets/brand/desktop-512.png` 生成）。
+
 - `electron-builder.yml`：`appId: com.xingyu.platform.desktop`、`productName: xingyu-desktop`、`asar: true`、`artifactName: xingyu-desktop-${version}-${os}-${arch}.${ext}`；mac dmg+zip（arm64/x64）、win nsis（x64）；**未签名、不公证**。
-- **图标接入（Logo A1 定稿，2026-12-21）**：资源在仓库 `assets/brand/`，桌面壳不复制、从 workspace 根引用，保持单一来源。macOS `BrowserWindow({ icon: desktop-512.png })`，dmg 所需 `build/icon.icns` 由 `desktop-512.png` 生成并在 `mac.icon` 指向；Windows `BrowserWindow({ icon: desktop.ico })` + `win.icon` 指向 `assets/brand/desktop.ico`（已含 16–256 多尺寸）。关于页/深色标题栏用 `lockup-cn-light/dark.svg`（浅底 light、深底 dark，不混用），配色 shadcn 黑 #09090B / 白 #FAFAFA。详见 `assets/brand/README.md`。
-- CI `desktop-package` job 见 §10（当前仅 typecheck + build + 图标存在性检查；双平台打包 workflow 草稿见 `apps/desktop/docs/desktop-package-ci.draft.yml`，W3 合入并填实双架构路径断言，W4 末交付可安装包）。⚠ 本地 dev 可开 devtools 便于排障，**生产包（`app.isPackaged`）devtools 必须不可用**，验收以生产包为准。
+- **图标接入（Logo A1 定稿，2026-12-21）**：资源在仓库 `assets/brand/`，桌面壳不复制、从 workspace 根引用，保持单一来源。macOS `BrowserWindow({ icon: desktop-512.png })`，dmg 所需 `build/icon.icns` 由 `desktop-512.png` 生成并在 `mac.icon` 指向；Windows `BrowserWindow({ icon: desktop.ico })` + `win.icon` 指向 `assets/brand/desktop.ico`（已含 16–256 多尺寸）；`extraResources` 将 `assets/brand/desktop-512.png` 拷到打包产物 `Contents/Resources/assets/brand/desktop-512.png`（`app.isPackaged` 时 `index.ts` 从 `process.resourcesPath` 读取）。关于页/深色标题栏用 `lockup-cn-light/dark.svg`（浅底 light、深底 dark，不混用），配色 shadcn 黑 #09090B / 白 #FAFAFA。详见 `assets/brand/README.md`。
+- 打包 CI 见 §10：独立 workflow `.github/workflows/desktop-package.yml`（`77f7bcb`；`Desktop Package`，`workflow_dispatch` / tag `desktop-v*` / main 路径触发；macos-latest `dist:mac` + windows-latest `dist:win`；`CSC_IDENTITY_AUTO_DISCOVERY=false`；跑 `check-artifact.mjs`；artifact 保留 30 天）；`ci.yml` 内 `desktop-package` 骨架 job（typecheck + build + 图标存在性检查）保留；tag 挂 Release 为 W3 后期项，W4 末交付可安装包。⚠ 本地 dev 可开 devtools 便于排障，**生产包（`app.isPackaged`）devtools 必须不可用**，验收以生产包为准。
 
 ### 8.5 已知限制 / 不做项
 
@@ -568,7 +597,7 @@ pnpm --filter @xingyu/desktop dist:win    # Windows nsis（x64），本地 macOS
 | L7 桌面端两平台 | macOS（arm64/x64）+ Windows（x64），10 条 × 两平台（§9.5） | 手动 + `electron-builder` 产物断言；CI `desktop-package` job | 两平台各一份验收记录（W4 门禁 6） | 张良（打包）/ 盾山（验收） |
 | L8 全链路 / UAT | W3/W4 门禁、内部自测（团队扮演申请人/审批人/需求方） | `scripts/quickstart.sh` + `demo:reset` + W1-26 | 门禁签字表、内部自测基线 | 盾山 / 大乔+PM / 全体 |
 
-**apps/api 当前 spec（2026-12-21）**：`apps/api/test/` 共 10 个 spec 文件（含 W1-16 新增 `runner.spec.ts` 16 用例、`runner-docker.spec.ts` 37 用例）；集成测试需 PostgreSQL（CI 用 `REQUIRE_*` 强制真跑）。
+**当前测试计数（2026-12-21，PR #165 合并 `a51f7c2` CI run `50773955897` 实测，0 skip）**：`apps/api/test/` 共 10 个 spec 文件 / 117 用例（含 `runner.spec.ts` 16、`runner-docker.spec.ts` 37、`queue.spec.ts` +5、`queue.integration.spec.ts` +10）；apps/desktop 34（`77f7bcb` 增 `artifact.test.mjs` 6 条后 40，本地 `node --test` 40/40）；packages/app-sdk 2 files / 21；packages/generator-core 5 files / 27；packages/ui 3 files / 53；apps/web-dev 3 files / 15；apps/web-portal 3 files / 18。集成测试需 PostgreSQL（CI 用 `REQUIRE_*` 强制真跑）。
 
 ### 9.2 关键 API 用例清单（P1-M 8 条）
 
@@ -747,16 +776,18 @@ passed = exitCode === 0
 
 > 本节由后羿主笔。依据：架构 §12、`w1-drafts/.github/workflows/ci.yml`、CONTRIBUTING.md。
 
-**CI 工作流（已落库并启用；PR #164 CI 绿）**：触发 push `main` / PR / `workflow_dispatch`；`permissions: contents: read, pull-requests: read`；并发组 `ci-${{ github.ref }}`（`cancel-in-progress: true`）。
+**CI 工作流（已落库并启用；PR #164 / #165 CI 绿；PR #165 合并 `a51f7c2` run `50773955897` 全绿；W3 第二批随 PR w3-batch2 推送后待跑）**：触发 push `main` / PR / `workflow_dispatch`；`permissions: contents: read, pull-requests: read`；并发组 `ci-${{ github.ref }}`（`cancel-in-progress: true`）。
 
 | Job | 内容 |
 |---|---|
 | `dco` | PR 时校验每个 commit 含 `Signed-off-by: <名> <邮箱>`，否则失败（提示 `git commit -s`） |
 | `secrets` | `gitleaks/gitleaks-action@v2` 全量扫描 |
 | `licenses` | `license-checker-rseidelsohn --production --onlyAllow "MIT;Apache-2.0;BSD-2-Clause;BSD-3-Clause;ISC;0BSD;BlueOak-1.0.0;CC0-1.0;Unlicense;Python-2.0;Apache-2.0 WITH LLVM-exception"`，拒 GPL/AGPL 进运行依赖 |
-| `quality` | `postgres:17` 服务容器；init-db 角色与扩展、`prisma migrate deploy` ×2（幂等）、Q14 夹具与独立 seed 测试库；`pnpm -r lint/typecheck/test/build`（工作区串行）；`REQUIRE_RLS_TESTS / REQUIRE_QUEUE_TESTS / REQUIRE_APP_SDK_TESTS / REQUIRE_SEED_TESTS / REQUIRE_API_TESTS=1` 强制集成测试真跑；e2e / Playwright 待 W2–W3 接入 |
-| `desktop-package` | 当前：`typecheck` + `build` + 图标存在性检查（`icon.icns` / `assets/brand/desktop.ico`）；`workflow_dispatch` + tag `desktop-v*` 触发；双平台打包 matrix 见 `apps/desktop/docs/desktop-package-ci.draft.yml`（W3 合入；`CSC_IDENTITY_AUTO_DISCOVERY=false` 未签名，产物 `apps/desktop/release/*.dmg\|zip\|exe`，`retention-days: 30`） |
+| `quality` | `postgres:17` 服务容器；init-db 角色与扩展、`prisma migrate deploy` ×2（幂等）、Q14 夹具与独立 seed 测试库；`pnpm -r lint/typecheck`；**`pnpm gen:types` + `git diff --exit-code -- packages/api-types/src/openapi.d.ts`（无 diff 检查，`5c873e4`）**；测试（`REQUIRE_RLS_TESTS / REQUIRE_QUEUE_TESTS / REQUIRE_APP_SDK_TESTS / REQUIRE_SEED_TESTS / REQUIRE_API_TESTS=1` 强制集成测试真跑）与 `build`（工作区串行）；e2e / Playwright 待 W2–W3 接入 |
+| `desktop-package` | 骨架 job（`ci.yml` 保留）：`typecheck` + `build` + 图标存在性检查（`icon.icns` / `assets/brand/desktop.ico`）。双平台打包已落独立 workflow `.github/workflows/desktop-package.yml`（`77f7bcb`，Actions 名 `Desktop Package`；`workflow_dispatch` + tag `desktop-v*` + main 路径触发；矩阵 `macos-latest` → `dist:mac` / `windows-latest` → `dist:win`；`CSC_IDENTITY_AUTO_DISCOVERY=false` 未签名；`check-artifact.mjs` 校验产物；artifact `xingyu-desktop-macos-latest` / `xingyu-desktop-windows-latest`，`retention-days: 30`；未实跑；tag 挂 Release 为 W3 后期项） |
 
+- **fresh checkout 单测修复（2026-12-21，`121a263`）**：CI 在 build 之前跑 test，`web-dev` / `web-portal` 的 `vitest.config.ts` 将 `@xingyu/ui` 解析到源码（`packages/ui/src`），避免 `packages/ui/dist` 尚不存在时 import 失败。
+- **gen:types 无 diff 门禁（2026-12-21，`5c873e4`）**：CI `quality` 在 typecheck 后执行 `pnpm gen:types`（`dump-openapi` 离线导出 → `openapi-typescript` 生成 `packages/api-types/src/openapi.d.ts`），并以 `git diff --exit-code` 断言提交的 `openapi.d.ts` 与后端路由一致。
 - 构建产物（待 W2–W3 合入）：api + web-dev + web-portal（caddy 双静态镜像）+ 3 个模板镜像（app-builder/app-runtime/sandbox-test）；main/tag 推公开 GHCR；Trivy 镜像漏洞扫描（只报告不阻断 P1）。
 
 **备份与恢复（NFR3，DG-07）**：
@@ -795,17 +826,17 @@ passed = exitCode === 0
 | W1-14 | pg-boss 初始化 + outbox 骨架 + 幂等测试 | 后羿 | W1-12、13 | P0/1 | 已落库（W2 2026-12-21；`worker.ts` + `outbox-dispatcher` + `invalid-payload-audit`；`dev.plan.generate` 执行器与清理 / 对账占位 TODO W2） |
 | W1-15 | Compose 初版 + `.env.example`（双前端 + `/`→302 `/login`） | 后羿+曹操 | W1-12/13 | P0/1 | 必做 |
 | W1-16 | runner 骨架（`RUNNER_ROLE=sandbox\|deploy`）+ compose 两服务 | 后羿 | W1-15 | P1/1 | 已落库（W2 2026-12-21；`runner.ts` + `runner/` + 2 个 spec + compose 两服务；M-1..M-6 已修） |
-| W1-17 | 模板镜像骨架 + templateVersion 脚本 + 离线验证 | 后羿+盾山 | W1-11、06 | P1/1.5 | 顺延 W2 前半（最高优先） |
-| W1-18 | `@xingyu/app-sdk` 骨架 + 单测 | 后羿 | W1-02、13 | P1/1.5 | 顺延 W2 前半 |
-| W1-19 | `templates/app-base` 骨架 | 后羿+鲁班 | W1-11、03/04 | P1/1.5 | 顺延 W2 前半 |
-| W1-20 | `generator-core` 骨架 + validator + CLI | 后羿 | W1-03 | P1/1.5 | 顺延 W2 前半 |
+| W1-17 | 模板镜像骨架 + templateVersion 脚本 + 离线验证 | 后羿+盾山 | W1-11、06 | P1/1.5 | 部分落库（W2 第一批：`template-version.mjs` + 镜像 / 离线脚本；镜像构建与离线验证未实跑，待 Docker） |
+| W1-18 | `@xingyu/app-sdk` 骨架 + 单测 | 后羿 | W1-02、13 | P1/1.5 | 已落库（W2 第一批 PR #164；`packages/app-sdk`，21 用例） |
+| W1-19 | `templates/app-base` 骨架 | 后羿+鲁班 | W1-11、03/04 | P1/1.5 | 已落库（W2 第一批 PR #164；`templates/app-base` + critical / business 测试） |
+| W1-20 | `generator-core` 骨架 + validator + CLI | 后羿 | W1-03 | P1/1.5 | 已落库（W2 第一批 PR #164；`packages/generator-core`，27 用例） |
 | W1-21 | 前端骨架（双前端 + 共享包 + 落地/切换/NoAccess） | 鲁班 | W1-12 | P0/2.5 | 必做 |
-| W1-22 | 种子数据骨架 + `demo:reset` | 后羿+大乔 | W1-13、03 | P1/0.5 | 顺延 W2 前半 |
-| W1-23 | CI 工作流（含桌面 job 骨架） | 后羿+PM/大乔+张良 | W1-11 | P0/0.5 | 必做（草稿） |
+| W1-22 | 种子数据骨架 + `demo:reset` | 后羿+大乔 | W1-13、03 | P1/0.5 | 已落库（W2 第一批 PR #164；`prisma/seed.ts` + `scripts/demo-reset.ts`，seed 集成 4 用例） |
+| W1-23 | CI 工作流（含桌面 job 骨架） | 后羿+PM/大乔+张良 | W1-11 | P0/0.5 | 已落库（PR #164 / #165 CI 绿；双平台打包 job 待 W3） |
 | W1-24 | OS1–OS8 初版 | 大乔+PM | D5 | P0/0.5 | 必做（草稿） |
 | W1-25 | 交互稿第一版（双前端信息架构） | 小乔+大乔（鲁班） | — | P0/2（设计） | 必做 |
 | W1-26 | W1 验收演练脚本与清单 | 盾山+后羿 | W1-12..15、23 | P0/0.5 | 必做（最小版） |
-| W1-27 | 契约/Issue 落库与看板 | PM+曹操 | D5 | P0/0.25 | **暂停**（待老板 commit/push） |
+| W1-27 | 契约/Issue 落库与看板 | PM+曹操 | D5 | P0/0.25 | 已落库（契约 / ADR / issue 表已入库；PR #164 / #165 已合并） |
 | D-1 | ADR-12 契约 + 安全基线 + CI job 骨架 + 桌面占位 | 张良+曹操（鲁班 review） | — | W1（张良≈0.25+曹操0.25） | W1 |
 | D-2 | Electron 壳 + 安全基线 + 地址/错误页 + 打包 + 两平台 artifact | 张良 | W1-11、ADR-12、W1-21 | W2–W4，3.0–4.0（增量） | 非 W1 |
 | D-3 | 桌面端两平台验收（10 条）+ 内部安装说明 | 盾山+大乔/曹操 | D-2 | W4，QA 1.0 | 非 W1 |
@@ -852,7 +883,7 @@ passed = exitCode === 0
 6. **未实测项**：镜像大小/启动时间、沙箱资源限额（4C/8GB 起点）、桌面包体/内存、覆盖率基线——均标"需实测"，本文不写结论。
 7. **R01 跨应用隔离**：P1 必堵，W2 最前端落地；若未落地触发再砍清单 A（§9.4 风险提示）。
 
-> **与架构文档 §16.4 六项跨草稿口径的对齐（PM 2026-12-20 已裁定，不再待议）**：本文已全部按裁定口径写——① 确认单有效期 **5 分钟**（§4.6）；② 沙箱 app `/healthz` **30s**、生产部署 **60s**（§9.3 / §4.6）；③ 幂等冲突 **409 `conflict`**（§3/§4.6/§7.3）；④ 部署/动作 API 路径以 **C7 §3** 为准（§4.6 已列全，架构 v1.1 旧写法作废）；⑤ 备份保留 **3 份**（§5.2）；⑥ 确认单三态 `pending|used|expired`（成功 200 后同事务 `used`，§4.6）。架构文档已更新至 `docs/architecture.md` v1.0-draft.5（md5 `f7ae470d6a4ad2c6a20abfe3980b2750`），PRD 已同步至 md5 `6f4bb47e255a55ca3206049f005aa6a6`（E21，974 行 / 189,239 字节）。
+> **与架构文档 §16.4 六项跨草稿口径的对齐（PM 2026-12-20 已裁定，不再待议）**：本文已全部按裁定口径写——① 确认单有效期 **5 分钟**（§4.6）；② 沙箱 app `/healthz` **30s**、生产部署 **60s**（§9.3 / §4.6）；③ 幂等冲突 **409 `conflict`**（§3/§4.6/§7.3）；④ 部署/动作 API 路径以 **C7 §3** 为准（§4.6 已列全，架构 v1.1 旧写法作废）；⑤ 备份保留 **3 份**（§5.2）；⑥ 确认单三态 `pending|used|expired`（成功 200 后同事务 `used`，§4.6）。（当时基线：架构 v1.0-draft.5、PRD md5 `6f4bb47e…`；当前基线：架构 v1.0.1 2037 行 / 232,317 字节 / md5 `df864d0b0a6947b5262f2f89a6add44f`、C8 data-model 201 行 / 22,804 字节 / md5 `609aec6c2949d04df00afcbb7eaa2a68`、PRD v1.3 974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`，见文首）。
 
 > **架构 7 条裁定（G-01..G-06，PM 2026-12-20）口径对齐**：G-01 review 超时=待办常驻+创建时通知、超时不重发不自动通过（P1.5 补重发）→ §4.7；G-02 P1 单部门模型 `users.department_id`、不支持跨部门兼职 → §4.2；G-03 401 → `/login?next=<当前 URL>`+登录过期提示、未完成表单不自动保存 → §7.3；G-04 桌面本地页 CSP `default-src 'self'`、导航白名单拦截、关窗=退出、退出走 Web `/logout` → §8.2/§8.3；G-05 `pnpm -r build` 覆盖 `apps/desktop` → §9.1/§10；G-06 P1-M 不设独立熔断器、LLM 超时/失败即降级+限流 429 → §4.7。C7 §3 补 prepare/cancel 路径（新 md5 `d71b9d698ef7c8c8cd92ee3c9c597b02`）→ §4.6 API 路径段。
 
@@ -872,3 +903,7 @@ passed = exitCode === 0
 | 2026-12-21 | W2 文档-实现一致性同步：§1/§2 目录树（`runner/`、`bootstrap.ts`、`templates/app-base`、app-sdk、generator-core、scripts、docker）；§8 桌面端（state/pages/pure/security/tests、地址页预填不自动连、产物 `out/`、5xx 待 W3）；§10 CI 现状；需求基线 PRD md5 → `40ea8cb2…`（974 行 / 189,418 字节，F1 scrypt） | PM 2026-12-21 指示（一致性核对 + scrypt 同步） | 大乔、后羿、张良、鲁班、PM |
 | 2026-12-21 | W1-16 runner 合入前同步：§2 env 补 `RUNNER_ROLE` / `RUNNER_RECONCILE_INTERVAL_MS` / `RUNNER_RECONCILE_DISABLED`、去掉 runner「工作区在途」、compose 记 7 服务；`gen:types` 改 filter 命令（根脚本待补）；§4.4 注明 Caddy 未加 `request_body` 限额（Fastify 20MB 承担）；§9.1 记 api 10 个 spec（runner 16 + runner-docker 37 用例）；§11 W1-16 标已落库 | PM 2026-12-21 handoff（W1-16 合入前 docs 同步） | 大乔、后羿、PM |
 | 2026-12-21 | worker / outbox 落库同步：§1/§2 目录补 `worker.ts` / `queue/`；§2 env 补 `WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED`；§4.6 补 worker 段（outbox 5s 扫描、`dev.plan.generate` 占位、非法 payload 审计 `dev.step.failed`、compose 约束）；§11 W1-14 标已落库（8b3c41e） | PM 2026-12-21 handoff（worker/outbox 同步） | 大乔、后羿、PM |
+| 2026-12-21 | PR #165 合并（`a51f7c2`）+ 架构 v1.0.1 / C7-2026-12-21-01 同步：文首 / §1 / §4.6（execute body `{ confirmationId, comment? }` 与 comment 规则）/ §7 前端进度（真实 DTO、会话接真实 API、视觉走查、门户仍 mock）/ §8 桌面 5xx 错误页 / §9.1 测试计数（api 10 files/117、desktop 34、ui 53、web-dev 15、web-portal 18 等）/ §10 CI 修复 / §11 W1-17..23、W1-27 状态 | PM 2026-12-21 handoff（PR #165 + 契约 v1.0.1 同步） | 大乔、PM、后羿、鲁班、张良、盾山 |
+| 2026-12-21 | 桌面安装说明并入（G-7）+ 77f7bcb：§8 目录树补 `scripts/check-artifact.mjs` / `artifact.test.mjs` / `verify:artifact`、build 命令补 `verify:artifact` 与 `ELECTRON_MIRROR`、`extraResources` 图标、独立 workflow `.github/workflows/desktop-package.yml`；§9.1 desktop 40；§10 `desktop-package` 行更新 | PM 2026-12-21 handoff（合并张良桌面安装建议）+ `77f7bcb` | 大乔、张良、PM |
+| 2026-12-21 | W3 第二批文档同步（后羿 `5c873e4` + 鲁班 `602deff`，随 PR w3-batch2）：§1/§2 目录补 `portal/` / `admin/` / `capability/` / `openapi.ts` / `dump-openapi.ts` / `openapi.d.ts`、env 补 `FILE_DATA_DIR` / `ORG`、`pnpm gen:types` 根命令；§4.6 补门户五态 / 动作确认 / R-7 comment / 幂等 / cancel 偏差 / 管理只读端点 / OpenAPI / outbox 防重投 / runner R-1..R-3 / compose / 迁移；§5.1 迁移 4 个；§7.1/§7.3 前端进度与 openapi.d.ts；§9.1 测试计数（api 12/166、web-dev 21、web-portal 24 等）；§10 gen:types 无 diff | PM 2026-12-21 handoff（W3 第二批文档同步） | 大乔、后羿、鲁班、PM |
+| 2026-12-21 | 架构基线 md5 更新 + C8-2026-12-21-01（曹操 `663585c`）：`docs/architecture.md` 2037 行 / 232,317 字节 / md5 `df864d0b0a6947b5262f2f89a6add44f`（原 `63522b3a…` 过时）；`docs/architecture/contracts/data-model.md` 201 行 / 22,804 字节 / md5 `609aec6c2949d04df00afcbb7eaa2a68`（§2.8 `action_confirmations.params` / `summary`、§6 第 10 条、§7 变更记录）；文首 / §1 / §4.6 / §5.1 / §12.2 同步 | PM 2026-12-21 handoff（C8-2026-12-21-01 / data-model） | 大乔、曹操、PM |

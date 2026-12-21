@@ -3,7 +3,7 @@
 - 作者：盾山；日期 2026-12-21；状态：**执行版（W1-26 后续）**；落库：`docs/qa/w2-test-plan.md`
 - 依据：
   - 曹操《W2 架构澄清》`chat-scratch/e08d693da710036d21cf3b4f23395d5f/w2-arch-clarifications.md`（§1 outbox/队列、§2 sandbox-runner、§3 模板镜像/templateVersion、§4 网关签名头与 API 路径、§5 PageRenderer 偏差）
-  - 大乔《出差申请单端到端验收用例清单》`docs/acceptance-trip-request.md` v0.4（70 新 + 31 引用，映射 E1–E21 / PRD §5.4-27 / W3/W4 门禁）
+  - 大乔《出差申请单端到端验收用例清单》`docs/acceptance-trip-request.md` v0.4（71 新 + 31 引用，映射 E1–E21 / PRD §5.4-27 / W3/W4 门禁）
   - `docs/copy-guide.md`（22 错误码文案 + 字段级文案，用作 UI 断言）
   - `docs/development.md` §9.2–§9.11、C1–C8、PRD v1.3
 - 口径：用例 ID 沿用大乔清单，不重造；本文只补**执行层映射、前置数据、断言口径、W2 排期、复核缺口**，不复制清单正文。未验证项标「需实测」，不写结论。
@@ -85,7 +85,7 @@
 
 ## 8. 大乔清单纳入方式
 
-- 70 新 + 31 引用全量纳入 W3/W4 门禁执行集；我不复制条目，只在 `docs/qa/w2-e2e-cases.md` 提供 K/G 编号的可执行实现，其余按大乔清单步骤执行并记录证据（用例ID/时间/commit/环境/结果/证据/缺陷号）。
+- 71 新 + 31 引用全量纳入 W3/W4 门禁执行集；我不复制条目，只在 `docs/qa/w2-e2e-cases.md` 提供 K/G 编号的可执行实现，其余按大乔清单步骤执行并记录证据（用例ID/时间/commit/环境/结果/证据/缺陷号）。
 - E1–E21 中「文档口径」类（E14/E16/E17/E19）不产生运行用例，评审核对 PRD 文本；可测类映射到 PORTAL/TRIP/SEED/DEP/GW/UI/DESK。
 - PRD §5.4 27 条异常边界已由大乔 §15 全覆盖映射，我的 e2e 草稿只实现其中 K01–K08 + G01–G03。
 - Q-01（仅 dev.* 访问 `/portal/*` → NoAccess）与 Q-02（K03 用现有 admin 覆盖，不新增 demo 账号）按大乔裁定执行；e2e 如需独立账号放测试夹具，不进 demo 列表。
@@ -94,7 +94,7 @@
 
 - 所有性能数字（NFR-01/02）、沙箱资源峰值、镜像大小/启动时间、桌面包体/内存、覆盖率基线均「需实测」，不作承诺。
 - W1 main 的 quality job 已绿（run 50746564836），但 RLS 集成测试在 CI 中是显式 skip（表未建）；W2 已合入 main（PR #164，merge `bd4bc9d`）且 CI run 50764753264 全绿：真迁移 + `REQUIRE_RLS_TESTS=1` 等五个 REQUIRE 开关均生效，全量测试 0 skip（证据见 §10）。W1 的 skip 不作为通过依据，W2 以真跑结果为准。
-- 仍未实跑：Docker Compose 起平台、Caddy 运行期路由、模板镜像 `--network none` 离线构建、桌面双平台打包、§9.2 e2e K01–K08 + G01–G03（需 API/DB 全栈）——原因与真实缺口见 `docs/qa/w2-acceptance-report.md`。
+- 仍未实跑：Docker Compose 起平台、Caddy 运行期路由、模板镜像 `--network none` 离线构建、桌面双平台打包、§9.2 e2e K01–K08 + G01–G03（需 API/DB 全栈；脚本 `scripts/qa/e2e.sh` 已在合并后 main 实跑，平台基线 P01–P05 PASS、K/G 路由未实装 SKIP，见 §12.3）——原因与真实缺口见 `docs/qa/w2-acceptance-report.md`。
 - 不 commit/push；阶段检查点回报 PM。
 
 ## 10. W2 第一批复核（盾山，2026-12-21；已关闭）
@@ -105,7 +105,7 @@
 
 - 全部 check SUCCESS：DCO sign-off / gitleaks / License allowlist / desktop build check / lint·typecheck·test·build（quality）。
 - quality 测试汇总（日志原文）：apps/api 8 files / 47 passed；desktop 10 pass / 0 skipped；app-sdk 2 files / 21 passed；generator-core 5 files / 27 passed；ui 2 files / 49 passed；web-dev 1 file / 3 passed；web-portal 2 files / 9 passed。**全量 0 skip**（五个 `REQUIRE_*=1` 生效，skip 即失败）。
-- 注：CI run 50764753264 的 desktop 计数 **10** 是合并前 head `e00fbf88` 的计数；`fc2065f` 增加状态机单测后为 **28**（security 10 + pages 8 + state 10），本地实跑（HEAD `7ce2229`）为 **28 pass / 0 skipped**（见 §11）。
+- 注：本节为 **W2 第一批历史计数**（以 §12 PR #165 合并后计数为准）；CI run 50764753264 的 desktop 计数 **10** 是合并前 head `e00fbf88` 的计数；`fc2065f` 增加状态机单测后为 **28**（security 10 + pages 8 + state 10），本地实跑（HEAD `7ce2229`）为 **28 pass / 0 skipped**（见 §11）。
 - 历史记录：修复前 run `50759957381`（head `535fc7fd`）quality FAILURE，`packages/app-sdk/test/context.integration.spec.ts` `permission denied for schema public`；根因是当时 `docker/init-db.sql` 未把 `public` schema owner 给 `xingyu_migrator`；已在 `e00fbf88` 修复并入 main。
 
 ### 10.2 复核缺口关闭情况（对照首轮 6 项）
@@ -123,7 +123,7 @@
 
 1. **模板 critical 用例是静态契约断言，不是 HTTP 端到端**：`api-guard.test.ts` 验证 `verifyGatewayHeaders` 正反例 + 读 `gateway.guard.ts` 字符串 + manifest/迁移文本断言，未真正向运行中的应用发 401/403 请求。形式上满足 C5 判定（5 critical + 1 business 全 passed），但 K01–K08 级别的真实 HTTP 断言仍待 W3/W4 e2e 补齐。
 2. **模板测试的运行期解析风险**：`templates/app-base/package.json` 未声明 `@xingyu/app-sdk` 与 vitest 依赖，测试依赖 sandbox-test 镜像预装（`/opt/xingyu/test/node_modules/@xingyu/app-sdk` + `NODE_PATH`）；ESM 下 `NODE_PATH` 不生效，需 sandbox runner 将 `node_modules` 挂入 `/workspace` 或改为显式依赖——待 W2 sandbox 实装验证（本地实跑是用临时 symlink 验证用例本身通过）。
-3. **Compose / Dockerfile.api 仍为 W1 占位**：`docker/Dockerfile.api` CMD 为 `console.log('xingyu api placeholder (W1)...')`、compose `migrate` 为 `echo` 占位；主工作树已有未提交的 runner 实装改动，但 HEAD（main）上仍不能靠 Compose 起真实平台。
+3. **Compose / Dockerfile.api 仍为 W1 占位**：`docker/Dockerfile.api` CMD 为 `console.log('xingyu api placeholder (W1)...')`、compose `migrate` 为 `echo` 占位；runner 骨架已随 PR #165（`a51f7c2`）落库（`apps/api/src/runner.ts` + `runner/`、compose `sandbox-runner`/`deploy-runner`），但执行 handler 未实装、未实跑，main 仍不能靠 Compose 起真实平台。
 4. **`server.ts`/模板路由无运行时测试**：模板仅静态断言，未起模板应用做 HTTP 探测。
 
 ### 10.4 复核结论
@@ -132,6 +132,7 @@
 
 ## 11. 本地实跑回填（2026-12-21，盾山）
 
+- **历史说明**：本节为 W2 第一批合并后首次本地实跑（HEAD `7ce2229`）的计数与证据；PR #165（`a51f7c2`）合并后最新计数与实跑见 §12（api 117 / desktop 40 / ui 53 / web-dev 15 / web-portal 18 等），本节旧计数不删除、仅作历史。
 - 环境：macOS（darwin 24.6.0）、Node v22.16.0、pnpm 10.13.1、本地临时 PostgreSQL 15.12（Homebrew，独立 data dir，端口 55432，非任何共享环境）；**Docker daemon 不可用**。
 - 命令：`bash scripts/qa/acceptance.sh`（在 HEAD `7ce2229` 的干净 worktree 中执行；主工作树含其他 worker 未提交改动，未触碰）。脚本步骤与 `docs/qa/w2-acceptance-report.md` §2 一一对应。
 - 结果：**exit 0，无 FAIL**；执行项全 PASS，未执行项均为 SKIP（原因见 §9 与验收报告 §4）。
@@ -154,7 +155,7 @@
 | 计划节 | 项 | 本轮结论 | 证据 / 说明 |
 |---|---|---|---|
 | §4 | 队列 outbox / 幂等（W1-14） | **实跑 PASS（单元+PG 集成）；部分未覆盖** | `queue.spec.ts` 5 + `queue.integration.spec.ts` 5（真实 PG，REQUIRE_QUEUE_TESTS=1，CI + 本地均通过）；pgboss schema 迁移 + GRANT 生效。集成覆盖：投递/消费、同 singletonKey 在 queued/active 期间重复投递只执行一次、重启后未完成任务重放一次、条件更新幂等 0 副作用。**未覆盖**：入队失败不回滚业务行/outbox 5s 重投、畸形 payload 标失败+审计、事务边界（长调用不在 DB 事务内）——仅代码审阅，无测试。 |
-| §5 | sandbox-runner（SBX-01..08） | **未跑（未验证）** | main HEAD 无 sandbox runner 实装（runner 代码在主工作树其他 worker 未提交改动中）；本机 Docker daemon 不可用；容器 label/不注入 env/超时/并发锁/advisory lock 均未实跑。 |
+| §5 | sandbox-runner（SBX-01..08） | **未跑（未验证）** | runner 骨架已随 `a51f7c2` 落库（`runner.ts` + `runner/{service,docker,reconcile}.ts`；`runner.spec.ts` 16 + `runner-docker.spec.ts` 37 单测通过），但执行 handler 未实装（stub：claim → failed，fail closed）、未实跑；本机 Docker daemon 不可用；容器 label/不注入 env/超时/并发锁/advisory lock 均未实跑。 |
 | §6 | 模板镜像 / templateVersion（GEN-04、GEN-02） | **部分实跑 PASS；离线镜像未跑** | 模板渲染 + critical/business 6 条通过（本地临时 symlink `@xingyu/app-sdk` + vitest 127.0.0.1 config）；generator-core 27 含 hash/validate-spec/render/alias/artifact-validator。`--network none` 镜像离线构建/`offline-images.sh` 需 Docker → SKIP。模板 critical 为静态契约断言非 HTTP e2e（§10.3-1）；模板依赖解析风险待 sandbox 验证（§10.3-2）。 |
 | §7 | 网关签名头 / API 路径 / 路由 / 文案 | **单测与静态 PASS；运行期未跑** | app-sdk `headers.spec.ts` 12（签名向量正反例/头剥离/canonical）、`context.integration.spec.ts` 9（真实 PG）；模板 `api-guard.test.ts` 5（verifyGatewayHeaders 正反例、守卫源码/manifest/迁移文本）；Caddyfile 静态核对 PASS（`/api/*`、`/app/*`、`/healthz`、`/readyz`、`/dev/*`、`/portal/*`、`/`→302 `/login`、`/login*`、CSP）。Caddy 运行期路由/头注入、网关实际转发、22 码文案 UI 断言、K01–K08/G01–G03 e2e **均未执行**。 |
 | §3/S6 | C4 迁移 / RLS 10 条 | **实跑 PASS** | CI run 50764753264 + 本地 `rls.integration.spec.ts` 10 tests 全过、0 skip（含 `⑪` pgboss schema、`⑩` 3 个部分唯一索引、24 表 FORCE RLS、`user_directory`、audit_events 只读、Q14 schema 隔离）。 |
@@ -176,3 +177,50 @@
 - K01–K08 + G01–G03 e2e（`docs/qa/w2-e2e-cases.md`）：需完整应用生成+部署+网关链路，未执行。
 - 负向 CI 门禁（GPL 依赖 / 假密钥 / 缺 DCO）：未做。
 - 性能/资源/镜像大小数字：需实测，未承诺。
+
+
+## 12. W3 批次（PR #165 合并后）复核与实跑回填（2026-12-21，盾山）
+
+- 对象：PR #165（**MERGED**，merge `a51f7c2`，head `94ef820`；含后羿 outbox F-01/F-02 + Q-01..Q-09、W1-16 runner 骨架、鲁班/小乔前端测试与 UI 组件单测、张良桌面 5xx 错误页、以及盾山 QA 文档/脚本提交）。
+- #142 / #152 已关闭。
+
+### 12.1 CI 实测（PR run `50773619058`，head `94ef820`，gh 复核）
+
+- 5/5 全绿：DCO sign-off / gitleaks / License allowlist / desktop build check / **lint·typecheck·test·build（quality）**。
+- quality 测试计数（日志原文，全量 **0 skip**）：
+  - apps/api：10 files / **117 passed**——`queue.integration.spec.ts` **15**（原 5 + Q-01..Q-09 新增 10；真实 PG `REQUIRE_QUEUE_TESTS=1`）、`queue.spec.ts` **10**（原 5 + worker 配置 2 + Q-07 1 + Q-08 2）、`rls.integration.spec.ts` 10、`runner.spec.ts` 16、`runner-docker.spec.ts` 37、`errors.spec.ts` 9、`auth-files.spec.ts` 6、`seed.integration.spec.ts` 4、`seed.spec.ts` 5、`api.integration.spec.ts` 5。
+  - apps/desktop：**34 pass / 0 skipped**（`08d981a` 5xx→error 页 +6；**head `94ef820` 早于 `77f7bcb`**，`77f7bcb` 又增 `artifact.test.mjs` 6 条 → 本地当前 main 后 40/40，见 §12.2 注）。
+  - packages/app-sdk：2 files / 21；packages/generator-core：5 files / 27；packages/ui：3 files / **53**（permissions 15、components 3、PageRenderer 35）。
+  - apps/web-dev：3 files / **15**（client 6、adminTypes 6、SessionDetailPage 3）；apps/web-portal：3 files / **18**（portalMock 7、client 9、PortalHome 2）。
+- 历史：同 PR 上一轮 run `50772867587`（head `19f1566`）quality FAILURE——新前端测试 import `@xingyu/ui` 在 fresh checkout 无 `packages/ui/dist` 时解析失败；`121a263` 在 web-dev/web-portal `vitest.config.ts` 加 `resolve.alias` 指向 `packages/ui/src/index.ts` 后转绿。
+
+### 12.2 本地实跑（合并后 main 干净 worktree `689c796`，临时 PG15，`bash scripts/qa/acceptance.sh`）
+
+- 结果：**exit 0，无 FAIL**；SKIP：Docker daemon 不可用（compose config / 模板镜像离线构建）、compose 运行期（`docker/Dockerfile.api` 仍 W1 占位；compose `worker`/`sandbox-runner`/`deploy-runner` 虽已改 `node dist/worker.js|runner.js`，镜像未实装）、桌面打包（W3）。
+- `REQUIRE_*=1` 下 `pnpm -r --workspace-concurrency=1 test` **0 skip**：与 CI 一致——api 10 files/117（queue.integration 15、queue.spec 10、rls 10、runner 16、runner-docker 37、errors 9、auth-files 6、seed.integration 4、seed.spec 5、api.integration 5）；desktop 34/0 skipped（`689c796` 时；**当前 main `77f7bcb` 后本地 40/40**，见下注）；app-sdk 21；generator-core 27；ui 3 files/53；web-dev 3 files/15；web-portal 3 files/18。
+- **desktop 计数差异说明**：CI run `50773619058` 的 head `94ef820` 早于 `77f7bcb`（两平台未签名打包 workflow + `check-artifact.mjs` + `artifact.test.mjs` 6 条），故 CI 值 **34**；合入 `77f7bcb` 后盾山在当前 main 本地执行 `node --test apps/desktop/tests/*.test.mjs` 实测 **40 pass / 0 fail / 0 skipped**（security 10 + pages 8 + state 16 + artifact 6）。下次 CI 全量跑应显示 desktop 40。
+- 迁移 ×2 幂等（3 applied / 2nd 0 new）、Q14 夹具、独立 `xingyu_seed_test`、模板 critical/business、demo:reset + `DEMO_SEED=false` 拒绝均 PASS。
+- §4 队列 / outbox 映射更新：入队失败不回滚+重投、outbox 真实表 stale 扫描、消费前 parse 失败+审计、advisory lock 真实并发、事务边界、过期/不重试等已由 PR #165 补齐并在 CI/本地真实 PG 实跑（Q-01..Q-09）；Q-10 按 C5 §1/澄清 §1 跳过；Q-04 缺合法 tenantId 时仅日志的偏差记录在案。关闭明细见 `docs/qa/queue-outbox-gaps.md` §4。
+- 说明：本地 worktree 的 `node_modules` 为软链主仓库（含已构建 `packages/ui/dist`），fresh-checkout 的 `@xingyu/ui` 解析由 CI run `50773619058` 验证（`121a263` 修复后）。
+
+### 12.3 e2e 脚本实跑（合并后 main，`bash scripts/qa/e2e.sh`）
+
+- 结果：**exit 0，PASS 5 / FAIL 0 / SKIP 11**（同 §11 / `docs/qa/w2-e2e-cases.md`）。
+- PASS：P01 healthz、P02 readyz(DB)、P03 未登录 `/me` RFC7807 401+requestId、P04 无效口令 401 + 空 body 422、P05 登录 Cookie/CSRF/退出。
+- SKIP（未验证）：K01–K03、K05–K08（`POST /app/trip-request/api/trips` → 404，应用路由未实装/未部署）；K04（已由 rls.integration 覆盖）；G01–G03（OpenAPI 无 `/api/v1/dev/sessions/{id}/code/generate`、`/api/v1/apps/{key}/deployments`、`/api/v1/dev/sessions/{id}/tests`，护栏路由未实装）。
+
+### 12.4 仍未验证（继续记缺口）
+
+- `docker/Dockerfile.api` W1 占位 → Compose 起平台 / Caddy 运行期路由 / 模板镜像 `--network none` 离线构建仍未跑；compose 新增 worker/sandbox-runner/deploy-runner 仅 `docker compose config` 级（本地 Docker 不可用）。
+- worker 进程级冒烟（后羿本地已做）未进 CI/验收脚本；`runWorkerCleanup` / `runWorkerReconcile` 占位未测试。
+- 桌面双平台打包（W3）；K01–K08 + G01–G03 e2e 需应用/护栏路由实装后真跑；负向 CI 门禁（`docs/qa/ci-negative-gates.md`）未执行；OpenAPI / `gen:types` 门禁未验证。
+
+## 13. W3 待办（待下一批门户/管理端点落地后执行）
+
+1. **worker 进程冒烟纳入 CI**：当前 `worker.ts`（`node dist/worker.js`）只有单测（`queue.spec.ts` worker 配置/占位 2 条）与后羿本地 PG15 冒烟（自动扫描 stale design_plan → 建 job → stub 完成、SIGINT/SIGTERM exit 0），CI 未启真实 worker 进程。建议在 ci.yml quality 或独立 job 增加一步：临时 PG（或复用 postgres service）→ init-db + migrate + Q14 → 起 `node dist/worker.js`（`WORKER_OUTBOX_INTERVAL_MS=1000`）→ 插入 stale `design_plans` 行 → 断言 pgboss `dev.plan.generate` job 被消费（或 stub 日志）→ SIGTERM 后 exit 0；同时验证 `DATABASE_URL` 缺失时 exit 1。落地后把 `docs/qa/queue-outbox-gaps.md` §4 的「worker 进程级冒烟未进 CI」标为关闭。
+2. **W3 e2e 用例（下一批后羿/鲁班面板/端点落地后补进 `scripts/qa/e2e-critical-api.mjs` 或新增 `scripts/qa/e2e-w3.mjs`）**：
+   - 门户路由入口：`POST /api/v1/portal/route`（body `{ utterance }`），五态按架构 §8.4 为 **navigate / confirm_action / clarify / denied / fallback**；断言响应 `type` 与各态字段（navigate 的 capability/route；confirm_action 的 confirmation.params/summary/expiresAt 必填；clarify 的 options/missingParams；fallback 的 menu 与 `degraded?`），以及 `route` 阶段不写业务数据、`portal.route` 审计含 route_kind/degraded 等；**denied 返回通用文案，不泄露能力细节**。
+   - 动作确认链路（与五态路由分开）：`confirm_action` → `POST /api/v1/portal/actions/execute`（body `{ confirmationId, comment? }`，`comment` 按 `stateMachine.transitions[].commentField` 写入 params、不入 `params_hash`、`commentRequired` 必填校验且 ≤500 字；`Idempotency-Key` 必填、同 key 同 body 重放同响应、同 key 不同 body → 409 conflict）；`POST /api/v1/portal/actions/prepare`；`POST /api/v1/portal/actions/confirmations/:id/cancel`。
+   - 管理只读端点：`GET /api/v1/admin/dev/sessions`、`GET /api/v1/admin/audit/events`、`GET /api/v1/app-deployments/:id` 等权限/分页/字段断言（对照 C7 §3 与 `docs/copy-guide.md`）；**最终路径以后羿 §7.11 路径调整回报为准**（audit/events、app-deployments/:id、admin/dev/sessions）。
+   - 验收前先核对 C7 冻结路径与 `docs/architecture.md` §8.4 字段口径（`b9b8f84` execute body 支持 comment）；不可用的路由按 SKIP 如实报告，不伪造 PASS。
+3. **其他遗留**：Docker Compose 运行期 / Caddy 路由 / 模板镜像离线构建（待 `docker/Dockerfile.api` 实装 + Docker 环境）；桌面双平台打包（W3）；负向 CI 门禁（`docs/qa/ci-negative-gates.md` 未执行）；OpenAPI / `gen:types` 无 diff 门禁。

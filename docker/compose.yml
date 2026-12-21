@@ -31,6 +31,7 @@ services:
       dockerfile: docker/Dockerfile.api
     image: xingyu/api:w1
     restart: "no"
+    user: "1000:1000"
     environment:
       MIGRATE_DATABASE_URL: ${MIGRATE_DATABASE_URL:-postgresql://xingyu_migrator:xingyu_local_dev@postgres:5432/xingyu}
     depends_on:
@@ -47,13 +48,24 @@ services:
       dockerfile: docker/Dockerfile.api
     image: xingyu/api:w1
     restart: unless-stopped
+    user: "1000:1000"
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 3000
       DATABASE_URL: ${DATABASE_URL:-postgresql://xingyu_app:xingyu_local_dev@postgres:5432/xingyu}
+      FILE_DATA_DIR: /data/files
       SESSION_SECRET: ${SESSION_SECRET:-}
       GATEWAY_MASTER_SECRET: ${GATEWAY_MASTER_SECRET:-}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+      LLM_ENABLED: ${LLM_ENABLED:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-}
+      PORTAL_RATE_LIMIT_PER_MIN: ${PORTAL_RATE_LIMIT_PER_MIN:-}
+      PORTAL_ACTION_RATE_LIMIT_PER_MIN: ${PORTAL_ACTION_RATE_LIMIT_PER_MIN:-}
+    volumes:
+      - xingyu-data:/data/files
     depends_on:
       postgres:
         condition: service_healthy

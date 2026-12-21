@@ -1,6 +1,6 @@
-# 桌面端内部安装说明（D-3 / G-7 草稿，待合入 deploy.md §10 与 user-guide §3.5）
+# 桌面端内部安装说明（D-3 / G-7 技术底稿，2026-12-21 已并入 deploy.md §10 与 user-guide.md §3.5）
 
-- 状态：草稿（已入库，待并入 deploy.md §10 / user-guide §3.5，G-7）；W2 提前起草（张良，2026-12-21）。D-3 owner：盾山 / 大乔（文档），本文件为技术底稿；合入时分别并入 `docs/deploy.md` §10「桌面端（Electron，内部测试包）」与 `docs/user-guide.md` §3.5「桌面端（Electron，P1 内部测试包）」，不要整篇照搬。
+- 状态：**已并入（2026-12-21，G-7 关闭）**——内容已合入 `docs/deploy.md` §10「桌面端（Electron，内部测试包）」与 `docs/user-guide.md` §3.5「桌面端（Electron，P1 内部测试包）」（大乔，`77f7bcb` 后）；W2 提前起草（张良，2026-12-21）。D-3 owner：盾山 / 大乔（文档），本文件保留为技术底稿，口径以 `deploy.md` / `user-guide.md` 为准。
 - 适用范围：P1 内部测试包，macOS（arm64 + x64）与 Windows（x64），**未签名、不公证**；Linux 不做。
 
 ## 1. 安装包产物与获取
@@ -9,7 +9,7 @@
   - macOS：`xingyu-desktop-0.1.0-mac-arm64.dmg` / `xingyu-desktop-0.1.0-mac-x64.dmg`，以及对应的 `.zip`。
   - Windows：`xingyu-desktop-0.1.0-win-x64.exe`（NSIS 安装器，x64）。
 - 获取方式：
-  - CI 产物：Actions 的 `Desktop Package` 工作流（草稿见 `apps/desktop/docs/desktop-package-ci.draft.yml`，合入后可用 `workflow_dispatch` 或 `desktop-v*` tag 触发），下载 `xingyu-desktop-macos-latest` / `xingyu-desktop-windows-latest` artifact（保留 30 天）。tag 自动挂 Release 属 W3 后期项。
+  - CI 产物：Actions 的 `Desktop Package` 工作流（`.github/workflows/desktop-package.yml`；`workflow_dispatch`、`desktop-v*` tag 或 `main` 上 `apps/desktop/**` 等路径触发），下载 `xingyu-desktop-macos-latest` / `xingyu-desktop-windows-latest` artifact（保留 30 天）。tag 自动挂 Release 属 W3 后期项。
   - 本地构建（仓库根目录已装依赖）：`pnpm --filter @xingyu/desktop dist:mac`（macOS，需 macOS 主机与 `apps/desktop/build/icon.icns`）或 `pnpm --filter @xingyu/desktop dist:win`（Windows）。产物在 `apps/desktop/release/`。若 Electron 二进制下载不通，设 `ELECTRON_MIRROR=https://registry.npmmirror.com/-/binary/electron/` 与 `ELECTRON_CUSTOM_DIR=31.7.7`；未签名构建设 `CSC_IDENTITY_AUTO_DISCOVERY=false`。
 
 ## 2. macOS 安装（未签名，需手动放行）
@@ -43,7 +43,7 @@
   - 「重试」：重连当前 origin；若仍失败，停留错误页。
   - 「修改地址」：回到地址页，输入框预填当前 origin（没有则默认 `http://localhost:8080`）；提交新地址后若连不上，回到地址页并显示「连接失败」提示、预填新地址。
 - **证书错误页**：「证书验证失败」，说明不提供忽略证书选项，同样提供「重试」与「修改地址」。
-- 已知限制（W3 处理）：平台返回 HTTP 5xx 时，当前壳会直接显示平台返回的响应页，尚未落到本地错误页。
+- **HTTP 5xx**：平台主框架返回 5xx 时落本地错误页「无法连接平台」（同样提供「重试」「修改地址」）；4xx 不拦截，仍显示平台页面。
 
 ## 6. 窗口、登录与退出
 
@@ -68,3 +68,26 @@
 - 证书错误：确认地址是否写错（如 https 配了自签证书）；把受信任 CA 加入系统信任库后点「重试」；壳不提供忽略证书选项。
 - 安装时被系统拦截：见第 2、3 节放行步骤（仅限内部测试包）。
 - 外链打不开：仅 http/https/mailto/tel 会交给系统打开，其他 scheme 会被忽略。
+
+## 整合建议（给盾山 / 大乔 / PM，非正文）
+
+以下为对照 `docs/deploy.md` §10 与 `docs/user-guide.md` §3.5 现状给出的逐条最小整合建议（不改正文，供合入时取舍）：
+
+### 并入 `docs/deploy.md` §10（部署/运维视角，保持简短）
+
+- 现有「CI `desktop-package` job（`workflow_dispatch` + tag `desktop-v*`）」更新为：独立 workflow `.github/workflows/desktop-package.yml`（Actions → `Desktop Package`；`workflow_dispatch`、tag `desktop-v*`、`main` 上 `apps/desktop/**` 等路径触发；矩阵 `macos-latest` → `dist:mac`、`windows-latest` → `dist:win`；`CSC_IDENTITY_AUTO_DISCOVERY=false`）；产物为 `xingyu-desktop-0.1.0-{mac-arm64,mac-x64}.{dmg,zip}` 与 `xingyu-desktop-0.1.0-win-x64.exe`，`upload-artifact` 保留 30 天；tag 挂 Release 为 W3 后期项。`ci.yml` 中现有 `desktop-package` 骨架 job（typecheck/build/图标检查）保留不动。
+- 新增一行本地构建：`pnpm --filter @xingyu/desktop dist:mac` / `dist:win`（产物在 `apps/desktop/release/`；mac 需 `apps/desktop/build/icon.icns`，由 `sips` 从 `assets/brand/desktop-512.png` 生成）；CI/本地均跑 `node apps/desktop/scripts/check-artifact.mjs --root apps/desktop/release` 断言 `app.asar` 仅含 `out/**` + `package.json` 且无 `src/tests/docs/.env/*.map`/密钥/web 源码；Electron 下载不通时设 `ELECTRON_MIRROR` + `ELECTRON_CUSTOM_DIR=31.7.7`（可放故障排查表）。
+- 地址与错误处理一句改精确：env `XINGYU_PLATFORM_URL` → `userData/config.json`（`platformUrl`）；两者均无合法 http/https origin 时首屏直接显示本地地址页（默认预填 `http://localhost:8080`，不自动连接）；启动阶段失败回地址页带「连接失败」提示；连上后运行期主框架失败或 HTTP 5xx 落本地 `/error`（「重试」/「修改地址」）；证书错误走 `/certificate-error`，不提供忽略选项（需把 CA 加入系统信任库）；4xx 不拦截。
+- 数据位置一句：`userData` 为 macOS `~/Library/Application Support/xingyu-desktop/`、Windows `%APPDATA%\xingyu-desktop\`（`config.json` 地址、`window.json` 窗口位置尺寸 1200×800/最小 1024×720、Chromium 会话）；覆盖安装保留 `userData`；不做自动更新。
+- 「不做」列表保留；「图标」句可补：打包后 `extraResources` 将 `assets/brand/desktop-512.png` 拷到 `Contents/Resources/assets/brand/`供 `BrowserWindow` 图标使用。
+- 指向 `docs/user-guide.md` §3.5 作为安装/放行/用户操作说明，不把第 2、3、8 节用户步骤搬进 deploy.md。
+
+### 并入 `docs/user-guide.md` §3.5（用户视角，白话，保留 4 条 bullet 结构）
+
+- 第 3 条错误页文案与现状不一致，建议改为：「断网、服务异常或平台返回服务器错误（5xx）时显示「无法连接平台」错误页，可点「重试」或「修改地址」；首次启动连不上会回到地址页并提示「连接失败」，改好地址后点「保存并连接」」。现有文案「当前无法连接星宇服务，请检查网络后重试」+ 仅重试按钮为早期草稿描述。
+- 第 4 条补两点：默认地址只是输入框预填、不会自动连接；填写的地址必须是 http/https，非法时留在地址页并保留填写内容。环境变量 `XINGYU_PLATFORM_URL` 属运维配置，用户指南不必展开。
+- 新增第 5 条（未签名安装放行，取草稿第 2、3 节精简）：macOS 首次打开需在「应用程序」右键 →「打开」；被拦截时到 系统设置 → 隐私与安全性 →「仍要打开」，或终端 `xattr -dr com.apple.quarantine /Applications/xingyu-desktop.app`。Windows 出现 SmartScreen 时点「更多信息」→「仍要运行」。仅限内部测试包。
+- 新增第 6 条（证书）：提示「证书验证失败」时说明地址可能有误或证书不受信任，需将受信任证书加入系统信任库后点「重试」；桌面端不提供忽略证书的选项。
+- 新增第 7 条（登录与升级精简，取草稿第 6、7 节各一句）：退出登录在平台页面内完成；安装新版本直接覆盖安装即可，登录状态与地址设置保留；不会自动更新。
+- 外链句改精确：仅 http/https/mailto/tel 链接交给系统浏览器/邮件/电话打开；摄像头、麦克风、定位等权限请求默认拒绝。
+- 草稿中不需要进 user-guide 的内容：env/config 读取顺序与归一化细节、`userData/config.json` 与 `window.json` 文件名、`appId`、`userData` 绝对路径、macOS 关窗后 Dock 重开、单实例/窗口最小尺寸、`/certificate-error` 等内部路由名、HTTP 4xx 技术细节。`deploy.md` §10 与 §12 可加链接互相引用。
