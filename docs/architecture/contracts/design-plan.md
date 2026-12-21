@@ -22,10 +22,10 @@
     "dataScope": [ { "permission": "trip.request.approve", "scope": "department | self | all", "note": "本部门待审批" } ]
   },
   "pages": [ /* 页面清单 */ ],
-  "missingItems": [ /* 缺失/待澄清项；非空时 G2 禁止确认（403/409） */ ]
+  "missingItems": [ /* 缺失/待澄清项；非空时 G2 禁止确认：API 直调返回 409 conflict（detail 写明缺失项数量）；UI 禁用确认并列出缺项；审计 dev.guard.violation */ ]
 }
 ```
 
 - `er` / `stateDiagram` 必须通过 Mermaid 语法解析：**冻结使用 mermaid 官方 parser（`mermaid` 包的 `parse()`）做语法校验**（2026-12-20 后羿评审定死，不再二选一；轻量正则校验不采用）；解析失败 → 返回 `validation_failed` 并记录。
 - `apis` 由 ModuleSpec 的字段 / 状态机 / 权限推导，**只允许**模板约定路径：`GET /app/<appKey>/api/<resource>`、`POST /app/<appKey>/api/<resource>`、`GET /app/<appKey>/api/<resource>/:id`、`POST /app/<appKey>/api/<resource>/:id/<action>`。
-- DesignPlan 确认后冻结；`missingItems` 非空禁止 G2（`dev.guard.violation`）。
+- DesignPlan 确认后冻结；`missingItems` 非空禁止 G2（API 直调 409 `conflict`，detail 写明缺失项数量；UI 禁用确认并列出缺项；审计 `dev.guard.violation`）。

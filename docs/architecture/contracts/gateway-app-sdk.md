@@ -171,7 +171,8 @@ export type TodoInput = {
 ```
 
 - **业务错误响应 4xx**：`{ "ok": false, "code": "conflict|validation_failed|forbidden|not_found|bad_request", "message": "<可读中文>", "details"?: {...} }`
-  - 映射：`bad_request` 400、`forbidden` 403、`not_found` 404、`conflict` 409、`validation_failed` 422。
+  - **内部协议码 → C7 错误码映射**：`bad_request`（内部协议码，400）→ **422 `validation_failed`**；`forbidden` → 403 `forbidden`、`not_found` → 404 `not_found`、`conflict` → 409 `conflict`、`validation_failed` → 422 `validation_failed`（同名透传）。
+  - **executor 返回前端的错误码必须是 C7 的 22 个错误码之一**（`bad_request` 不得出现在面向前端的响应中）。
 - **服务端错误 5xx**：`{ "ok": false, "code": "internal_error", "message": "..." }`。
 - **应用 handler 必须在一个事务内完成**：验签 + 用户上下文 → **二次权限校验**（`ctx.permissions` 含 capability.permissionCode）→ 业务写 → `auditRecord({ eventType: "action.execute", capabilityKey, params, beforeData, afterData, confirmationId, result })` → 相关 `notify` / `todoComplete` → 提交 → 返回 `auditId`。
 - **确认单**：平台在调用前已校验 `confirmationId` 属于当前用户、动作、参数 hash 一致且未被使用；应用只原样写入审计，不自行核销确认单（平台在成功响应后标 `used`）。

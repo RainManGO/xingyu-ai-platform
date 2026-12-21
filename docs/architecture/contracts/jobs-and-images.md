@@ -115,7 +115,7 @@ passed = exitCode === 0
 - 部署日志：`/data/logs/deploy-<deploymentId>.log`
 - 迁移前备份：`/data/backups/pre-deploy-<deploymentId>.dump`
 - 测试报告/日志：`/data/test-runs/<runId>/report.json`、`/data/test-runs/<runId>/test.log`（日志截断 ≤1MB）
-- 文件对象（F40）：`/data/files/<tenantId>/<storageKey>`（`storageKey` 服务端生成 uuid，不含用户文件名）
+- 文件对象（F40）：`/data/files/<tenantId>/<rootId>/<version>`（`storageKey` = `<rootId>/<version>`；`<rootId>` 首次上传生成 uuid、`<version>` 为整数版本，不含用户文件名；与 ADR-06 / C8 `file_objects` 一致）
 
 **资源限额（主机 D3：4C/8GB/40GB SSD；起点值，需实测校准）**
 
@@ -126,7 +126,7 @@ passed = exitCode === 0
 | app | 1 | 1GB | 总 10min 共享 | 同上 |
 | 临时 Postgres | 0.5–1 | 512MB–1GB | — | 同上 |
 
-- 总硬超时 10min；并发 = 1（`sandbox-runner` 串行）；日志输出 ≤1MB；沙箱不注入平台密钥与库 URL（应用用临时库专属连接串）；不挂 `docker.sock`。
+- 总硬超时 10min；并发 = 1（`sandbox-runner` 串行）；日志输出 ≤1MB；沙箱容器不注入平台密钥与库 URL（应用用临时库专属连接串）；**沙箱容器**不挂 `docker.sock`（`sandbox-runner` 自身挂载以创建容器组，D4 已接受）。
 - 生产应用容器：1C/1GB，只读根 + tmpfs，非 root，`--cap-drop=ALL`，pids 256，`no-new-privileges`；不发布端口，仅 `xingyu-apps`。
 
 ## 6. 验收（W2 转单测 / 集成）

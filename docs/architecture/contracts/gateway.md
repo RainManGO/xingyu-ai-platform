@@ -35,8 +35,8 @@
 |---|---|
 | 会话 | Cookie 会话（`xingyu_session`，HttpOnly/Secure/SameSite=Lax，**Path=/ 同源共享**）；网关校验；`/dev/*`、`/portal/*`、`/api/*`、`/app/*` 同源，无跨域 Cookie/CORS |
 | HTML / 静态未登录 | `/dev/*`、`/portal/*` 或任何 HTML 请求未登录 → 302 → `/login?next=<原路径>`；`next` 必须是相对路径（以 `/` 开头且不以 `//` 开头，防开放重定向），否则丢弃回默认落地页 |
-| 登录落地（D-A） | `next` 合法 → 回跳原目标 URL；否则有任一 `dev.*` 权限（developer / requester / platform_admin）→ `/dev/`；仅业务权限（employee / approver）→ `/portal/`；兼岗默认 `/dev/`，可切换。**已登录访问 `/login`（含 `/` → 302 `/login`）**：调 `/me` 后按同一规则直接落地（不再显示登录表单）；壳启动不带 `next` 走默认落地 |
-| 两端切换入口（D-C） | 开发端右上「进入门户」仅具业务权限（`trip.request.*`）可见；运行端菜单底部「开发工作台」仅具 `dev.*` 权限可见；按 `GET /api/v1/me` 的 `permissions` 显隐；单击跳转对应路径，**不换会话、不二次登录**；无权限访问另一端 → 通用无权限空态 + 返回可用端链接（**不返回 404**；无服务端路径门禁） |
+| 登录落地（D-A） | `next` 合法 → 回跳原目标 URL；否则有任一 `dev.*` 权限（developer / requester / platform_admin）→ `/dev/`；仅具**任一业务权限**（非 `dev.*` / `app.*` / `platform.*` 前缀的权限码，示例 `trip.request.*`；种子角色 employee / approver）→ `/portal/`；兼岗默认 `/dev/`，可切换。**已登录访问 `/login`（含 `/` → 302 `/login`）**：调 `/me` 后按同一规则直接落地（不再显示登录表单）；壳启动不带 `next` 走默认落地 |
+| 两端切换入口（D-C） | 开发端右上「进入门户」具**任一业务权限**（非 `dev.*` / `app.*` / `platform.*` 前缀的权限码，示例 `trip.request.*`）可见；运行端菜单底部「开发工作台」仅具 `dev.*` 权限可见；按 `GET /api/v1/me` 的 `permissions` 显隐；单击跳转对应路径，**不换会话、不二次登录**；无权限访问另一端 → 通用无权限空态 + 返回可用端链接（**不返回 404**；无服务端路径门禁；`/portal/*` 需任一业务权限，否则 NoAccess，Q-01） |
 | 登录页归属 | `/login` 页面归运行端 `web-portal`（caddy `/login*` → web-portal index）；登录/退出/CSRF 接口在平台 `api`（`/api/v1/auth/*`）；登录成功 `Set-Cookie` 于同源（Cookie/CSRF 零改动），退出 `POST /api/v1/auth/logout` 后回 `/login` |
 | API（`/app/:appKey/api/*` 或 `Accept: application/json`）未登录 | 401 `unauthorized`（RFC7807） |
 | 写方法 CSRF | 网关校验 `X-CSRF-Token` 与 session 绑定；失败 → 403 `csrf_failed`；应用不重复校验 |
@@ -75,6 +75,6 @@
 8. 应用收到的请求不含 `Cookie` 与 `Authorization`（网关剥离；应用只依赖 C2 签名头）；写请求的 CSRF 校验只在网关做。
 9. `/` → 302 `/login`；已登录访问 `/login` 按 `/me` 落地（`dev.*` → `/dev/`，否则 `/portal/`）；`/dev/any/deep` 返回 web-dev 的 `index.html`，`/portal/any/deep` 返回 web-portal 的 `index.html`（SPA fallback）。
 10. 同源登录态：`/login` 登录后同一 Cookie 访问 `/dev/`、`/portal/`、`/api/v1/me` 均有效；`/dev/` 与 `/portal/` 切换不触发重新登录。
-11. `next=https://evil.example` 或 `next=//evil.example` 被丢弃（回默认落地页）；`next=/portal/some/path` 登录后回跳原路径；按权限落地（仅业务权限 → `/portal/`，有 `dev.*` → `/dev/`）。
-12. 无权限访问另一端页面 → 前端无权限空态 + 返回可用端链接（HTTP 页面 200 壳，API 403 `forbidden`）。
+11. `next=https://evil.example` 或 `next=//evil.example` 被丢弃（回默认落地页）；`next=/portal/some/path` 登录后回跳原路径；按权限落地（仅具任一业务权限 → `/portal/`，有 `dev.*` → `/dev/`）。
+12. 无权限访问另一端页面 → 前端无权限空态 + 返回可用端链接（HTTP 页面 200 壳，API 403 `forbidden`）：无 `dev.*` 访问 `/dev/*`，或仅 `dev.*` / 无业务权限访问 `/portal/*` → NoAccess（Q-01）。
 13. Electron 桌面壳（ADR-12，W4 验收）：加载 `/` → 302 `/login` 按 D-A 落地；同一会话访问 `/dev/`、`/portal/`、`/app/trip-request/`、`/api/v1/me` 正常；写操作 CSRF 正常；无桌面端专属后端路由（C6/C7/C2 零 diff）。

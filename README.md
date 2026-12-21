@@ -97,6 +97,8 @@ xingyu-ai-platform/
 | [`docs/user-guide.md`](docs/user-guide.md) | 用户指南（W2 草案）：登录与落地、运行端门户五态与确认框、出差申请、开发端 G1 → 部署分阶段、待办 / 通知 / 文件、权限白话、桌面端 |
 | [`docs/architecture-overview.md`](docs/architecture-overview.md) | 架构总览导读（W2 草案）：五段闭环 → 7 服务拓扑、核心概念速查（术语表并入）、门户请求生命周期、数据与隔离、版本链与护栏、阅读顺序、ADR-01..12 索引 |
 | [`docs/contributor-guide.md`](docs/contributor-guide.md) | 贡献者上手指引（W2 草案）：能贡献什么、10 分钟本地跑起来（最终态 + 当前进度）、仓库地图、开发工作流与 CI、契约驱动、测试 L0–L8、常见坑、第一个 PR |
+| [`docs/w1-10-review-record.md`](docs/w1-10-review-record.md) | W1-10 契约评审记录（模板 + 大乔签字意见）：C1–C8 / W1-04 / ADR-10..12 逐项结论（R-01..R-09）、遗留项、跨对象一致性问题 |
+| [`docs/w2-doc-coverage.md`](docs/w2-doc-coverage.md) | W2 功能 → 文档对照与缺口清单（草稿）：15 项功能对应文档 / 用例 / 文案 / demo 数据与 8 个缺口 |
 
 协作：参与开发见 [`CONTRIBUTING.md`](CONTRIBUTING.md)，行为准则见 [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)，漏洞报告见 [`SECURITY.md`](SECURITY.md)，变更见 [`CHANGELOG.md`](CHANGELOG.md)。
 

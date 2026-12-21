@@ -20,13 +20,15 @@
 | `migrations` | string[] | 按序执行的相对路径；每项匹配 `^migrations/\d{4}_[a-z0-9_]+\.sql$`；可为空数组 `[]` |
 | `healthcheck` | object | `{ path: "/healthz", timeoutSeconds: int 1–120, intervalMs: int 200–5000 }`；`path` 固定 `/healthz` |
 | `capabilities` | string | 指向 `capability-manifest.json` 的相对路径，必须在产物清单内 |
-| `permissions` | string[] | 权限码列表，去重；必须 ⊆ 对应 ModuleSpec 的权限码（生成时校验）；部署时按此注册到 `permissions` 表 |
+| `permissions` | string[] | 权限码列表，去重；必须 ⊆ 对应 ModuleSpec 的权限码（生成时校验）；**P1 权限码由种子预置（24 码），部署只校验 ⊆ 已注册权限码、不新增权限码**（P2 支持应用新增权限码时再放开） |
 
 **禁止字段**：任何 `scripts`、`preinstall/postinstall`、`dependencies` 之外的钩子、命令/入口覆盖（例如 `startCommand`、`postDeploy`）——generator/validator 遇到直接拒（`artifact_out_of_scope`）。
 
-**校验顺序（部署时）**：① JSON schema（Zod）→ ② 路径/大小/依赖白名单（artifact-validator 已做，部署时复验 `templateVersion` 与 `key`）→ ③ `permissions` ⊆ 平台已注册权限码（部署注册 stage）→ ④ `capabilities` 校验 → ⑤ 别名冲突检测（见 §2）→ 失败则部署 `failed`，旧版不动。
+**校验顺序（部署时）**：① JSON schema（Zod）→ ② 路径/大小/依赖白名单（artifact-validator 已做，部署时复验 `templateVersion` 与 `key`）→ ③ `permissions` ⊆ 平台已注册权限码（种子预置 24 码；P1 不新增权限码）→ ④ `capabilities` 校验 → ⑤ 别名冲突检测（见 §2）→ 失败则部署 `failed`，旧版不动。
 
 ## 2. `capability-manifest.json`
+
+> 示例节选（1 page + 1 tool；完整 7 个能力见 `examples/capability-manifest.json`）。
 
 ```json
 {
@@ -82,7 +84,7 @@
 | `binding` | `page`：`{ route }`，`route` 以 `/app/<key>/` 开头；`tool`：`{ toolPath }`，`toolPath` 以 `/app/<key>/internal/tools/<capabilityKey>` 结尾且与 `key` 一致 |
 | 能力数量（出差样例） | 4 个 `page`（列表、待我审批 `trip.request.approve.list`、新建 `trip.request.create`、详情 `trip.request.detail`）+ 3 个 `tool`（`trip.request.approve` / `trip.request.reject` / `trip.request.cancel`）；`trip.request.create` 在 PRD 勘误后为 page（新建表单页），manifest 保持 page |
 
-**别名冲突规则（部署切换时检测，D2 同事务）**：对本次 manifest 的每个 `aliases[]` 规范化后，若已存在于**其他应用**的已发布能力（`capability_aliases` 归属不同 `capability_id`）→ 该部署失败（`failed`，reason=`alias_conflict`，审计 `app.deploy.failed`），旧版继续服务。同一应用升级时自己旧的别名可继承/替换（先删本应用旧别名后插新别名，同事务）。
+**别名冲突规则（部署切换时检测，D2 同事务）**：对本次 manifest 的每个 `aliases[]` 规范化后，若已存在于**其他应用**的已发布能力（`capability_aliases` 归属不同 `capability_id`）→ 该部署失败（`failed`，reason=`alias_conflict`，审计 `app.deploy.failed`），旧版继续服务。同一应用升级时自己旧的别名可继承/替换（先删本应用旧别名后插新别名，同事务）；应用下线时删除本应用别名行（释放别名，C8 §2.7），因此已下线能力不参与别名冲突检测。
 
 **能力状态**：`draft → published → deprecated`；部署成功 → `published`；下线 → `deprecated`（门户不再匹配）。
 
