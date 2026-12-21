@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "key": "trip-request",
+  "name": "出差申请",
+  "version": "1.0.0",
+  "templateVersion": "0.1.0+sha256.a4d54d27d0f1",
+  "entry": {
+    "api": "dist/server.js",
+    "web": "dist/web/index.html",
+    "port": 3000
+  },
+  "migrations": [
+    "migrations/0001_init.sql"
+  ],
+  "healthcheck": {
+    "path": "/healthz",
+    "timeoutSeconds": 30,
+    "intervalMs": 500
+  },
+  "capabilities": "capability-manifest.json",
+  "permissions": [
+    "trip.request.create",
+    "trip.request.cancel",
+    "trip.request.approve",
+    "trip.request.reject",
+    "trip.request.read_all"
+  ]
+}

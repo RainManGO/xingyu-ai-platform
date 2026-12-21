@@ -1,0 +1,649 @@
+// C8 · 平台数据模型基线（W1-13 骨架，仅平台 public 表）
+// 字段 camelCase ↔ 列/表 snake_case 用 @map / @@map（C2 §4）。
+// 主键 uuid；审计字段 created_at / updated_at。
+//
+// 落地范围：C8 §1 的 1–29 张平台表全部落在 public；既有未改核心表 tenants/sessions 一并给出最小定义。
+// 未落（由迁移 SQL / 后续任务补，非本 schema 职责）：
+//   - user_directory 视图（C4 §5，security_barrier）——手写迁移 SQL 建；
+//   - 应用自有表 trip_requests / trip_request_events（建在 app_<key> schema，由应用迁移建，不计入 29）；
+//   - RLS 策略、部分唯一索引、pg_trgm 扩展、GRANT（C4）——手写迁移 SQL（C4/migrations-rls.md）；
+//   - Prisma 客户端生成 / 种子 prisma/seed.ts（C3 权限码与角色种子）——后续任务。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- 枚举（值均为合法标识符，C8 §3） ----------
+
+enum DevSessionState {
+  DRAFT
+  SPEC_CONFIRMED
+  PLAN_GENERATED
+  PLAN_CONFIRMED
+  CODE_GENERATED
+  CODE_REVIEWED
+  TESTED
+  TEST_CONFIRMED
+  DEPLOYED
+  PUBLISHED
+  PORTAL_MATCHABLE
+  CANCELLED
+}
+
+enum ArtifactStatus {
+  draft
+  confirmed
+  superseded
+}
+
+enum CodeVersionStatus {
+  generated
+  review_approved
+  review_rejected
+  superseded
+}
+
+enum CodeVersionSource {
+  generated
+  edited
+  regenerated
+}
+
+enum CodeReviewDecision {
+  approved
+  rejected
+}
+
+enum TestRunStatus {
+  queued
+  running
+  passed
+  failed
+}
+
+enum TestRunTrigger {
+  auto
+  rerun
+}
+
+enum ApplicationStatus {
+  draft
+  active
+  offline
+}
+
+enum AppDeploymentStatus {
+  pending
+  building
+  migrating
+  starting
+  healthy
+  failed
+  superseded
+}
+
+enum AppDeploymentMode {
+  deploy
+  rollback
+}
+
+enum CapabilityType {
+  page
+  tool
+}
+
+enum CapabilityStatus {
+  draft
+  published
+  deprecated
+}
+
+enum CapabilityVersionStatus {
+  draft
+  published
+  archived
+}
+
+enum TodoTaskStatus {
+  open
+  done
+  reassigned
+}
+
+enum FileObjectStatus {
+  active
+  archived
+}
+
+enum ActionConfirmationStatus {
+  pending
+  used
+  expired
+}
+
+enum AuditResult {
+  success
+  failure
+}
+
+// ---------- 身份 / 基座 ----------
+
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  users     User[]
+  roles     Role[]
+  apps      Application[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  email        String?
+  displayName  String?   @map("display_name")
+  departmentId String?   @map("department_id") @db.Uuid
+  // status: 用户状态值集由后续任务按 C3 冻结，先用 String 占位。
+  status       String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  tenant       Tenant    @relation(fields: [tenantId], references: [id])
+  userRoles    UserRole[]
+
+  @@index([tenantId, departmentId], map: "users_tenant_dept_idx")
+  @@map("users")
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  parentId  String?  @map("parent_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([tenantId], map: "departments_tenant_idx")
+  @@map("departments")
+}
+
+model Permission {
+  // code 值集 = C3 的 24 个权限码（含点号，无法用 Prisma enum 表达），以 String 存，TS 侧出常量。
+  id          String @id @default(uuid()) @db.Uuid
+  code        String @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model Role {
+  id        String @id @default(uuid()) @db.Uuid
+  key       String
+  name      String
+  tenantId  String? @map("tenant_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  userRoles UserRole[]
+  rolePermissions RolePermission[]
+
+  @@unique([tenantId, key])
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id])
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId String @map("user_id") @db.Uuid
+  roleId String @map("role_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id])
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+// ---------- 能力 / 动作 / 审计 ----------
+
+model Capability {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  key           String
+  type          CapabilityType
+  status        CapabilityStatus @default(draft)
+  applicationId String?  @map("application_id") @db.Uuid
+  // source: 'seed' | 'deployment'
+  source        String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  versions      CapabilityVersion[]
+  aliases       CapabilityAlias[]
+
+  @@unique([tenantId, key])
+  @@map("capabilities")
+}
+
+model CapabilityVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  capabilityId  String   @map("capability_id") @db.Uuid
+  version       Int
+  status        CapabilityVersionStatus @default(draft)
+  deploymentId  String?  @map("deployment_id") @db.Uuid
+  codeVersionId String?  @map("code_version_id") @db.Uuid
+  spec          Json?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  capability    Capability @relation(fields: [capabilityId], references: [id])
+
+  @@unique([capabilityId, version])
+  @@map("capability_versions")
+}
+
+model CapabilityAlias {
+  id              String @id @default(uuid()) @db.Uuid
+  tenantId        String @map("tenant_id") @db.Uuid
+  capabilityId    String @map("capability_id") @db.Uuid
+  aliasNormalized String @map("alias_normalized")
+  aliasRaw        String @map("alias_raw")
+  capability      Capability @relation(fields: [capabilityId], references: [id])
+
+  @@unique([tenantId, aliasNormalized])
+  @@map("capability_aliases")
+}
+
+model ActionConfirmation {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  capabilityKey  String   @map("capability_key")
+  paramsHash     String   @map("params_hash")
+  status         ActionConfirmationStatus @default(pending)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  usedAt         DateTime? @map("used_at") @db.Timestamptz
+
+  @@index([tenantId, userId, status], map: "action_confirmations_tenant_user_status_idx")
+  @@index([expiresAt], map: "action_confirmations_expires_idx")
+  @@map("action_confirmations")
+}
+
+model AuditEvent {
+  id           String     @id @default(uuid()) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  // eventType 值集 = C8 §5 冻结事件名（含点号），String 存。
+  eventType    String     @map("event_type")
+  capabilityKey String?   @map("capability_key")
+  sessionId    String?    @map("session_id") @db.Uuid
+  specVersion  Int?       @map("spec_version")
+  planVersion  Int?       @map("plan_version")
+  codeVersion  String?    @map("code_version")
+  testRunId    String?    @map("test_run_id") @db.Uuid
+  deploymentId String?    @map("deployment_id") @db.Uuid
+  result       AuditResult?
+  params       Json?
+  beforeData   Json?      @map("before_data")
+  afterData    Json?      @map("after_data")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([tenantId, eventType], map: "audit_events_tenant_type_idx")
+  @@map("audit_events")
+}
+
+// ---------- AI 开发链路 ----------
+
+model DevSession {
+  id             String          @id @default(uuid()) @db.Uuid
+  tenantId       String          @map("tenant_id") @db.Uuid
+  title          String?
+  state          DevSessionState @default(DRAFT)
+  createdBy      String          @map("created_by") @db.Uuid
+  specId         String?         @map("spec_id") @db.Uuid
+  planId         String?         @map("plan_id") @db.Uuid
+  codeVersionId  String?         @map("code_version_id") @db.Uuid
+  testRunId      String?         @map("test_run_id") @db.Uuid
+  deploymentId   String?         @map("deployment_id") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  messages       DevMessage[]
+  moduleSpecs    ModuleSpec[]
+  designPlans    DesignPlan[]
+  codeVersions   CodeVersion[]
+  confirmations  DevConfirmation[]
+  testRuns       TestRun[]
+
+  @@index([tenantId, createdBy, createdAt], map: "dev_sessions_tenant_creator_at_idx")
+  @@index([tenantId, state], map: "dev_sessions_tenant_state_idx")
+  @@map("dev_sessions")
+}
+
+model DevMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  // role: 'user' | 'assistant' | 'system'
+  role      String
+  content   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  session   DevSession @relation(fields: [sessionId], references: [id])
+
+  @@index([sessionId], map: "dev_messages_session_idx")
+  @@map("dev_messages")
+}
+
+model ModuleSpec {
+  id           String         @id @default(uuid()) @db.Uuid
+  tenantId     String         @map("tenant_id") @db.Uuid
+  sessionId    String         @map("session_id") @db.Uuid
+  version      Int
+  content      Json
+  status       ArtifactStatus @default(draft)
+  contentHash  String         @map("content_hash")
+  createdBy    String         @map("created_by") @db.Uuid
+  confirmedBy  String?        @map("confirmed_by") @db.Uuid
+  confirmedAt  DateTime?      @map("confirmed_at") @db.Timestamptz
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  session      DevSession     @relation(fields: [sessionId], references: [id])
+
+  @@unique([sessionId, version])
+  @@map("module_specs")
+}
+
+model DesignPlan {
+  id           String         @id @default(uuid()) @db.Uuid
+  tenantId     String         @map("tenant_id") @db.Uuid
+  sessionId    String         @map("session_id") @db.Uuid
+  specId       String         @map("spec_id") @db.Uuid
+  specVersion  Int            @map("spec_version")
+  version      Int
+  content      Json
+  status       ArtifactStatus @default(draft)
+  contentHash  String         @map("content_hash")
+  missingItems Json           @default("[]") @map("missing_items")
+  createdBy    String         @map("created_by") @db.Uuid
+  confirmedBy  String?        @map("confirmed_by") @db.Uuid
+  confirmedAt  DateTime?      @map("confirmed_at") @db.Timestamptz
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  session      DevSession     @relation(fields: [sessionId], references: [id])
+
+  @@unique([sessionId, version])
+  @@map("design_plans")
+}
+
+model CodeVersion {
+  id                  String            @id @default(uuid()) @db.Uuid
+  tenantId            String            @map("tenant_id") @db.Uuid
+  sessionId           String            @map("session_id") @db.Uuid
+  planId              String            @map("plan_id") @db.Uuid
+  planVersion         Int               @map("plan_version")
+  version             Int
+  templateVersion     String            @map("template_version")
+  source              CodeVersionSource
+  parentCodeVersionId String?           @map("parent_code_version_id") @db.Uuid
+  contentHash         String            @map("content_hash")
+  diffRef             String?           @map("diff_ref")
+  artifacts           Json
+  status              CodeVersionStatus @default(generated)
+  createdBy           String            @map("created_by") @db.Uuid
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  session             DevSession        @relation(fields: [sessionId], references: [id])
+  files               CodeVersionFile[]
+  reviews             CodeReview[]
+  testRuns            TestRun[]
+  reports             TestReport[]
+
+  @@unique([sessionId, version])
+  @@map("code_versions")
+}
+
+model CodeVersionFile {
+  id          String @id @default(uuid()) @db.Uuid
+  codeVersionId String @map("code_version_id") @db.Uuid
+  path        String
+  content     String
+  contentHash String @map("content_hash")
+  size        Int
+  diffRef     String? @map("diff_ref")
+  codeVersion CodeVersion @relation(fields: [codeVersionId], references: [id])
+
+  @@unique([codeVersionId, path])
+  @@map("code_version_files")
+}
+
+model CodeReview {
+  id           String             @id @default(uuid()) @db.Uuid
+  tenantId     String             @map("tenant_id") @db.Uuid
+  codeVersionId String            @map("code_version_id") @db.Uuid
+  planVersion  Int                @map("plan_version")
+  reviewerId   String             @map("reviewer_id") @db.Uuid
+  actingRole   String?            @map("acting_role")
+  decision     CodeReviewDecision
+  comments     Json
+  diffHash     String             @map("diff_hash")
+  supersededAt DateTime?          @map("superseded_at") @db.Timestamptz
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  codeVersion  CodeVersion        @relation(fields: [codeVersionId], references: [id])
+
+  @@index([codeVersionId], map: "code_reviews_code_version_idx")
+  @@map("code_reviews")
+}
+
+model TestRun {
+  id           String        @id @default(uuid()) @db.Uuid
+  tenantId     String        @map("tenant_id") @db.Uuid
+  codeVersionId String       @map("code_version_id") @db.Uuid
+  sessionId    String        @map("session_id") @db.Uuid
+  status       TestRunStatus @default(queued)
+  trigger      TestRunTrigger
+  templateVersion String     @map("template_version")
+  imageVersion String        @map("image_version")
+  exitCode     Int?          @map("exit_code")
+  failureReason String?      @map("failure_reason")
+  durationMs   Int?          @map("duration_ms")
+  peakResources Json?        @map("peak_resources")
+  results      Json?
+  coverage     Json?
+  logsRef      String?       @map("logs_ref")
+  reportId     String?       @map("report_id") @db.Uuid
+  startedAt    DateTime?     @map("started_at") @db.Timestamptz
+  finishedAt   DateTime?     @map("finished_at") @db.Timestamptz
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  codeVersion  CodeVersion   @relation(fields: [codeVersionId], references: [id])
+  session      DevSession    @relation(fields: [sessionId], references: [id])
+
+  @@index([tenantId, codeVersionId], map: "test_runs_tenant_code_version_idx")
+  @@map("test_runs")
+}
+
+model TestReport {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  testRunId   String   @map("test_run_id") @db.Uuid
+  codeVersionId String @map("code_version_id") @db.Uuid
+  reportRef   String   @map("report_ref")
+  summary     Json
+  contentHash String   @map("content_hash")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  exportedAt  DateTime? @map("exported_at") @db.Timestamptz
+  codeVersion CodeVersion @relation(fields: [codeVersionId], references: [id])
+
+  @@unique([testRunId])
+  @@map("test_reports")
+}
+
+model DevConfirmation {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  sessionId   String   @map("session_id") @db.Uuid
+  // gate: G1|G2|G3|G4（String；部分唯一不含 content_hash）
+  gate        String
+  artifactType String  @map("artifact_type")
+  artifactId  String   @map("artifact_id") @db.Uuid
+  artifactVersion Int  @map("artifact_version")
+  contentHash String   @map("content_hash")
+  confirmedBy String   @map("confirmed_by") @db.Uuid
+  actingRole  String?  @map("acting_role")
+  confirmedAt DateTime @map("confirmed_at") @db.Timestamptz
+  comment     String?
+  reassignedFrom String? @map("reassigned_from") @db.Uuid
+  session     DevSession @relation(fields: [sessionId], references: [id])
+
+  @@unique([sessionId, gate, artifactId])
+  @@map("dev_confirmations")
+}
+
+// ---------- 应用 / 部署 ----------
+
+model Application {
+  id                 String           @id @default(uuid()) @db.Uuid
+  tenantId           String           @map("tenant_id") @db.Uuid
+  key                String
+  name               String
+  status             ApplicationStatus @default(draft)
+  activeDeploymentId String?          @map("active_deployment_id") @db.Uuid
+  manifest           Json
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  tenant             Tenant           @relation(fields: [tenantId], references: [id])
+  deployments        AppDeployment[]
+
+  @@unique([tenantId, key])
+  @@map("applications")
+}
+
+model AppDeployment {
+  id             String              @id @default(uuid()) @db.Uuid
+  tenantId       String              @map("tenant_id") @db.Uuid
+  applicationId  String              @map("application_id") @db.Uuid
+  codeVersionId  String              @map("code_version_id") @db.Uuid
+  mode           AppDeploymentMode   @default(deploy)
+  status         AppDeploymentStatus @default(pending)
+  templateVersion String             @map("template_version")
+  imageTag       String              @map("image_tag")
+  runtime        Json?
+  errorCode      String?             @map("error_code")
+  errorMessage   String?             @map("error_message")
+  logsRef        String?             @map("logs_ref")
+  startedAt      DateTime?           @map("started_at") @db.Timestamptz
+  finishedAt     DateTime?           @map("finished_at") @db.Timestamptz
+  createdBy      String              @map("created_by") @db.Uuid
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  application    Application         @relation(fields: [applicationId], references: [id])
+
+  @@index([tenantId, applicationId], map: "app_deployments_tenant_app_idx")
+  @@map("app_deployments")
+}
+
+model AppSchemaMigration {
+  appKey       String   @map("app_key")
+  filename     String
+  checksum     String
+  appliedAt    DateTime @default(now()) @map("applied_at") @db.Timestamptz
+  deploymentId String   @map("deployment_id") @db.Uuid
+
+  @@id([appKey, filename])
+  @@map("app_schema_migrations")
+}
+
+// ---------- 协作 ----------
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  // type: C8 §3 NotificationType（含点号），String 存。
+  type      String
+  title     String
+  body      String
+  link      String?
+  refType   String   @map("ref_type")
+  refId     String   @map("ref_id") @db.Uuid
+  dedupeKey String   @map("dedupe_key")
+  readAt    DateTime? @map("read_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([tenantId, userId, dedupeKey])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id      String  @id @default(uuid()) @db.Uuid
+  userId  String  @map("user_id") @db.Uuid
+  type    String
+  enabled Boolean @default(true)
+
+  @@unique([userId, type])
+  @@map("notification_preferences")
+}
+
+model TodoTask {
+  id             String        @id @default(uuid()) @db.Uuid
+  tenantId       String        @map("tenant_id") @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  // type: C8 §3 TodoTaskType（含点号），String 存。
+  type           String
+  refType        String        @map("ref_type")
+  refId          String        @map("ref_id") @db.Uuid
+  title          String
+  source         String
+  status         TodoTaskStatus @default(open)
+  dueHint        String?       @map("due_hint")
+  doneAt         DateTime?     @map("done_at") @db.Timestamptz
+  reassignedFrom String?       @map("reassigned_from") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([tenantId, type, refType, refId, userId], map: "todo_tasks_open_idx")
+  @@map("todo_tasks")
+}
+
+model FileObject {
+  id            String          @id @default(uuid()) @db.Uuid
+  tenantId      String          @map("tenant_id") @db.Uuid
+  storageKey    String          @unique @map("storage_key")
+  storageBackend String         @map("storage_backend")
+  name          String
+  mime          String
+  size          BigInt
+  version       Int             @default(1)
+  parentFileId  String?         @map("parent_file_id") @db.Uuid
+  refType       String?         @map("ref_type")
+  refId         String?         @map("ref_id") @db.Uuid
+  uploadedBy    String          @map("uploaded_by") @db.Uuid
+  status        FileObjectStatus @default(active)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz
+
+  @@index([tenantId, refType, refId], map: "file_objects_ref_idx")
+  @@map("file_objects")
+}
+
+model IdempotencyKey {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  key           String
+  requestHash   String   @map("request_hash")
+  responseStatus Int?    @map("response_status")
+  responseBody  Json?    @map("response_body")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz
+
+  @@unique([tenantId, key])
+  @@map("idempotency_keys")
+}

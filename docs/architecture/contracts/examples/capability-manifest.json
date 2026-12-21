@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "capabilities": [
+    {
+      "key": "trip.request.list",
+      "type": "page",
+      "name": "我的出差申请",
+      "description": "查看我提交的出差申请与审批进度",
+      "examples": ["我想看我的出差申请", "我的出差申请列表"],
+      "aliases": ["我的出差申请", "出差申请列表"],
+      "permissionCode": "trip.request.create",
+      "inputSchema": {},
+      "outputSchema": {},
+      "binding": { "route": "/app/trip-request/trips" }
+    },
+    {
+      "key": "trip.request.approve.list",
+      "type": "page",
+      "name": "待我审批",
+      "description": "查看待我审批的出差申请（本部门 / 被指派给本人）并进入审批",
+      "examples": ["待我审批的出差申请", "我要审批出差申请"],
+      "aliases": ["待我审批", "待审批的出差申请"],
+      "permissionCode": "trip.request.approve",
+      "inputSchema": {},
+      "outputSchema": {},
+      "binding": { "route": "/app/trip-request/trips/pending" }
+    },
+    {
+      "key": "trip.request.create",
+      "type": "page",
+      "name": "新建出差申请",
+      "description": "填写事由、目的地、日期与预计费用，提交出差申请",
+      "examples": ["我要申请出差", "帮我新建出差申请"],
+      "aliases": ["新建出差申请", "申请出差"],
+      "permissionCode": "trip.request.create",
+      "inputSchema": {},
+      "outputSchema": {},
+      "binding": { "route": "/app/trip-request/trips/new" }
+    },
+    {
+      "key": "trip.request.detail",
+      "type": "page",
+      "name": "出差申请详情",
+      "description": "查看一张出差申请的详情、附件与审批记录",
+      "examples": ["打开这张出差申请", "看出差申请详情"],
+      "aliases": ["出差申请详情"],
+      "permissionCode": "trip.request.create",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "format": "uuid" } },
+        "required": ["id"]
+      },
+      "outputSchema": {},
+      "binding": { "route": "/app/trip-request/trips/:id" }
+    },
+    {
+      "key": "trip.request.approve",
+      "type": "tool",
+      "name": "通过出差申请",
+      "description": "审批通过待我审批的出差申请并填写审批意见",
+      "examples": ["通过一下这张出差申请"],
+      "aliases": ["通过出差申请", "批准出差申请"],
+      "permissionCode": "trip.request.approve",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "approvalComment": { "type": "string", "maxLength": 500 }
+        },
+        "required": ["id"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": { "id": { "type": "string" }, "status": { "type": "string" } }
+      },
+      "binding": { "toolPath": "/app/trip-request/internal/tools/trip.request.approve" }
+    },
+    {
+      "key": "trip.request.reject",
+      "type": "tool",
+      "name": "驳回出差申请",
+      "description": "驳回待我审批的出差申请并填写驳回意见",
+      "examples": ["驳回这张出差申请"],
+      "aliases": ["驳回出差申请"],
+      "permissionCode": "trip.request.reject",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "approvalComment": { "type": "string", "maxLength": 500 }
+        },
+        "required": ["id", "approvalComment"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": { "id": { "type": "string" }, "status": { "type": "string" } }
+      },
+      "binding": { "toolPath": "/app/trip-request/internal/tools/trip.request.reject" }
+    },
+    {
+      "key": "trip.request.cancel",
+      "type": "tool",
+      "name": "撤回出差申请",
+      "description": "撤回我提交且尚未审批的出差申请",
+      "examples": ["撤回这张出差申请"],
+      "aliases": ["撤回出差申请"],
+      "permissionCode": "trip.request.cancel",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "format": "uuid" } },
+        "required": ["id"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": { "id": { "type": "string" }, "status": { "type": "string" } }
+      },
+      "binding": { "toolPath": "/app/trip-request/internal/tools/trip.request.cancel" }
+    }
+  ]
+}
