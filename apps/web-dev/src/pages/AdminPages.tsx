@@ -1,5 +1,8 @@
-import { useParams } from 'react-router-dom';
+import * as React from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Table } from '@xingyu/ui';
+import type { DevSession, Page } from '@xingyu/api-types';
+import { apiFetch, ApiError } from '../api/client';
 import { PagePlaceholder } from './Placeholder';
 
 /** /dev/apps —— 应用列表只读（部署历史 / 日志 / 回滚 / 下线 / manifest 占位见 AppDetailPage）。 */
@@ -91,15 +94,39 @@ export function AdminAuditPage() {
   );
 }
 export function AdminSessionsPage() {
+  const [sessions, setSessions] = React.useState<DevSession[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let mounted = true;
+    apiFetch<Page<DevSession>>('/api/v1/dev/sessions')
+      .then((r) => { if (mounted) setSessions(r.items); })
+      .catch((err: unknown) => {
+        if (mounted) setError(err instanceof ApiError ? err.message : '会话列表加载失败，请稍后重试');
+      })
+      .finally(() => { if (mounted) setLoading(false); });
+    return () => { mounted = false; };
+  }, []);
+
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">AI 开发会话列表</h1>
-      <Table
-        columns={[{ key: 'title', header: '标题' }, { key: 'state', header: '状态' }, { key: 'updatedAt', header: '更新时间' }]}
-        rows={[]}
+      {error && <Alert tone="danger" title={error} />}
+      <Table<DevSession>
+        columns={[
+          { key: 'title', header: '标题', render: (row) => (
+            <Link className="rounded text-primary underline-offset-4 hover:underline" to={`/sessions/${row.id}`}>
+              {row.title ?? '未命名会话'}
+            </Link>
+          ) },
+          { key: 'state', header: '状态' },
+          { key: 'updatedAt', header: '更新时间' },
+        ]}
+        rows={sessions}
+        loading={loading}
         emptyText="暂无开发会话"
       />
-      <Alert tone="info">会话列表只读占位，点击进入 /dev/sessions/:id。</Alert>
     </div>
   );
 }

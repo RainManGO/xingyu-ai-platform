@@ -47,10 +47,10 @@ export class ApiError extends Error {
   }
 }
 
+/** 后端在 login 与 GET /api/v1/auth/csrf 时下发可读 cookie xingyu_csrf；写请求头名 X-CSRF-Token。 */
 function getCsrfToken(): string {
   const match = document.cookie.match(/(?:^|;\s*)xingyu_csrf=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : '';
-  // TODO: CSRF token 由 auth 接口（/api/v1/auth/csrf）下发并写入 cookie；API 未就绪前缺失时传空串。
 }
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

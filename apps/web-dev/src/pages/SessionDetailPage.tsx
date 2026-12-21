@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
 import { Alert, Badge, Button, Card, Skeleton } from '@xingyu/ui';
+import type { DevSessionDetail } from '@xingyu/api-types';
 import { apiFetch } from '../api/client';
 
 /**
@@ -89,7 +90,7 @@ export function SessionDetailPage() {
   React.useEffect(() => {
     let mounted = true;
     setSession(null);
-    apiFetch<{ state?: string; allowedActions?: string[] }>(`/api/v1/sessions/${id}`)
+    apiFetch<DevSessionDetail>(`/api/v1/dev/sessions/${id}`)
       .then((r) => {
         if (!mounted) return;
         const state = r.state ?? MOCK_STATE;
