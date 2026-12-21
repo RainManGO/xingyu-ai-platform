@@ -42,7 +42,7 @@ it('K01 无会话写请求 401 + HTML 重定向', async () => {
 ## K02 无权限 403
 
 ```ts
-it('K02 employee 调审批 403，门户 denied 不泄露能力名', async () => {
+it('K02 employee 调审批 403；门户 POST /api/v1/portal/route { utterance } denied 通用文案不泄露能力细节', async () => {
   const s = session('employee');
   const r = await fetch(`${BASE}/app/trip-request/internal/tools/trip.request.approve`, {
     method: 'POST', headers: { cookie: s.cookie, 'x-csrf-token': s.csrf, 'content-type': 'application/json' },
@@ -50,7 +50,7 @@ it('K02 employee 调审批 403，门户 denied 不泄露能力名', async () => 
   });
   expect(r.status).toBe(403);
   expect((await problem(r)).code).toBe('forbidden');
-  // 门户候选不含 trip.request.approve；denied 返回通用文案（POST /portal/route）
+  // 门户 route 五态为 navigate / confirm_action / clarify / denied / fallback（架构 §8.4）；denied 返回通用文案，不泄露能力细节（POST /api/v1/portal/route { utterance }）
 });
 ```
 
