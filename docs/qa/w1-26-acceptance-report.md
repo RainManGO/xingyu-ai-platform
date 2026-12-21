@@ -30,7 +30,7 @@
 ### 1.2 W2 合入后（run `50764753264`，head `e00fbf88`，PR #164 合并 `bd4bc9d`）
 
 - 全部 check SUCCESS：DCO sign-off / gitleaks / License allowlist / desktop build check / **lint·typecheck·test·build（quality）**。
-- quality 日志汇总（`gh run view 50764753264 --log` 核对原文）：apps/api 8 files **47 passed**（含 rls 10 / api 5 / queue 5 / seed 4 集成）；desktop **10 pass / 0 skipped**；app-sdk 2 files **21 passed**（headers.spec + context.integration 9）；generator-core 5 files **27 passed**；ui 2 files **49 passed**；web-dev 1 file **3 passed**；web-portal 2 files **9 passed**。**全量 0 skip**（`REQUIRE_RLS_TESTS/REQUIRE_QUEUE_TESTS/REQUIRE_APP_SDK_TESTS/REQUIRE_SEED_TESTS/REQUIRE_API_TESTS=1` 生效，skip 即失败）。
+- quality 日志汇总（`gh run view 50764753264 --log` 核对原文）：apps/api 8 files **47 passed**（含 rls 10 / api 5 / queue 5 / seed 4 集成）；desktop **10 pass / 0 skipped**（合并前 head 计数；`fc2065f` 后为 **28**：security 10 + pages 8 + state 10，本地实跑 28 pass / 0 skipped，见 §8）；app-sdk 2 files **21 passed**（headers.spec + context.integration 9）；generator-core 5 files **27 passed**；ui 2 files **49 passed**；web-dev 1 file **3 passed**；web-portal 2 files **9 passed**。**全量 0 skip**（`REQUIRE_RLS_TESTS/REQUIRE_QUEUE_TESTS/REQUIRE_APP_SDK_TESTS/REQUIRE_SEED_TESTS/REQUIRE_API_TESTS=1` 生效，skip 即失败）。
 - CI 步骤实测：`init-db.sql`（含 `GRANT CREATE ON DATABASE`、`ALTER SCHEMA public OWNER TO xingyu_migrator`、sdk RLS 角色）→ `prisma migrate deploy` ×2（幂等）→ Q14 fixture → 独立 `xingyu_seed_test` 库建库+迁移 → 全量 test → build。
 
 ## 2. S0–S12 逐项结果（W2 合入后状态）
@@ -83,7 +83,7 @@ W1 现状（main `ec7d34e9`）：`apps/api/test/rls.integration.spec.ts` 只有 
 ## 5. 结论
 
 - **W1 基线（run 50746564836）**：静态质量门禁（DCO/gitleaks/license/desktop 骨架/quality）全过；当时 RLS 集成测试为显式 skip（3/3，表未建），**不出「W1 运行期验收通过」**。
-- **W2 合入后（run 50764753264，main `bd4bc9d`）**：C4 迁移 + RLS 10 条、queue 幂等 5 条、seed/demo:reset 4 条、auth/dev-sessions/files api 5 条、app-sdk context 9 条 + headers 12 条、generator-core 27 条、ui 49 条、前端 12 条、desktop 10 条**全部实跑通过、0 skip**；静态门禁全绿。**可判「W2 第一批 + 第二批测试门禁通过（CI 真跑）」**。
+- **W2 合入后（run 50764753264，main `bd4bc9d`）**：C4 迁移 + RLS 10 条、queue 幂等 5 条、seed/demo:reset 4 条、auth/dev-sessions/files api 5 条、app-sdk context 9 条 + headers 12 条、generator-core 27 条、ui 49 条、前端 12 条、desktop 28 条（`fc2065f` 后；CI 合并前 10）**全部实跑通过、0 skip**；静态门禁全绿。**可判「W2 第一批 + 第二批测试门禁通过（CI 真跑）」**。
 - **仍不能判通过**：Compose/Caddy 运行期（Docker 不可用 + Dockerfile.api/compose 占位）、模板镜像离线构建（Docker 不可用）、桌面打包（W3）、K01–K08 端到端 e2e（未执行）、OpenAPI（未实现）。详见 `docs/qa/w2-acceptance-report.md`。
 
 ## 6. 下一步

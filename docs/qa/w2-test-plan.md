@@ -105,6 +105,7 @@
 
 - 全部 check SUCCESS：DCO sign-off / gitleaks / License allowlist / desktop build check / lint·typecheck·test·build（quality）。
 - quality 测试汇总（日志原文）：apps/api 8 files / 47 passed；desktop 10 pass / 0 skipped；app-sdk 2 files / 21 passed；generator-core 5 files / 27 passed；ui 2 files / 49 passed；web-dev 1 file / 3 passed；web-portal 2 files / 9 passed。**全量 0 skip**（五个 `REQUIRE_*=1` 生效，skip 即失败）。
+- 注：CI run 50764753264 的 desktop 计数 **10** 是合并前 head `e00fbf88` 的计数；`fc2065f` 增加状态机单测后为 **28**（security 10 + pages 8 + state 10），本地实跑（HEAD `7ce2229`）为 **28 pass / 0 skipped**（见 §11）。
 - 历史记录：修复前 run `50759957381`（head `535fc7fd`）quality FAILURE，`packages/app-sdk/test/context.integration.spec.ts` `permission denied for schema public`；根因是当时 `docker/init-db.sql` 未把 `public` schema owner 给 `xingyu_migrator`；已在 `e00fbf88` 修复并入 main。
 
 ### 10.2 复核缺口关闭情况（对照首轮 6 项）
@@ -116,7 +117,7 @@
 | 3 | pgboss schema 未建/未 GRANT | **已关闭**：`20261221000100_pgboss_schema`（owner migrator，GRANT USAGE,CREATE TO xingyu_app）；`boss.ts` `createSchema:false`；rls `⑪` 实跑 | 迁移文件 + CI run 50764753264 |
 | 4 | audit_events 清理 0 行 | **已关闭**：rls spec 清理改用 `ADMIN_DATABASE_URL`（postgres） | rls.integration.spec.ts + ci.yml |
 | 5 | `tests/critical/placeholder.test.ts` 仅 `it.todo` | **已替换为可执行用例**：`tests/critical/api-guard.test.ts`（5 条）+ `tests/business/health.test.ts`（1 条）；`render.spec.ts` 路径同步；本地渲染实跑通过（见 §11 / 验收报告） | 模板目录 + §11 |
-| 6 | 桌面端仅 10 个纯函数单测 | **部分补强**：后续提交 `fc2065f` 增加地址/错误页状态机单测 28 条（CI desktop 总数待复核）；窗口/IPC/证书拒绝仍仅审阅，打包在 W3 | git log fc2065f |
+| 6 | 桌面端仅 10 个纯函数单测 | **部分补强**：后续提交 `fc2065f` 增加地址/错误页状态机单测；desktop 总数 **28**（security 10 + pages 8 + state 10，本地实跑 28 pass / 0 skipped，见 §11；CI run 50764753264 的 10 为合并前计数）；窗口/IPC/证书拒绝仍仅审阅，打包在 W3 | git log fc2065f；§11 |
 
 ### 10.3 遗留观察项（不阻塞 W2 第一批，记录在案）
 
