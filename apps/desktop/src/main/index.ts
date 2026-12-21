@@ -1,16 +1,22 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, protocol } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { applySecurityBaseline, loadLocalPage, openExternal } from './security.js'
 import { getWindowBounds, saveWindowBounds } from './windows.js'
-import { addressPage, errorPage } from './pages.js'
+import { LOCAL_ORIGIN, LOCAL_SCHEME, localPageHtml } from './pages.js'
+import { normalizePlatformOrigin, shouldTakeSingleInstanceLock } from './pure.mjs'
 
 const DEFAULT_URL = 'http://localhost:8080'
 // Built main lives at apps/desktop/out/main/ → 4 levels up reaches the workspace root.
 const iconPath = fileURLToPath(new URL('../../../../assets/brand/desktop-512.png', import.meta.url))
 
 let mainWindow: BrowserWindow | null = null
+
+// Must run before app is ready so the local scheme is treated as standard/secure.
+protocol.registerSchemesAsPrivileged([
+  { scheme: LOCAL_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+])
 
 function configPath(): string {
   return join(app.getPath('userData'), 'config.json')
@@ -19,23 +25,14 @@ function configPath(): string {
 /** env XINGYU_PLATFORM_URL → userData/config.json → default. */
 function resolvePlatformUrl(): string | null {
   const fromEnv = process.env.XINGYU_PLATFORM_URL?.trim()
-  if (fromEnv) return normalizeUrl(fromEnv)
+  if (fromEnv) return normalizePlatformOrigin(fromEnv)
   try {
     const saved = JSON.parse(readFileSync(configPath(), 'utf8')) as { platformUrl?: string }
-    if (saved.platformUrl) return normalizeUrl(saved.platformUrl)
+    if (saved.platformUrl) return normalizePlatformOrigin(saved.platformUrl)
   } catch {
     // Missing or invalid config falls through to the default.
   }
   return DEFAULT_URL
-}
-
-function normalizeUrl(value: string): string | null {
-  try {
-    const url = new URL(value)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null
-  } catch {
-    return null
-  }
 }
 
 function savePlatformUrl(url: string): void {
@@ -68,19 +65,50 @@ function createWindow(): void {
   })
 
   const wc = mainWindow.webContents
-  // Nav whitelist origin: resolved from config, or the default when unconfigured.
-  const platformUrl = resolvePlatformUrl()
-  const origin = platformUrl ?? DEFAULT_URL
-  applySecurityBaseline(wc, origin)
+  let currentOrigin = resolvePlatformUrl() ?? DEFAULT_URL
+  applySecurityBaseline(wc, () => currentOrigin)
 
-  if (!platformUrl) {
-    loadLocalPage(wc, addressPage())
-  } else {
-    savePlatformUrl(platformUrl)
-    void wc.loadURL(platformUrl).catch(() => loadLocalPage(wc, errorPage()))
-    wc.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
-      if (isMainFrame && code !== -3) loadLocalPage(wc, errorPage())
+  const connectTo = (origin: string): void => {
+    currentOrigin = origin
+    void wc.loadURL(origin).catch((err: unknown) => {
+      // Certificate errors keep the dedicated certificate page.
+      if (!/CERT/i.test(String(err))) loadLocalPage(wc, '/address')
     })
+  }
+
+  wc.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
+    // Certificate errors (-200..-219) are handled by the certificate-error page.
+    const isCertError = code <= -200 && code >= -219
+    if (isMainFrame && code !== -3 && !isCertError) loadLocalPage(wc, '/address')
+  })
+
+  // Intercept the JS-free local form routes (xingyu-local://local/connect?...).
+  wc.on('will-navigate', (event, url) => {
+    if (!url.startsWith(`${LOCAL_ORIGIN}/`)) return
+    event.preventDefault()
+    const { pathname, searchParams } = new URL(url)
+    if (pathname === '/connect') {
+      const candidate = normalizePlatformOrigin(searchParams.get('platformUrl') ?? '')
+      if (candidate) {
+        savePlatformUrl(candidate)
+        connectTo(candidate)
+        return
+      }
+    } else if (pathname === '/retry') {
+      const platformUrl = resolvePlatformUrl() ?? DEFAULT_URL
+      savePlatformUrl(platformUrl)
+      connectTo(platformUrl)
+      return
+    }
+    loadLocalPage(wc, '/address')
+  })
+
+  const platformUrl = resolvePlatformUrl()
+  if (platformUrl) {
+    savePlatformUrl(platformUrl)
+    connectTo(platformUrl)
+  } else {
+    loadLocalPage(wc, '/address')
   }
 
   mainWindow.on('close', () => {
@@ -92,8 +120,8 @@ function createWindow(): void {
   })
 }
 
-// Single instance lock: a second launch focuses the existing window.
-if (!app.requestSingleInstanceLock()) {
+// Single instance: a second launch focuses the existing window.
+if (!shouldTakeSingleInstanceLock(app.requestSingleInstanceLock())) {
   app.quit()
 } else {
   app.on('second-instance', () => {
@@ -104,6 +132,15 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(() => {
+    // Serve the shell-local pages over the privileged local scheme.
+    protocol.handle(LOCAL_SCHEME, (request) => {
+      const { pathname } = new URL(request.url)
+      return new Response(localPageHtml(pathname), {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      })
+    })
+
     // Only IPC channel: validate scheme in the main process before opening.
     ipcMain.handle('xingyu:openExternal', (_event, url: unknown) => {
       if (typeof url !== 'string') return

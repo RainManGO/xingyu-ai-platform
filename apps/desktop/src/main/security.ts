@@ -1,57 +1,53 @@
 import { session, shell, type WebContents } from 'electron'
-import { certificateErrorPage } from './pages.js'
+import { LOCAL_ORIGIN } from './pages.js'
+import { isAllowedExternal, isAllowedNavigation, isPermissionAllowed } from './pure.mjs'
 
-const EXTERNAL_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:'])
-
-/** Load a local HTML string (the page carries its own strict CSP meta). */
-export function loadLocalPage(webContents: WebContents, html: string): void {
-  void webContents.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
+/** Load a shell-local page served by the privileged xingyu-local scheme. */
+export function loadLocalPage(webContents: WebContents, pathname: string): void {
+  void webContents.loadURL(`${LOCAL_ORIGIN}${pathname.startsWith('/') ? pathname : `/${pathname}`}`)
 }
 
 /** Allow only http/https/mailto/tel to be handed to the OS; reject file/javascript/data. */
 export function openExternal(url: string): Promise<void> {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return Promise.reject(new Error('invalid external URL'))
-  }
-  if (!EXTERNAL_SCHEMES.has(parsed.protocol)) {
+  if (!isAllowedExternal(url)) {
     return Promise.reject(new Error('external scheme not allowed'))
   }
   return shell.openExternal(url)
 }
 
-function isSameOrigin(url: string, platformOrigin: string): boolean {
-  try {
-    return new URL(url).origin === platformOrigin
-  } catch {
-    return false
-  }
+/**
+ * True when a URL may be loaded in-app: the platform origin or the privileged
+ * local scheme that serves shell pages.
+ */
+export function isLocalOrPlatformNavigation(url: string, platformOrigin: string): boolean {
+  return isAllowedNavigation(url, platformOrigin, LOCAL_ORIGIN)
 }
 
 /**
  * Apply the D-4 baseline to a webContents and the default session.
- * `platformOrigin` is the only origin permitted for in-app navigation.
+ * `getPlatformOrigin` is re-read on each navigation so a saved address takes effect.
  */
-export function applySecurityBaseline(webContents: WebContents, platformOrigin: string): void {
+export function applySecurityBaseline(
+  webContents: WebContents,
+  getPlatformOrigin: () => string,
+): void {
   webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
   webContents.on('will-navigate', (event, url) => {
-    if (!isSameOrigin(url, platformOrigin)) event.preventDefault()
+    if (!isLocalOrPlatformNavigation(url, getPlatformOrigin())) event.preventDefault()
   })
   webContents.on('will-redirect', (event, url) => {
-    if (!isSameOrigin(url, platformOrigin)) event.preventDefault()
+    if (!isLocalOrPlatformNavigation(url, getPlatformOrigin())) event.preventDefault()
   })
 
   const ses = session.defaultSession
-  ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
-  ses.setPermissionCheckHandler(() => false)
+  ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(isPermissionAllowed()))
+  ses.setPermissionCheckHandler(() => isPermissionAllowed())
 
   webContents.on('certificate-error', (event, _url, _error, _certificate, callback) => {
     // Default deny, no bypass. Replace with the local certificate page.
     event.preventDefault()
     callback(false)
-    loadLocalPage(webContents, certificateErrorPage())
+    loadLocalPage(webContents, '/certificate-error')
   })
 }
