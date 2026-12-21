@@ -20,7 +20,7 @@
 | F33 通知 + F39 待办 + F40 文件最小集 | `user-guide.md` §2.4 | `acceptance` UI-05、NFR-03、R01–R03 | `copy-guide.md` §5 空态 | — | C8 §2.6、ADR-06/07 | 🟡 | 通知 / 待办的 `type` 中文名映射表（`todo_tasks.type` 7 类、`notifications.type` 9 类）待补到 `copy-guide` §6 |
 | F4 / F5 超级门户（⌘K、五态、确认单） | `user-guide.md` §2.1–2.2 | `acceptance` PORTAL-01..11、E2E-03 | `copy-guide.md` §4 五态全量 | — | C2 / C3 / C6 / C7、ADR-08 | ✅ | — |
 | F7 管理后台只读最小页（应用 / 部署日志 / 能力 / 审计 / 会话 / 文件管理） | `user-guide.md` §3.3–3.4 | `acceptance` UI-06、NFR-04 | `copy-guide.md` §5 空态 | `demo-data.md` §2.4 | ADR-01 / 09 | 🟡 | 各只读页的筛选项 / 列名（审计事件中文名映射）待补 |
-| 桌面端 D-1 / D-2（Electron 壳、地址页、错误页） | `user-guide.md` §3.5；`deploy.md` §10 | `acceptance` DESK-01..10 | `copy-guide.md` §5 桌面端错误 | — | ADR-12、C6 | 🟡 | 安装说明（未签名包首次打开步骤）待 W4 前补 `deploy.md` / `user-guide` |
+| 桌面端 D-1 / D-2（Electron 壳、地址页、错误页） | `user-guide.md` §3.5；`deploy.md` §10 | `acceptance` DESK-01..10 | `copy-guide.md` §5 桌面端错误 | — | ADR-12、C6 | ✅ | —（G-7 安装说明已并入 `deploy.md` §10 / `user-guide.md` §3.5，2026-12-21；`copy-guide.md` 桌面端文案已对齐 `pages.mjs` 实测） |
 | OS1–OS8 公开文档（README / user-guide / architecture-overview / contributor-guide / deploy / faq / demo-data） | 全部 | — | — | `demo-data.md` §7 | — | ✅ | `demo-data.md` §7 核对清单 8 项待 W1-22 落库后回填 |
 | 示例业务出差申请单（F2） | `user-guide.md` §2.3 | `acceptance` TRIP-01..07（含 L-02 审批授权 TRIP-07） | `copy-guide.md` §3 字段级 | `demo-data.md` §2.4 | C3 `examples/module-spec-trip.json`、W1-04 | ✅ | — |
 
@@ -34,7 +34,7 @@
 | G-4 | 管理只读页列名 / 审计事件中文名映射 | 文案 / 用户指南 | 大乔 + 鲁班 | W3（F7 落库时） |
 | G-5 | `demo-data.md` §7 核对清单 8 项回填 | demo 数据 | 大乔（核对）+ 后羿（W1-22 已落库） | W1-22 已落库（2026-12-21），待逐项实跑回填 |
 | G-6 | `user-guide.md` 截图位（登录 / 门户 / 会话详情 / 部署日志） | 用户指南 | 大乔 + 小乔 | W3–W6 随界面落库 |
-| G-7 | 桌面端未签名安装说明（macOS Gatekeeper / Windows SmartScreen 步骤） | 部署文档 | 张良 + 大乔 | W4 前 |
+| G-7 | ~~桌面端未签名安装说明（macOS Gatekeeper / Windows SmartScreen 步骤）~~ **已补（2026-12-21）**：`deploy.md` §10 + `user-guide.md` §3.5（底稿 `desktop-install-notes-draft.md`） | 部署文档 | 张良 + 大乔 | 已完成 |
 | G-8 | `/login`、G1 缺项、review 驳回必填等错误提示实测文案回填 `copy-guide` §3 | 文案 | 大乔 | 随对应功能落库 |
 
 ## 3. 维护约定
@@ -48,3 +48,4 @@
 | 日期 | 变更 | 说明 |
 |---|---|---|
 | 2026-12-21 | W2 初版 v0.1 | 首版 W2 功能 → 文档对照与缺口清单（15 项功能 + 8 个缺口） |
+| 2026-12-21 | G-7 关闭 | 桌面端安装说明并入 `deploy.md` §10 / `user-guide.md` §3.5；桌面端行 🟡 → ✅ |

@@ -2,7 +2,7 @@
 
 本文件记录星宇AI 开发平台的重要变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本（SemVer）](https://semver.org/lang/zh-CN/)。
 
-> 当前状态：开发中（W2 · 基座身份 / 对话开发 / 规约 / 应用清单；W1-16 runner 骨架 + worker/outbox 接入 + 7 服务 Compose 已落库），尚未发布首个可运行版本。首个版本将从 `0.1.0` 起。
+> 当前状态：开发中（W2 · 基座身份 / 对话开发 / 规约 / 应用清单；W1-16 runner 骨架 + worker/outbox 接入 + 7 服务 Compose + 视觉走查 / 前端 API 对接 / 桌面 5xx 错误页已随 PR #165 合并 `a51f7c2`），尚未发布首个可运行版本。首个版本将从 `0.1.0` 起。
 
 ## [Unreleased]
 
@@ -10,7 +10,7 @@
 
 - **文档基线**
   - `docs/prd.md` v1.3（唯一需求基线，含 E1–E21）
-  - `docs/architecture.md` v1.0（2026-12-21 W1-10 定稿冻结；架构决策、数据模型、接口契约、安全架构、6 周计划）
+  - `docs/architecture.md` v1.0.1（2026-12-21 W1-10 定稿冻结；v1.0.1 契约变更 C7-2026-12-21-01：门户 execute body `{ confirmationId, comment? }`、§8.4 五态字段说明；架构决策、数据模型、接口契约、安全架构、6 周计划）
   - `docs/development.md` 最终稿（目录与环境、后端 / 前端 / 桌面端开发详解、测试与验收对照、W1 issue 映射）
 - **开源与交付文档（OS1–OS7 初版）**
   - `LICENSE`（MIT）
@@ -31,10 +31,14 @@
   - 后端与数据：C4 手写迁移（建表 / RLS 与 GRANT / pgboss schema）、种子 `apps/api/prisma/seed.ts` + `demo:reset`、认证 / 会话 / CSRF、开发会话、文件上传下载、队列 outbox、健康检查与 C7 错误过滤器；CI `quality` 接真迁移与 `REQUIRE_*` 强制开关
   - 生成与 SDK：`@xingyu/app-sdk`、`packages/generator-core`、`templates/app-base`（含 critical / business 测试）；当前实际模板版本 `0.1.0+sha256.7f55b01f6e3a`（固定 2 文件 fixture 仍为 `0.1.0+sha256.a4d54d27d0f1`）
   - 前端与桌面端：`apps/web-dev` / `apps/web-portal` 登录落地、门户五态与只读页、`PageRenderer` 契约对齐；`apps/desktop` 壳增量（地址页 / 错误页 / 导航与安全基线）
-- **W2 第二批（2026-12-21，W1-16 runner 骨架 + worker/outbox 接入 + 7 服务 Compose）**
+- **W2 第二批 + PR #165（2026-12-21，合并 `a51f7c2`：W1-16 runner + worker/outbox + 视觉走查 / 前端 API 对接 / 桌面 5xx / QA）**
   - `apps/api/src/runner.ts`（`node dist/runner.js`，`RUNNER_ROLE=sandbox|deploy`）+ `apps/api/src/runner/{service,docker,reconcile}.ts`（队列 claim / 条件更新幂等 / docker 参数白名单 / 启动与定时对账；`scripts/write-runner-shim.mjs` 生成 `dist/runner.js`；M-1..M-6 已修）
   - `apps/api/src/worker.ts`（`node dist/worker.js`，F-01）：`startPgBoss` + 幂等 `ensureQueues` + `startOutboxDispatcher` 默认 5s（`WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED`）、`dev.plan.generate` 消费占位 `stubPlanGenerate`（不改状态、TODO W2）、清理 / 对账占位（TODO W2）；缺 `DATABASE_URL` 退出 1，SIGINT/SIGTERM 优雅停止；`apps/api/src/queue/invalid-payload-audit.ts`（非法 payload 写 `dev.step.failed` 审计、reason `internal_error`，worker 与两 runner 共用 `onInvalidPayload` hook）；`queue/outbox-dispatcher.ts` 扫描短事务用 `app.is_system` 解 FORCE RLS；compose `worker` 改 `node dist/worker.js`（`user: 1000:1000`、`LLM_*` 注入、去 `SESSION_SECRET`、无 `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL`、不挂 `docker.sock`、仅 `xingyu-net`）；`scripts/write-runner-shim.mjs` 同时生成 `dist/worker.js`
-  - 测试：`apps/api/test/runner.spec.ts`（16 用例）、`runner-docker.spec.ts`（37 用例）、`queue.spec.ts` +5 / `queue.integration.spec.ts` +10 用例（api 合计 117）；`apps/api/test/` 共 10 个 spec
+  - 前端（PR #165）：`packages/api-types` 真实 DTO（MeResponse / LoginResponse / DevSession / FileObject / Page 等）+ C8 管理端 DTO + 门户契约类型（route `utterance`、五态 `type`、`ConfirmExecuteRequest.comment?`、幂等走 `Idempotency-Key` 头）；`apps/web-dev` 会话列表 / 详情接真实 `/api/v1/dev/sessions`（详情 404 回退占位）、管理端只读页标注 11 条待补端点（文案对齐 §7.11）；W2 视觉走查对齐（A1Star 星群线稿、TableColumn.align、money 列右对齐、errorText 白名单、G1→G5 步骤条、ReadOnlyTableCard 6 页、门户 429 / Esc / 确认弹窗倒计时）；门户 route / execute / confirmations 仍走 `VITE_PORTAL_MOCK`（后端未实现）；`web-dev` / `web-portal` vitest 将 `@xingyu/ui` 解析到源码，修复 fresh checkout 单测
+  - 桌面端（PR #165）：主框架 HTTP 5xx 经 `webRequest.onCompleted` 落本地 `/error`（仅主框架 / 当前 origin / 当前窗口；4xx 与子资源不改）；`state.test.mjs` +6，`node:test` 34 通过
+  - 桌面打包（`77f7bcb`）：独立 workflow `.github/workflows/desktop-package.yml`（`Desktop Package`；`workflow_dispatch` / tag `desktop-v*` / main 路径触发；macos-latest `dist:mac` + windows-latest `dist:win`；`CSC_IDENTITY_AUTO_DISCOVERY=false`；artifact 保留 30 天）；`apps/desktop/scripts/check-artifact.mjs` 断言 `app.asar` 仅含 `out/**` + `package.json` 且无源码 / `.env` / source map / 密钥；`extraResources` 打包 `desktop-512.png`；`artifact.test.mjs` +6（desktop 合计 40 用例，本地实跑 40/40）；`ci.yml` 的 `desktop-package` 骨架 job 保留；tag 挂 Release 为 W3 后期项
+  - QA（PR #165）：`scripts/qa/acceptance.sh` 一条命令验收脚本、`scripts/qa/e2e.sh` + `e2e-critical-api.mjs` 可执行 e2e 草稿、`docs/qa/{w2-acceptance-report,w1-26-acceptance-report,w2-test-plan,w2-e2e-cases,ci-negative-gates,queue-outbox-gaps}.md`
+  - 测试：`apps/api/test/runner.spec.ts`（16 用例）、`runner-docker.spec.ts`（37 用例）、`queue.spec.ts` +5 / `queue.integration.spec.ts` +10 用例（api 合计 117）；`apps/api/test/` 共 10 个 spec；PR #165 合并 `a51f7c2` run `50773955897` 全绿，合并后计数 api 10 files/117、desktop 34、app-sdk 21、generator-core 27、ui 53、web-dev 15、web-portal 18（0 skip）
   - `docker/compose.yml` 扩为 **7 服务**（+ `sandbox-runner` / `deploy-runner`，复用 `xingyu/api:w1` 镜像、`node dist/runner.js`；卷 `xingyu-data`；内部网络 `xingyu-apps`；postgres / api 加入 `xingyu-apps`），`.env.example` 增 `RUNNER_ROLE` / `RUNNER_RECONCILE_INTERVAL_MS` / `RUNNER_RECONCILE_DISABLED`
   - 说明：Caddy 未加 `request_body` 限额，请求体上限由 Fastify 全局 `GATEWAY_MAX_BODY_MB`（默认 20MB）承担
 - **品牌资源（Logo A1，2026-12-21 定稿）**
@@ -42,7 +46,13 @@
 
 ### Changed
 
-- 基线更新：PRD → 974 行 / 189,239 字节 / md5 `6f4bb47e…`（E21 附件超限状态码：非法类型 422 `validation_failed`、单文件超限 413 `file_too_large`、附件数量 / 租户配额超限 422 `quota_exceeded`）；架构 → v1.0-draft.5（D-C 通用业务权限判定、`platform_admin` 全业务权限、需求基线同步）；开发文档 → 最终稿（DG-01..DG-13 全部关闭，Logo A1 图标段）。
+- 基线更新：PRD → 974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`（F1 密码哈希记 Node 内置 scrypt P1 偏差；E21 附件超限状态码：非法类型 422 `validation_failed`、单文件超限 413 `file_too_large`、附件数量 / 租户配额超限 422 `quota_exceeded`）；架构 → v1.0.1（2026-12-21，2037 行 / 231,988 字节 / md5 `63522b3a415e13e06d5f77e73f87e7d4`；契约变更 C7-2026-12-21-01，见下条）；开发文档 → 最终稿（DG-01..DG-13 全部关闭，Logo A1 图标段）。
+- **契约变更 C7-2026-12-21-01 / 架构 v1.0.1（2026-12-21，PM 裁决方案 a，PR #165 R-7 / R-9）**：`POST /api/v1/portal/actions/execute` body 定为 `{ confirmationId, comment? }`；`comment` trim 后 ≤500 字（超长 → 422 `validation_failed`，field `comment` code `max_length`），按 ModuleSpec `stateMachine.transitions[].commentField` 映射写入内部 tool `params`（C6 §3 内部 tool body 不变），**不参与 `params_hash`**；`commentRequired: true`（如 reject）缺 / 空白 → 422 `validation_failed`（field `comment` code `required`），不消耗确认单；未声明 `commentField` 时忽略 `comment`；`comment` 计入 `Idempotency-Key` body 比较（同 key 不同 `comment` → 409 `conflict`）；除 `comment` 外不接受客户端改参。架构 §8.4 五态 `confirm_action` 写清 `params` / `summary` / `expiresAt` 必填、`capabilityName?` / `commentRequired?` 为可选说明字段；C7 §3 / §5 变更记录同步（`docs/architecture/contracts/errors.md`，不涉及 C6 / C2 内部 tool 协议）。
+
+### Fixed
+
+- fresh checkout 单测失败：`web-dev` / `web-portal` 的 `vitest.config.ts` 将 `@xingyu/ui` 解析到源码（CI 在 build 前跑 test，`packages/ui/dist` 尚不存在）；`121a263`
+- 管理端只读页待补端点文案对齐 §7.11（部署详情 / 审计事件路径）；`689c796`
 
 ### Security
 
@@ -50,5 +60,5 @@
 
 ### 尚未包含（开发中）
 
-- 仍需 W3–W6 合入：F17 AI 对话开发、F18 方案、F21 review、F22 沙箱测试、F23 报告、F16 部署 / 回滚 / 下线（deploy-runner 实际构建 / 部署 handler）、sandbox-runner 实际执行 handler、网关 `/app/:appKey/*`、门户五态联调、`scripts/quickstart.sh`、`tests/e2e/`、`eval/portal_golden.jsonl`、`.github/ISSUE_TEMPLATE/`、`PULL_REQUEST_TEMPLATE.md`；`docker compose up -d` 尚未实跑（7 服务 compose 已落库；Caddy 未加 `request_body` 限额，由 Fastify 全局 20MB 承担）。已落库：W1 monorepo 骨架、契约与 ADR、`.env.example`、CI；W2 第一批（迁移与 RLS / 认证会话 / 文件 / 种子与 `demo:reset` / 队列 outbox / app-sdk / generator-core / templates/app-base / 两端前端 / 桌面端增量）；W2 第二批（W1-16 runner 骨架 + worker/outbox 接入 + 7 服务 compose + `RUNNER_*` / `WORKER_OUTBOX_*` env；worker 的 `dev.plan.generate` 执行器与清理 / 对账 / 备份任务仍为占位）。
+- 仍需 W3–W6 合入：F17 AI 对话开发、F18 方案、F21 review、F22 沙箱测试、F23 报告、F16 部署 / 回滚 / 下线（deploy-runner 实际构建 / 部署 handler）、sandbox-runner 实际执行 handler、网关 `/app/:appKey/*`、门户五态联调、`scripts/quickstart.sh`、`tests/e2e/`、`eval/portal_golden.jsonl`、`.github/ISSUE_TEMPLATE/`、`PULL_REQUEST_TEMPLATE.md`；`docker compose up -d` 尚未实跑（7 服务 compose 已落库；Caddy 未加 `request_body` 限额，由 Fastify 全局 20MB 承担）。已落库：W1 monorepo 骨架、契约与 ADR、`.env.example`、CI；W2 第一批（迁移与 RLS / 认证会话 / 文件 / 种子与 `demo:reset` / 队列 outbox / app-sdk / generator-core / templates/app-base / 两端前端 / 桌面端增量）；W2 第二批（W1-16 runner 骨架 + worker/outbox 接入 + 7 服务 compose + `RUNNER_*` / `WORKER_OUTBOX_*` env + 前端真实 DTO / API 对接与视觉走查 + 桌面 5xx 错误页 + `docs/qa/` 验收报告与脚本，PR #165 合并 `a51f7c2`；worker 的 `dev.plan.generate` 执行器与清理 / 对账 / 备份任务仍为占位；门户 route / execute / confirmations 仍为 mock；管理端只读页 11 条端点待补）。
 - 首个可运行版本发布时再补 `0.1.0` 条目与日期。
