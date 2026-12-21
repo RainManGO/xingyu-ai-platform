@@ -28,7 +28,7 @@
 | 12 | demo:reset + 防误删 | §7 | `DEMO_SEED=true` 重置成功；`DEMO_SEED=false` 非零退出 | PASS |
 | 13 | Compose 起平台 / 迁移 / Caddy 运行期 | §8 | `docker compose config`、compose up、路由/CSP 探测 | **SKIP**：Docker daemon 不可用；且 main `docker/Dockerfile.api` 仍为 W1 占位 CMD、compose `migrate` 为 echo 占位（compose 已含 `worker`/`sandbox-runner`/`deploy-runner` 的 `node dist/*.js` 命令与 api 透传 `LLM_*`，但镜像未实装，运行期未验证） |
 | 14 | 模板镜像离线构建（`--network none`） | §8 | `scripts/verify-offline-build.sh` 通过 | **SKIP**：Docker daemon 不可用 |
-| 15 | 桌面双平台打包 | §9 | dmg/zip/nsis 产物 | **部分**：`desktop-package.yml` 已在 main 实跑（run `50790316168` / 重跑 `50793663920`）：Windows job 全步骤 success 并产出 `xingyu-desktop-windows-latest`（NSIS exe）；macOS CI job 两次排队未获 runner 被 cancelled（环境限制），张良本机 `dist:mac` 与盾山独立复跑均产出双架构 4 包 + `check-artifact` OK；**2026-12-21 盾山对打包 x64 包本机实测发现 D3-05 首连失败主进程 SIGSEGV（DEF-1）与 preload 未加载（DEF-2）**，真实安装未做，详见 `docs/qa/w3-desktop-acceptance.md` |
+| 15 | 桌面双平台打包 | §9 | dmg/zip/nsis 产物 | **部分**：`desktop-package.yml` 已在 main 实跑：run `50790316168` / `50793663920` / PR #169 修复后 `50808554260`，Windows 与 macOS job 均 success 并产出 `xingyu-desktop-windows-latest`（NSIS exe）与 `xingyu-desktop-macos-latest`；张良本机与盾山独立复跑 `dist:mac` 均产出双架构 4 包 + `check-artifact` OK；盾山本机实测发现 DEF-1（首连失败 SIGSEGV）/DEF-2（preload 未加载）已由 PR #169（`7b2e840`）修复并复验通过（D3-05 PASS）；两平台真实安装/登录未做，详见 `docs/qa/w3-desktop-acceptance.md` |
 
 本轮结论（脚本输出）：**exit 0，无 FAIL；SKIP 项：Docker daemon、compose 运行期、compose config、模板镜像离线构建、桌面打包**（原因如上）。
 
@@ -70,7 +70,7 @@
 |---|---|---|
 | Docker Compose 起平台 + Caddy 运行期路由/CSP/`/`→302 `/login`/`/readyz` | **未验证（SKIP）** | 本机 Docker daemon 不可用；且 main HEAD `docker/Dockerfile.api` CMD 仍为 W1 占位（`console.log('xingyu api placeholder...')`）、compose `migrate` 服务为 `echo` 占位 → 即使有 Docker 也不能完成运行期验收（W2 缺口，需后续 PR 实装） |
 | 模板镜像 `--network none` 离线构建（`scripts/verify-offline-build.sh`） | **未验证（SKIP）** | Docker daemon 不可用 |
-| 桌面双平台打包（dmg/zip/nsis） | **部分验证（本机实测发现 DEF-1/DEF-2）** | `desktop-package.yml`（#155）已在 main 实跑：Windows job success + artifact（NSIS exe）；macOS CI 排队未获 runner（两次 cancelled），张良本机与盾山独立复跑 `dist:mac` 均通过（双架构 4 包 + `check-artifact` OK）；打包 x64 包本机实测首连失败主进程 SIGSEGV（D3-05 FAIL）与 preload 未加载（`window.xingyu` 缺失），两平台真实安装未做，见 `docs/qa/w3-desktop-acceptance.md` |
+| 桌面双平台打包（dmg/zip/nsis） | **部分验证（DEF-1/DEF-2 已修复复验）** | `desktop-package.yml` 修复后 run `50808554260` 两平台 job success + artifact（Windows NSIS exe、macOS dmg/zip）；张良本机与盾山独立复跑 `dist:mac` 均通过；盾山打包 x64 冒烟 10/10 PASS（D3-05 PASS，DEF-1/DEF-2 修复确认）；两平台真实安装/登录未做，见 `docs/qa/w3-desktop-acceptance.md` |
 | OpenAPI / `gen:types` 无 diff 门禁 | **已进 CI（PR #167）** | `ci.yml` quality 执行 `pnpm gen:types` + `git diff --exit-code -- packages/api-types/src/openapi.d.ts`；run 50789790644 quality SUCCESS |
 | K01–K08 + G01–G03 e2e（`docs/qa/e2e-critical-api.mjs`） | **未执行（SKIP）** | 平台基线 P01–P05 已走 HTTP 实跑 PASS（5/0/11）；K/G 需 trip-request 应用路由与护栏路由实装（当前 404 / OpenAPI 无 POST）；W3 e2e 19 条见 `docs/qa/w2-test-plan.md` §14.3 |
 | sandbox-runner（§5：容器 label、不注入 env、超时、并发锁） | **未验证** | runner 骨架已随 `a51f7c2` 落库（`runner.spec.ts` 16 + `runner-docker.spec.ts` 37 单测通过），但执行 handler 未实装、未实跑；Docker 不可用；容器 label/不注入 env/超时/并发锁未验证 |
@@ -85,6 +85,6 @@
 - **W2 + W3 批次测试门禁（CI + 本地 PG 实跑）通过**：C1–C8 契约相关单测与集成测试全部真跑、0 skip；最新计数（PR #167 / main `acc4126`）：api **169**（12 files：w3.integration 19、portal-unit 19、queue.integration 16、queue.spec 10、rls 10、runner 16、runner-docker 50、api 5、errors 9、auth-files 6、seed 4+5）、app-sdk 21、generator-core 27、ui 53、web-dev 21（4 files）、web-portal 24（3 files）、desktop 40、模板 critical/business 6 全部通过。
 - **W1-26 验收脚本可重复执行**：`scripts/qa/acceptance.sh` 一条命令覆盖环境→静态→PG15 迁移→全量测试→构建→模板→demo:reset→Docker/桌面段；已跑三轮：W2 时 run1（暴露本地 PG locale 与 vitest localhost 问题并修入脚本）、run2 exit 0；PR #165 合并后 main `689c796` run3 **exit 0、无 FAIL**（PASS 项全过，SKIP 仅 Docker/桌面打包）。
 - **e2e 脚本**：`scripts/qa/e2e.sh` 在合并后 main 实跑 exit 0：`e2e-critical-api.mjs` PASS 5（healthz/readyz/401 RFC7807/422/Cookie+CSRF）FAIL 0 SKIP 11（K01–K03/K05–K08 应用路由未实装、K04 已由 rls.integration 覆盖、G01–G03 护栏路由未实装）；`e2e-w3.mjs` **PASS 19 / FAIL 0 / SKIP 0**（五态 route、prepare/cancel、execute 幂等/comment/过期/24h 窗口、管理只读端点权限与分页、部署日志脱敏与旧别名；限流 env 调高 120/120，见 `docs/qa/w2-test-plan.md` §14.3）。
-- **不能判通过**：Compose/Caddy 运行期、模板镜像离线构建、K01–K08/G01–G03 e2e、sandbox-runner、负向门禁——见 §4；桌面：Windows artifact 与 macOS 本机 dist:mac 产物已齐，但本机打包实测 D3-05 首连失败崩溃（DEF-1）与 preload 未加载（DEF-2），两平台真实安装未验证（见 `docs/qa/w3-desktop-acceptance.md`）。
+- **不能判通过**：Compose/Caddy 运行期、模板镜像离线构建、K01–K08/G01–G03 e2e、sandbox-runner、负向门禁——见 §4；桌面：CI 两平台 artifact 与本机 dist:mac 产物已齐，DEF-1/DEF-2 已由 PR #169 修复并复验（D3-05 PASS），两平台真实安装/登录未验证（见 `docs/qa/w3-desktop-acceptance.md`）。
 - **下一步（W2 后续 / W3）**：实装 `docker/Dockerfile.api` + compose `migrate`；在可用 Docker 环境跑 `bash scripts/qa/acceptance.sh`（不带 `--no-docker`）完成 compose/Caddy/离线镜像段；补 OpenAPI 门禁；补齐 sandbox-runner 测试与 e2e K/G；模板 critical 增真实 HTTP 断言；负向 CI 门禁。
 - 改动均未 commit/push，交 PM 统一提交 PR；本轮（PR #167 复核 + D-3 准备）修改文件：`docs/qa/w2-acceptance-report.md`、`docs/qa/w1-26-acceptance-report.md`、`docs/qa/w2-test-plan.md`、`docs/qa/w2-e2e-cases.md`、新增 `docs/qa/w3-desktop-acceptance.md`，以及 `scripts/qa/e2e.sh`（限流 env 调高）、`scripts/qa/e2e-w3.mjs`（W3-07 增 Q-5 params[commentField] 断言）（按文件显式路径提交）。
