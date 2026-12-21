@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" width="300" height="64" role="img" aria-label="星宇AI 开发平台 A1 深底">
+  <g><rect x="3" y="3" width="58" height="58" rx="16" fill="#09090B"/>
+  <ellipse cx="32" cy="32" rx="25" ry="12" transform="rotate(-28 32 32)" fill="none" stroke="#FAFAFA" stroke-opacity="0.45" stroke-width="1.8"/>
+  <path d="M24 23.0 L27.64 32.36 L37.0 36 L27.64 39.64 L24 49.0 L20.36 39.64 L11.0 36 L20.36 32.36 Z" fill="#FAFAFA" opacity="1.0"/>
+  <path d="M43 15.5 L44.82 20.18 L49.5 22 L44.82 23.82 L43 28.5 L41.18 23.82 L36.5 22 L41.18 20.18 Z" fill="#FAFAFA" opacity="0.95"/>
+  <path d="M48 34.8 L49.18 37.82 L52.2 39 L49.18 40.18 L48 43.2 L46.82 40.18 L43.8 39 L46.82 37.82 Z" fill="#FAFAFA" opacity="0.85"/>
+  <path d="M33 10.4 L34.01 12.99 L36.6 14 L34.01 15.01 L33 17.6 L31.99 15.01 L29.4 14 L31.99 12.99 Z" fill="#FAFAFA" opacity="0.75"/>
+  <circle cx="54" cy="30" r="1.8" fill="#FAFAFA" opacity=".7"/>
+  <circle cx="19" cy="16" r="1.5" fill="#FAFAFA" opacity=".6"/></g>
+  <text x="76" y="34" font-family="PingFang SC, Microsoft YaHei, Inter, Segoe UI, sans-serif" font-size="27" font-weight="600" fill="#FAFAFA">星宇AI</text>
+  <text x="76" y="55" font-family="PingFang SC, Microsoft YaHei, Inter, Segoe UI, sans-serif" font-size="14" font-weight="500" letter-spacing="2" fill="#A1A1AA">开发平台</text>
+</svg>
