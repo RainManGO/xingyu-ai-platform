@@ -51,7 +51,8 @@ describe('generator-core render（出差 spec → 目录骨架）', () => {
       'web/src/App.tsx',
       'prisma/schema.prisma',
       'migrations/0001_init.sql',
-      'tests/critical/placeholder.test.ts',
+      'tests/critical/api-guard.test.ts',
+      'tests/business/health.test.ts',
       'xingyu.app.json',
       'capability-manifest.json',
     ];

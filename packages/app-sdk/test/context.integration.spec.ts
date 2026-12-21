@@ -43,6 +43,11 @@ function resolveTestUrl(): string | undefined {
 }
 
 const TEST_DATABASE_URL = resolveTestUrl();
+if (process.env.REQUIRE_APP_SDK_TESTS === '1' && !TEST_DATABASE_URL) {
+  throw new Error(
+    'REQUIRE_APP_SDK_TESTS=1 但未设置 APP_SDK_TEST_DATABASE_URL / MIGRATE_DATABASE_URL / DATABASE_URL / TEST_DATABASE_URL',
+  );
+}
 const describePg = TEST_DATABASE_URL ? describe : describe.skip;
 
 const RLS_ROLE = 'xingyu_app_sdk_test';
@@ -80,6 +85,36 @@ function ctxFor(tenantId: string, overrides: Partial<UserContext> = {}): UserCon
   };
 }
 
+/**
+ * 测试夹具写入平台表（roles/notifications/sdk_rls_demo 等）：迁移启用 FORCE RLS，
+ * 以 migrator 会话走事务级 app.is_system（对齐 withSystemContext 的内部系统上下文）。
+ */
+async function withSystemSetup<T>(client: Client, fn: () => Promise<T>): Promise<T> {
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.is_system', 'true', true)");
+    const out = await fn();
+    await client.query('COMMIT');
+    return out;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  }
+}
+
+async function withTenantSetup<T>(client: Client, tenantId: string, fn: () => Promise<T>): Promise<T> {
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+    const out = await fn();
+    await client.query('COMMIT');
+    return out;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  }
+}
+
 describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
   let client: Client;
   let connected = false;
@@ -91,6 +126,7 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
   const trackedSchemas = new Set<string>();
   const trackedPermissions = new Set<string>();
   const trackedRoles = new Set<string>();
+  const trackedUsers = new Set<string>();
   const createdTables = new Set<string>();
 
   const trackTenant = (tenantId: string): string => {
@@ -106,36 +142,51 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
     await client.query(ddl);
   }
 
-  async function grantPermission(userId: string, code: string): Promise<void> {
-    const existing = await client.query<{ id: string }>(
-      'SELECT id FROM public.permissions WHERE code = $1',
-      [code],
-    );
-    let permissionId = existing.rows[0]?.id;
-    if (!permissionId) {
-      permissionId = randomUUID();
-      await client.query('INSERT INTO public.permissions (id, code, name) VALUES ($1, $2, $3)', [
-        permissionId,
-        code,
-        code,
+  async function grantPermission(userId: string, code: string, tenantId: string): Promise<void> {
+    trackedUsers.add(userId);
+    trackedTenants.add(tenantId);
+    await withSystemSetup(client, async () => {
+      // 真实 schema：user_roles→users→tenants 外键；缺行时补夹具。
+      await client.query(
+        `INSERT INTO public.tenants (id, name, updated_at) VALUES ($1, 'sdk-test', now())
+         ON CONFLICT (id) DO NOTHING`,
+        [tenantId],
+      );
+      await client.query(
+        `INSERT INTO public.users (id, tenant_id, email, display_name, status, updated_at)
+         VALUES ($1, $2, $3, 'sdk test user', 'active', now())
+         ON CONFLICT (id) DO NOTHING`,
+        [userId, tenantId, `sdk-${userId.slice(0, 8)}@test.local`],
+      );
+      const existing = await client.query<{ id: string }>(
+        'SELECT id FROM public.permissions WHERE code = $1',
+        [code],
+      );
+      let permissionId = existing.rows[0]?.id;
+      if (!permissionId) {
+        permissionId = randomUUID();
+        await client.query('INSERT INTO public.permissions (id, code, name) VALUES ($1, $2, $3)', [
+          permissionId,
+          code,
+          code,
+        ]);
+        trackedPermissions.add(permissionId);
+      }
+      const roleId = randomUUID();
+      await client.query(
+        'INSERT INTO public.roles (id, key, name, updated_at) VALUES ($1, $2, $3, now())',
+        [roleId, `role-${roleId.slice(0, 8)}`, 'test role'],
+      );
+      trackedRoles.add(roleId);
+      await client.query(
+        'INSERT INTO public.role_permissions (role_id, permission_id) VALUES ($1, $2)',
+        [roleId, permissionId],
+      );
+      await client.query('INSERT INTO public.user_roles (user_id, role_id) VALUES ($1, $2)', [
+        userId,
+        roleId,
       ]);
-      trackedPermissions.add(permissionId);
-    }
-    const roleId = randomUUID();
-    await client.query('INSERT INTO public.roles (id, key, name) VALUES ($1, $2, $3)', [
-      roleId,
-      `role-${roleId.slice(0, 8)}`,
-      'test role',
-    ]);
-    trackedRoles.add(roleId);
-    await client.query(
-      'INSERT INTO public.role_permissions (role_id, permission_id) VALUES ($1, $2)',
-      [roleId, permissionId],
-    );
-    await client.query('INSERT INTO public.user_roles (user_id, role_id) VALUES ($1, $2)', [
-      userId,
-      roleId,
-    ]);
+    });
   }
 
   beforeAll(async () => {
@@ -295,6 +346,9 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
       await client.query(`GRANT SELECT, INSERT ON public.sdk_rls_demo TO ${RLS_ROLE}`);
       rlsReady = true;
     } catch (err) {
+      if (process.env.REQUIRE_APP_SDK_TESTS === '1') {
+        throw new Error(`[W1-18] 无法准备 RLS demo 角色（REQUIRE_APP_SDK_TESTS=1 不跳过）：${String(err)}`);
+      }
       console.log(`[W1-18] 无法准备 RLS demo 角色，跳过 RLS 用例：${String(err)}`);
     }
   }, 30_000);
@@ -305,28 +359,36 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
       return;
     }
     try {
-      for (const tenantId of trackedTenants) {
-        await client.query('DELETE FROM public.audit_events WHERE tenant_id = $1', [tenantId]);
-        await client.query('DELETE FROM public.notifications WHERE tenant_id = $1', [tenantId]);
-        await client.query('DELETE FROM public.todo_tasks WHERE tenant_id = $1', [tenantId]);
-      }
-      for (const appKey of trackedAppKeys) {
-        await client.query('DELETE FROM public.app_schema_migrations WHERE app_key = $1', [appKey]);
-      }
-      for (const schema of trackedSchemas) {
-        await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
-      }
-      for (const roleId of trackedRoles) {
-        await client.query('DELETE FROM public.user_roles WHERE role_id = $1', [roleId]);
-        await client.query('DELETE FROM public.role_permissions WHERE role_id = $1', [roleId]);
-        await client.query('DELETE FROM public.roles WHERE id = $1', [roleId]);
-      }
-      for (const permissionId of trackedPermissions) {
-        await client.query('DELETE FROM public.role_permissions WHERE permission_id = $1', [
-          permissionId,
-        ]);
-        await client.query('DELETE FROM public.permissions WHERE id = $1', [permissionId]);
-      }
+      // audit_events 无 DELETE 策略（不可篡改）；其余清理走系统上下文事务。
+      await withSystemSetup(client, async () => {
+        for (const tenantId of trackedTenants) {
+          await client.query('DELETE FROM public.notifications WHERE tenant_id = $1', [tenantId]);
+          await client.query('DELETE FROM public.todo_tasks WHERE tenant_id = $1', [tenantId]);
+        }
+        for (const appKey of trackedAppKeys) {
+          await client.query('DELETE FROM public.app_schema_migrations WHERE app_key = $1', [appKey]);
+        }
+        for (const schema of trackedSchemas) {
+          await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+        }
+        for (const roleId of trackedRoles) {
+          await client.query('DELETE FROM public.user_roles WHERE role_id = $1', [roleId]);
+          await client.query('DELETE FROM public.role_permissions WHERE role_id = $1', [roleId]);
+          await client.query('DELETE FROM public.roles WHERE id = $1', [roleId]);
+        }
+        for (const permissionId of trackedPermissions) {
+          await client.query('DELETE FROM public.role_permissions WHERE permission_id = $1', [
+            permissionId,
+          ]);
+          await client.query('DELETE FROM public.permissions WHERE id = $1', [permissionId]);
+        }
+        for (const userId of trackedUsers) {
+          await client.query('DELETE FROM public.users WHERE id = $1', [userId]);
+        }
+        for (const tenantId of trackedTenants) {
+          await client.query('DELETE FROM public.tenants WHERE id = $1', [tenantId]);
+        }
+      });
       if (rlsReady) {
         await client.query('DROP TABLE IF EXISTS public.sdk_rls_demo');
         await client.query(`DROP OWNED BY ${RLS_ROLE}`).catch(() => undefined);
@@ -442,14 +504,18 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
     const prisma = makePrisma(client);
     const tenantA = trackTenant(randomUUID());
     const tenantB = trackTenant(randomUUID());
-    await client.query('INSERT INTO public.sdk_rls_demo (tenant_id, name) VALUES ($1, $2)', [
-      tenantA,
-      'a-row',
-    ]);
-    await client.query('INSERT INTO public.sdk_rls_demo (tenant_id, name) VALUES ($1, $2)', [
-      tenantB,
-      'b-row',
-    ]);
+    await withTenantSetup(client, tenantA, async () => {
+      await client.query('INSERT INTO public.sdk_rls_demo (tenant_id, name) VALUES ($1, $2)', [
+        tenantA,
+        'a-row',
+      ]);
+    });
+    await withTenantSetup(client, tenantB, async () => {
+      await client.query('INSERT INTO public.sdk_rls_demo (tenant_id, name) VALUES ($1, $2)', [
+        tenantB,
+        'b-row',
+      ]);
+    });
 
     const rows = await withUserContext(prisma, ctxFor(tenantA), async (tx) => {
       await tx.$queryRawUnsafe(`SET LOCAL ROLE ${RLS_ROLE}`);
@@ -505,25 +571,27 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
       });
     });
 
-    const { rows } = await client.query<{
-      tenant_id: string;
-      event_type: string;
-      capability_key: string | null;
-      session_id: string | null;
-      spec_version: number | null;
-      plan_version: number | null;
-      code_version: string | null;
-      test_run_id: string | null;
-      deployment_id: string | null;
-      result: string | null;
-      params: Record<string, unknown>;
-      before_data: Record<string, unknown>;
-      after_data: Record<string, unknown>;
-    }>(
-      `SELECT tenant_id, event_type, capability_key, session_id, spec_version, plan_version,
-              code_version, test_run_id, deployment_id, result, params, before_data, after_data
-         FROM public.audit_events WHERE tenant_id = $1`,
-      [tenantId],
+    const { rows } = await withSystemSetup(client, () =>
+      client.query<{
+        tenant_id: string;
+        event_type: string;
+        capability_key: string | null;
+        session_id: string | null;
+        spec_version: number | null;
+        plan_version: number | null;
+        code_version: string | null;
+        test_run_id: string | null;
+        deployment_id: string | null;
+        result: string | null;
+        params: Record<string, unknown>;
+        before_data: Record<string, unknown>;
+        after_data: Record<string, unknown>;
+      }>(
+        `SELECT tenant_id, event_type, capability_key, session_id, spec_version, plan_version,
+                code_version, test_run_id, deployment_id, result, params, before_data, after_data
+           FROM public.audit_events WHERE tenant_id = $1`,
+        [tenantId],
+      ),
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -551,9 +619,11 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
     await withUserContext(prisma, ctxFor(tenantId), async (tx) => {
       await auditRecord(tx, { eventType: 'action.execute', result: 'failure', params: { x: 1 } });
     });
-    const failRows = await client.query<{ result: string | null; params: Record<string, unknown> }>(
-      'SELECT result, params FROM public.audit_events WHERE tenant_id = $1 AND result = $2',
-      [tenantId, 'failure'],
+    const failRows = await withSystemSetup(client, () =>
+      client.query<{ result: string | null; params: Record<string, unknown> }>(
+        'SELECT result, params FROM public.audit_events WHERE tenant_id = $1 AND result = $2',
+        [tenantId, 'failure'],
+      ),
     );
     expect(failRows.rows).toHaveLength(1);
     expect(failRows.rows[0].params).toEqual({ x: 1 });
@@ -566,9 +636,9 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
         throw new Error('business-failed');
       }),
     ).rejects.toThrow('business-failed');
-    const leftover = await client.query('SELECT 1 FROM public.audit_events WHERE tenant_id = $1', [
-      rollbackTenant,
-    ]);
+    const leftover = await withSystemSetup(client, () =>
+      client.query('SELECT 1 FROM public.audit_events WHERE tenant_id = $1', [rollbackTenant]),
+    );
     expect(leftover.rows).toHaveLength(0);
   });
 
@@ -582,12 +652,12 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
     const u2 = randomUUID();
     const u3 = randomUUID();
     const u4 = randomUUID();
-    await grantPermission(u1, permCode);
-    await grantPermission(u2, permCode);
-    await grantPermission(u4, permCode);
+    await grantPermission(u1, permCode, tenantId);
+    await grantPermission(u2, permCode, tenantId);
+    await grantPermission(u4, permCode, tenantId);
     await client.query(
-      `INSERT INTO public.notification_preferences (user_id, type, enabled)
-       VALUES ($1, 'trip.submitted', false), ($2, 'trip.submitted', true)`,
+      `INSERT INTO public.notification_preferences (id, user_id, type, enabled)
+       VALUES (gen_random_uuid(), $1, 'trip.submitted', false), (gen_random_uuid(), $2, 'trip.submitted', true)`,
       [u2, u4],
     );
 
@@ -609,9 +679,11 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
       await notify(tx, input); // 同事务幂等重放
     });
 
-    const { rows } = await client.query<{ user_id: string; type: string; link: string | null }>(
-      'SELECT user_id, type, link FROM public.notifications WHERE tenant_id = $1 ORDER BY user_id',
-      [tenantId],
+    const { rows } = await withSystemSetup(client, () =>
+      client.query<{ user_id: string; type: string; link: string | null }>(
+        'SELECT user_id, type, link FROM public.notifications WHERE tenant_id = $1 ORDER BY user_id',
+        [tenantId],
+      ),
     );
     expect(rows.map((r) => r.user_id).sort()).toEqual([u1, u4].sort());
     expect(rows[0].type).toBe('trip.submitted');
@@ -622,9 +694,11 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
       await notify(tx, input);
       await notify(tx, { ...input, userIds: [u2], dedupeKey: `${input.dedupeKey}:2`, requiredPermissions: [] });
     });
-    const after = await client.query<{ count: string }>(
-      'SELECT count(*)::text AS count FROM public.notifications WHERE tenant_id = $1',
-      [tenantId],
+    const after = await withSystemSetup(client, () =>
+      client.query<{ count: string }>(
+        'SELECT count(*)::text AS count FROM public.notifications WHERE tenant_id = $1',
+        [tenantId],
+      ),
     );
     expect(after.rows[0].count).toBe('2');
 
@@ -642,9 +716,9 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
         throw new Error('notify-rollback');
       }),
     ).rejects.toThrow('notify-rollback');
-    const leftover = await client.query('SELECT 1 FROM public.notifications WHERE tenant_id = $1', [
-      rollbackTenant,
-    ]);
+    const leftover = await withSystemSetup(client, () =>
+      client.query('SELECT 1 FROM public.notifications WHERE tenant_id = $1', [rollbackTenant]),
+    );
     expect(leftover.rows).toHaveLength(0);
   });
 
@@ -657,8 +731,8 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
     const u1 = randomUUID();
     const u2 = randomUUID();
     const u3 = randomUUID();
-    await grantPermission(u1, permCode);
-    await grantPermission(u2, permCode);
+    await grantPermission(u1, permCode, tenantId);
+    await grantPermission(u2, permCode, tenantId);
 
     await withUserContext(prisma, ctxFor(tenantId), async (tx) => {
       await todoOpen(tx, {
@@ -704,9 +778,11 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
       });
     });
 
-    const openRows = await client.query<{ user_id: string; title: string; status: string }>(
-      "SELECT user_id, title, status FROM public.todo_tasks WHERE tenant_id = $1 AND status = 'open' ORDER BY user_id",
-      [tenantId],
+    const openRows = await withSystemSetup(client, () =>
+      client.query<{ user_id: string; title: string; status: string }>(
+        "SELECT user_id, title, status FROM public.todo_tasks WHERE tenant_id = $1 AND status = 'open' ORDER BY user_id",
+        [tenantId],
+      ),
     );
     expect(openRows.rows.map((r) => r.user_id).sort()).toEqual([u1, u2].sort());
     expect(openRows.rows.every((r) => r.status === 'open')).toBe(true);
@@ -720,9 +796,11 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
         userIds: [u1],
       });
     });
-    const afterOne = await client.query<{ user_id: string; status: string; done_at: Date | null }>(
-      'SELECT user_id, status, done_at FROM public.todo_tasks WHERE tenant_id = $1 ORDER BY user_id',
-      [tenantId],
+    const afterOne = await withSystemSetup(client, () =>
+      client.query<{ user_id: string; status: string; done_at: Date | null }>(
+        'SELECT user_id, status, done_at FROM public.todo_tasks WHERE tenant_id = $1 ORDER BY user_id',
+        [tenantId],
+      ),
     );
     for (const row of afterOne.rows) {
       if (row.user_id === u1) {
@@ -738,9 +816,10 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
     await withUserContext(prisma, ctxFor(tenantId), async (tx) => {
       await todoComplete(tx, { refType: 'trip_request', refId });
     });
-    const leftovers = await client.query(
-      "SELECT 1 FROM public.todo_tasks WHERE tenant_id = $1 AND status = 'open'",
-      [tenantId],
+    const leftovers = await withSystemSetup(client, () =>
+      client.query("SELECT 1 FROM public.todo_tasks WHERE tenant_id = $1 AND status = 'open'", [
+        tenantId,
+      ]),
     );
     expect(leftovers.rows).toHaveLength(0);
 
@@ -756,13 +835,16 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
         source: 'trip',
       });
     });
-    const reopened = await client.query<{ status: string; count: string }>(
-      "SELECT status, count(*)::text AS count FROM public.todo_tasks WHERE tenant_id = $1 GROUP BY status ORDER BY status",
-      [tenantId],
+    const reopened = await withSystemSetup(client, () =>
+      client.query<{ status: string; count: string }>(
+        "SELECT status, count(*)::text AS count FROM public.todo_tasks WHERE tenant_id = $1 GROUP BY status ORDER BY status",
+        [tenantId],
+      ),
     );
+    // enum 排序（TodoTaskStatus 定义顺序 open → done）
     expect(reopened.rows).toEqual([
-      { status: 'done', count: '2' },
       { status: 'open', count: '1' },
+      { status: 'done', count: '2' },
     ]);
 
     // 同事务回滚
@@ -782,9 +864,9 @@ describePg('W1-18 @xingyu/app-sdk（真实 Postgres）', () => {
         throw new Error('todo-rollback');
       }),
     ).rejects.toThrow('todo-rollback');
-    const todoLeftover = await client.query('SELECT 1 FROM public.todo_tasks WHERE tenant_id = $1', [
-      rollbackTenant,
-    ]);
+    const todoLeftover = await withSystemSetup(client, () =>
+      client.query('SELECT 1 FROM public.todo_tasks WHERE tenant_id = $1', [rollbackTenant]),
+    );
     expect(todoLeftover.rows).toHaveLength(0);
   });
 

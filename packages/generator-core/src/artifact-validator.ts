@@ -1,5 +1,6 @@
 import { TextDecoder } from 'node:util';
 import { z } from 'zod';
+import { normalizeAlias } from './alias';
 import {
   MIGRATION_PATH_RE,
   capabilityManifestSchema,
@@ -121,6 +122,11 @@ export interface ValidateArtifactOptions {
   allowedScripts?: Record<string, string>;
   /** 若给出，xingyu.app.json.templateVersion 必须等于该值。 */
   templateVersion?: string;
+  /**
+   * 平台已注册权限码集合（C1 R-01：manifest.permissions ⊆ 已注册集合）。
+   * 传入时逐码校验；空数组 fail closed（任何 manifest 权限码都判 artifact_out_of_scope）。
+   */
+  allowedPermissions?: readonly string[];
 }
 
 export interface ArtifactValidationResult {
@@ -291,6 +297,7 @@ function validateManifests(
   }
 
   const specPerms = spec ? new Set(spec.permissions.map((p) => p.code)) : undefined;
+  const registeredPerms = options.allowedPermissions ? new Set(options.allowedPermissions) : undefined;
   if (manifest) {
     if (spec && manifest.key !== spec.module.appKey) {
       issues.push({ code: 'artifact_out_of_scope', path: 'xingyu.app.json.key', message: 'key 必须等于 spec.module.appKey' });
@@ -310,6 +317,14 @@ function validateManifests(
       seenPerms.add(perm);
       if (specPerms && !specPerms.has(perm)) {
         issues.push({ code: 'artifact_out_of_scope', path: 'xingyu.app.json.permissions', message: `权限码不在规约中: ${perm}` });
+      }
+      // R-01：manifest.permissions ⊆ 平台已注册权限码（空注册表 fail closed）。
+      if (registeredPerms && !registeredPerms.has(perm)) {
+        issues.push({
+          code: 'artifact_out_of_scope',
+          path: 'xingyu.app.json.permissions',
+          message: `权限码未在平台注册表: ${perm}`,
+        });
       }
     }
     const seenMigrations = new Set<string>();
@@ -397,7 +412,7 @@ function validateManifests(
       }
     }
     for (const alias of cap.aliases) {
-      const norm = alias.trim().normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
+      const norm = normalizeAlias(alias);
       if (aliases.has(norm)) {
         issues.push({ code: 'artifact_out_of_scope', path: `capability-manifest.json.${cap.key}.aliases`, message: `别名重复: ${alias}` });
       }

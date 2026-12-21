@@ -121,7 +121,9 @@ describe('W1-22 种子目录与 C3 §3 / demo-data §2 对齐', () => {
     const normalized = CAPABILITIES.flatMap((c) => c.aliases.map(normalizeAlias));
     expect(new Set(normalized).size).toBe(normalized.length);
     expect(normalizeAlias('  待我审批 ')).toBe('待我审批');
-    expect(normalizeAlias('ABC  def')).toBe('abcdef');
+    expect(normalizeAlias('ABC  def')).toBe('abc def');
+    expect(normalizeAlias('  ＡＢＣ　　Def  ')).toBe('abc def');
+    expect(normalizeAlias('  待我审批  ')).toBe('待我审批');
     for (const cap of CAPABILITIES) {
       const perm = PERMISSIONS.find((p) => p.code === cap.permissionCode);
       expect(perm, cap.key).toBeTruthy();

@@ -28,8 +28,8 @@ export async function notify(tx: Tx, n: NotifyInput): Promise<void> {
        )
      )
      INSERT INTO public.notifications
-       (tenant_id, user_id, type, title, body, link, ref_type, ref_id, dedupe_key)
-     SELECT $1::uuid, c.user_id, $3, $4, $5, $6, $7, $8::uuid, $9
+       (id, tenant_id, user_id, type, title, body, link, ref_type, ref_id, dedupe_key)
+     SELECT gen_random_uuid(), $1::uuid, c.user_id, $3, $4, $5, $6, $7, $8::uuid, $9
      FROM candidates c
      ON CONFLICT (tenant_id, user_id, dedupe_key) DO NOTHING`,
     n.tenantId,

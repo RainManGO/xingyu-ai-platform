@@ -52,9 +52,9 @@ export async function auditRecord(tx: Tx, e: AuditEventInput): Promise<void> {
 
   await tx.$executeRawUnsafe(
     `INSERT INTO public.audit_events
-       (tenant_id, event_type, capability_key, session_id, spec_version, plan_version,
+       (id, tenant_id, event_type, capability_key, session_id, spec_version, plan_version,
         code_version, test_run_id, deployment_id, result, params, before_data, after_data)
-     VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb)`,
+     VALUES (gen_random_uuid(), $1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb)`,
     tenantId,
     e.eventType,
     e.capabilityKey ?? null,

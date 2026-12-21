@@ -1,5 +1,4 @@
 import 'reflect-metadata';
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
   FastifyAdapter,
@@ -7,8 +6,7 @@ import {
 } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
-import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
-import { requestIdMiddleware } from './common/request-context';
+import { configureApp } from './bootstrap';
 
 const isProduction = process.env.NODE_ENV === 'production';
 // 内网开关：显式 OPENAPI_ENABLED=true 时即使在 production 也开放（C7 §3）。
@@ -16,14 +14,7 @@ const openapiEnabled = !isProduction || process.env.OPENAPI_ENABLED === 'true';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter());
-
-  // Fastify 原生 hook：先于 Nest 路由注入 requestId（C6 §2）。
-  app.getHttpAdapter().getInstance().addHook('onRequest', requestIdMiddleware);
-
-  app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: false }),
-  );
-  app.useGlobalFilters(new AllExceptionsFilter());
+  configureApp(app);
 
   if (openapiEnabled) {
     const config = new DocumentBuilder()

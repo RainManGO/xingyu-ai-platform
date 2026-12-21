@@ -11,6 +11,7 @@ import {
 } from '../src/artifact-validator';
 import { renderApp } from '../src/render';
 import { validateModuleSpec } from '../src/validate-spec';
+import { PERMISSIONS } from '../../../apps/api/prisma/seed';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const TEMPLATE_DIR = join(REPO_ROOT, 'templates/app-base');
@@ -330,5 +331,55 @@ describe('artifact-validator', () => {
       expect((err as ArtifactValidationError).code).toBe('artifact_out_of_scope');
       expect((err as ArtifactValidationError).status).toBe(422);
     }
+  });
+  it('R-01：seed PERMISSIONS 24 码作为 P1 已注册集合放行基线产物；空注册表 fail closed', async () => {
+    const { files, options } = await baseline();
+    const registered = PERMISSIONS.map((p) => p.code);
+    expect(registered).toHaveLength(24);
+    expect(validateArtifact(files, { ...options, allowedPermissions: registered })).toEqual({ ok: true, issues: [] });
+    expect(validateArtifact(files, { ...options, allowedPermissions: [] }).ok).toBe(false);
+  });
+
+  it('R-01：allowedPermissions 校验 manifest.permissions 子集，空注册表 fail closed', async () => {
+    const { files, options } = await baseline();
+    const manifest = JSON.parse(String(files.find((f) => f.path === 'xingyu.app.json')!.content)) as {
+      permissions: string[];
+    };
+    expect(manifest.permissions.length).toBeGreaterThan(0);
+
+    // 传入包含全部 manifest 权限码的注册集合 → 通过
+    expect(validateArtifact(files, { ...options, allowedPermissions: manifest.permissions })).toEqual({
+      ok: true,
+      issues: [],
+    });
+
+    // 注册集合缺少其中一个码 → artifact_out_of_scope + path xingyu.app.json.permissions
+    const missing = manifest.permissions.slice(1);
+    const denied = validateArtifact(files, { ...options, allowedPermissions: missing });
+    expect(denied.ok).toBe(false);
+    expect(denied.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'artifact_out_of_scope',
+        path: 'xingyu.app.json.permissions',
+      }),
+    );
+    expect(denied.issues.some((i) => i.message.includes('未在平台注册表'))).toBe(true);
+    try {
+      assertArtifactValid(files, { ...options, allowedPermissions: missing });
+      throw new Error('expected throw');
+    } catch (err) {
+      expect(err).toBeInstanceOf(ArtifactValidationError);
+      expect((err as ArtifactValidationError).issues.some((i) => i.path === 'xingyu.app.json.permissions')).toBe(true);
+    }
+
+    // 空注册表 fail closed：所有 manifest 权限码均报未注册
+    const empty = validateArtifact(files, { ...options, allowedPermissions: [] });
+    expect(empty.ok).toBe(false);
+    expect(empty.issues.filter((i) => i.path === 'xingyu.app.json.permissions' && i.message.includes('未在平台注册表'))).toHaveLength(
+      manifest.permissions.length,
+    );
+
+    // 不传 allowedPermissions 时保持旧行为（向后兼容）
+    expect(validateArtifact(files, options)).toEqual({ ok: true, issues: [] });
   });
 });

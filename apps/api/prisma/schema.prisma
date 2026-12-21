@@ -133,6 +133,22 @@ enum AuditResult {
 
 // ---------- 身份 / 基座 ----------
 
+// 既有核心表 sessions（不计入 29 张平台表）：仅存会话令牌哈希与绑定 CSRF token，不存明文。
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  csrfToken String   @map("csrf_token")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([tenantId, userId], map: "sessions_tenant_user_idx")
+  @@index([expiresAt], map: "sessions_expires_idx")
+  @@map("sessions")
+}
+
 model Tenant {
   id        String   @id @default(uuid()) @db.Uuid
   name      String
@@ -149,6 +165,7 @@ model User {
   id           String    @id @default(uuid()) @db.Uuid
   tenantId     String    @map("tenant_id") @db.Uuid
   email        String?
+  passwordHash String?   @map("password_hash")
   displayName  String?   @map("display_name")
   departmentId String?   @map("department_id") @db.Uuid
   // status: 用户状态值集由后续任务按 C3 冻结，先用 String 占位。
@@ -519,6 +536,7 @@ model Application {
   status             ApplicationStatus @default(draft)
   activeDeploymentId String?          @map("active_deployment_id") @db.Uuid
   manifest           Json
+  dbPassword         String?          @map("db_password")
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz
   tenant             Tenant           @relation(fields: [tenantId], references: [id])
@@ -616,6 +634,7 @@ model TodoTask {
 model FileObject {
   id            String          @id @default(uuid()) @db.Uuid
   tenantId      String          @map("tenant_id") @db.Uuid
+  rootId        String          @map("root_id") @db.Uuid
   storageKey    String          @unique @map("storage_key")
   storageBackend String         @map("storage_backend")
   name          String
@@ -630,6 +649,7 @@ model FileObject {
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz
   deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz
 
+  @@unique([rootId, version], map: "file_objects_root_version_key")
   @@index([tenantId, refType, refId], map: "file_objects_ref_idx")
   @@map("file_objects")
 }

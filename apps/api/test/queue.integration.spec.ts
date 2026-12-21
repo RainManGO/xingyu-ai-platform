@@ -48,6 +48,12 @@ async function waitFor(cond: () => boolean, timeoutMs = 8000): Promise<void> {
 
 const describePg = TEST_DATABASE_URL ? describe : describe.skip;
 
+if (process.env.REQUIRE_QUEUE_TESTS === '1' && !TEST_DATABASE_URL) {
+  throw new Error(
+    'REQUIRE_QUEUE_TESTS=1 但未设置 QUEUE_TEST_DATABASE_URL / MIGRATE_DATABASE_URL / DATABASE_URL / TEST_DATABASE_URL',
+  );
+}
+
 describePg('W1-14 pg-boss 队列 / 幂等 / 重放（真实 Postgres）', () => {
   let pool: Pool;
   let boss: PgBoss;
@@ -75,6 +81,8 @@ describePg('W1-14 pg-boss 队列 / 幂等 / 重放（真实 Postgres）', () => 
     }
     await pool.query(`DROP SCHEMA IF EXISTS ${TEST_SCHEMA} CASCADE`);
     await pool.query(`DROP TABLE IF EXISTS ${TEST_TABLE}`);
+    // 运行期角色不自建 schema（迁移负责）；测试用 migrator 显式建测试 schema。
+    await pool.query(`CREATE SCHEMA ${TEST_SCHEMA}`);
     boss = await startPgBoss(TEST_DATABASE_URL!, {
       schema: TEST_SCHEMA,
       queues: [TEST_QUEUE],

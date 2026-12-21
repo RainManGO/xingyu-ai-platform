@@ -10,8 +10,8 @@ export async function todoOpen(tx: Tx, t: TodoInput): Promise<void> {
   const required = t.requiredPermissions ?? [];
   await tx.$executeRawUnsafe(
     `INSERT INTO public.todo_tasks
-       (tenant_id, user_id, type, ref_type, ref_id, title, source, due_hint)
-     SELECT $1::uuid, $2::uuid, $3, $4, $5::uuid, $6, $7, $8
+       (id, tenant_id, user_id, type, ref_type, ref_id, title, source, due_hint)
+     SELECT gen_random_uuid(), $1::uuid, $2::uuid, $3, $4, $5::uuid, $6, $7, $8
      WHERE cardinality($9::text[]) = 0
         OR EXISTS (
           SELECT 1

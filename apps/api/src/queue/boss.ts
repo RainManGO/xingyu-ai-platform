@@ -11,7 +11,13 @@ import { ALL_QUEUES, type QueueConfig, type QueueDefinition } from './queues';
 export const PG_BOSS_SCHEMA = 'pgboss';
 
 export function createPgBoss(connectionString: string, schema: string = PG_BOSS_SCHEMA): PgBoss {
-  return new PgBoss({ connectionString, schema, application_name: 'xingyu-queue' });
+  // schema 由平台迁移创建并授权（澄清 §1.6）；运行期角色无 CREATE DATABASE，避免 pg-boss 自建 schema。
+  return new PgBoss({
+    connectionString,
+    schema,
+    application_name: 'xingyu-queue',
+    createSchema: false,
+  });
 }
 
 export async function ensureQueues(

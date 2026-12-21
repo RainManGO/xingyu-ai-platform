@@ -88,6 +88,16 @@ jobs:
       DATABASE_URL: postgresql://xingyu_migrator:ci-test-password@localhost:5432/xingyu_test
       MIGRATE_DATABASE_URL: postgresql://xingyu_migrator:ci-test-password@localhost:5432/xingyu_test
       TEST_DATABASE_URL: postgresql://xingyu_app:ci-test-password@localhost:5432/xingyu_test
+      TEST_APP_KEY: trip-request
+      TEST_APP_DATABASE_URL: postgresql://xingyu_app_trip_request:ci-test-password@localhost:5432/xingyu_test
+      # 仅供 rls.integration 清理 audit_events（无 DELETE 策略 + FORCE RLS，migrator 删除 0 行）。
+      ADMIN_DATABASE_URL: postgresql://postgres:ci-test-password@localhost:5432/xingyu_test
+      REQUIRE_RLS_TESTS: '1'
+      REQUIRE_QUEUE_TESTS: '1'
+      REQUIRE_APP_SDK_TESTS: '1'
+      REQUIRE_SEED_TESTS: '1'
+      REQUIRE_API_TESTS: '1'
+      SEED_TEST_DATABASE_URL: postgresql://xingyu_migrator:ci-test-password@localhost:5432/xingyu_seed_test
       SESSION_SECRET: ci-only-session-passphrase-0001
       GATEWAY_MASTER_SECRET: ci-only-gateway-passphrase-0001
     steps:
@@ -112,13 +122,35 @@ jobs:
           # 角色已存在时 DO 块跳过 CREATE，显式设口令保证与连接串一致。
           psql "$ADMIN_DATABASE_URL" -c "ALTER ROLE xingyu_migrator PASSWORD 'ci-test-password';" \
                                      -c "ALTER ROLE xingyu_app PASSWORD 'ci-test-password';"
-      - name: Migrate database
-        # W1 仅初始化角色/扩展（init-db.sql）；W2 接 prisma migrate deploy / 手写 RLS 迁移。
-        # W1 的 RLS 集成测试在 public.audit_events 不存在时显式 skip（不伪装通过）；
-        # W2 落 C4 手写迁移后CI 设 REQUIRE_RLS_TESTS=1 强制真跑，skip 即失败。
+          # app-sdk RLS 用例：非超级用户角色（迁移 FORCE RLS 下用 SET LOCAL ROLE 验证），migrator 需可 SET ROLE。
+          psql "$ADMIN_DATABASE_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'xingyu_app_sdk_test') THEN CREATE ROLE xingyu_app_sdk_test LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; END IF; END \$\$;" \
+                                     -c "GRANT xingyu_app_sdk_test TO xingyu_migrator;"
+      - name: Migrate database (prisma migrate deploy + C4 手写迁移)
+        # 空库 → head：Prisma 基线迁移 + 手写 RLS/部分唯一索引/GRANT 迁移；重复执行幂等。
+        env:
+          DATABASE_URL: postgresql://xingyu_migrator:ci-test-password@localhost:5432/xingyu_test
         run: |
-          echo "W1: migrations pending (W2 will run prisma migrate deploy)"
-      - run: pnpm -r test
+          set -euo pipefail
+          pnpm --filter @xingyu/api exec prisma migrate deploy --schema prisma/schema.prisma
+          pnpm --filter @xingyu/api exec prisma migrate deploy --schema prisma/schema.prisma
+      - name: Prepare Q14 test fixture (app schema/role)
+        env:
+          ADMIN_DATABASE_URL: postgresql://postgres:ci-test-password@localhost:5432/xingyu_test
+        run: |
+          set -euo pipefail
+          psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/test/fixtures/q14-app-fixture.sql
+          psql "$ADMIN_DATABASE_URL" -c "ALTER ROLE xingyu_app_trip_request PASSWORD 'ci-test-password';"
+      - name: Prepare seed test database (dedicated, migrated)
+        # seed.integration 会 TRUNCATE 平台表；独立库避免与主测试库并行互踩。
+        env:
+          ADMIN_DATABASE_URL: postgresql://postgres:ci-test-password@localhost:5432/xingyu_test
+          SEED_DATABASE_URL: postgresql://xingyu_migrator:ci-test-password@localhost:5432/xingyu_seed_test
+        run: |
+          set -euo pipefail
+          psql "$ADMIN_DATABASE_URL" -c "CREATE DATABASE xingyu_seed_test OWNER xingyu_migrator"
+          psql "postgresql://postgres:ci-test-password@localhost:5432/xingyu_seed_test" -c "ALTER SCHEMA public OWNER TO xingyu_migrator"
+          DATABASE_URL="$SEED_DATABASE_URL" pnpm --filter @xingyu/api exec prisma migrate deploy --schema prisma/schema.prisma
+      - run: pnpm -r --workspace-concurrency=1 test
       - run: pnpm -r build  # 覆盖 api、worker、sandbox-runner、web-dev、web-portal、desktop 与 3 个模板镜像（pnpm workspace）
 
   desktop-package:

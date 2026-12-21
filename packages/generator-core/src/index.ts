@@ -1,3 +1,4 @@
+export { normalizeAlias } from './alias';
 export {
   canonicalJson,
   codeHash,

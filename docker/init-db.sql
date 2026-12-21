@@ -30,6 +30,20 @@ BEGIN
 END
 $$;
 
+
+-- ---------------------------------------------------------------------------
+-- 数据库 / public schema 权限：xingyu_migrator 需要建平台表与每应用 schema
+-- ---------------------------------------------------------------------------
+DO $$
+BEGIN
+  EXECUTE format('GRANT CREATE, CONNECT ON DATABASE %I TO xingyu_migrator', current_database());
+END
+$$;
+
+-- public schema 由 migrator 拥有（Prisma migrate / 手写迁移建表）；PG15+ 默认 PUBLIC 无 CREATE。
+ALTER SCHEMA public OWNER TO xingyu_migrator;
+GRANT USAGE ON SCHEMA public TO xingyu_app;
+
 -- 平台表 owner = xingyu_migrator（Prisma migrate 用 MIGRATE_DATABASE_URL 连接）。
 -- 应用运行角色由 deploy-runner 在部署时幂等创建（C4 §0）：
 --   CREATE ROLE xingyu_app_<key> LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;

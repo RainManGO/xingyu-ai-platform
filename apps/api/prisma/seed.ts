@@ -5,6 +5,7 @@
  */
 import { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
+import { hashPassword } from '../src/common/auth/password';
 
 export const SEED_TENANT_ID = 'a0000000-0000-4000-8000-000000000001';
 
@@ -34,6 +35,7 @@ export interface SeedUser {
   roleKey: string;
   role: string;
   envEmailKey: 'DEMO_ADMIN_EMAIL' | 'DEMO_EMPLOYEE_EMAIL' | 'DEMO_APPROVER_EMAIL';
+  envPasswordKey: 'DEMO_ADMIN_PASSWORD' | 'DEMO_EMPLOYEE_PASSWORD' | 'DEMO_APPROVER_PASSWORD';
   defaultEmail: string;
 }
 
@@ -156,6 +158,7 @@ export const USERS: readonly SeedUser[] = [
     roleKey: 'platform_admin',
     role: 'platform_admin',
     envEmailKey: 'DEMO_ADMIN_EMAIL',
+    envPasswordKey: 'DEMO_ADMIN_PASSWORD',
     defaultEmail: 'admin@example.local',
   },
   {
@@ -166,6 +169,7 @@ export const USERS: readonly SeedUser[] = [
     roleKey: 'employee',
     role: 'employee',
     envEmailKey: 'DEMO_EMPLOYEE_EMAIL',
+    envPasswordKey: 'DEMO_EMPLOYEE_PASSWORD',
     defaultEmail: 'employee@example.local',
   },
   {
@@ -176,6 +180,7 @@ export const USERS: readonly SeedUser[] = [
     roleKey: 'approver',
     role: 'approver',
     envEmailKey: 'DEMO_APPROVER_EMAIL',
+    envPasswordKey: 'DEMO_APPROVER_PASSWORD',
     defaultEmail: 'approver@example.local',
   },
 ];
@@ -298,9 +303,12 @@ export const CAPABILITIES: readonly SeedCapability[] = [
   },
 ];
 
-/** 别名归一化：去首尾空白、全半角兼容、小写、去空白。 */
+/**
+ * 别名归一化（C1 §2）：trim + NFKC + 小写 + 连续空白压缩为单个空格。
+ * 与 packages/generator-core/src/alias.ts 保持同语义（parity 测试对齐；待 PM 批准 lockfile 后改单一 import）。
+ */
 export function normalizeAlias(raw: string): string {
-  return raw.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, '');
+  return raw.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 export interface SeedSummary {
@@ -313,22 +321,29 @@ export interface SeedSummary {
   capabilities: number;
 }
 
+/** 本地演示占位口令（仅本地；生产必须 env 覆盖）。 */
+export const DEFAULT_DEMO_PASSWORD = 'demo-local-placeholder';
+
 export interface SeedEnv {
   DEMO_SEED?: string;
   DEMO_ADMIN_EMAIL?: string;
   DEMO_EMPLOYEE_EMAIL?: string;
   DEMO_APPROVER_EMAIL?: string;
+  DEMO_ADMIN_PASSWORD?: string;
+  DEMO_EMPLOYEE_PASSWORD?: string;
+  DEMO_APPROVER_PASSWORD?: string;
   [key: string]: string | undefined;
 }
 
 /**
  * 写入全部种子（幂等）。DEMO_SEED=false 时跳过并返回 skipped。
- * 口令 hash 落库需等 auth 表结构（users 暂无 password_hash 列），本骨架不存口令、不打印口令。
+ * 口令只经 env 提供（缺省本地占位），哈希后落库；不打印口令明文。
  */
 export async function seedDatabase(pool: Pool, env: SeedEnv = process.env): Promise<SeedSummary> {
   const users = USERS.map((u) => ({
     ...u,
     email: env[u.envEmailKey]?.trim() || u.defaultEmail,
+    passwordHash: hashPassword(env[u.envPasswordKey]?.trim() || DEFAULT_DEMO_PASSWORD),
   }));
   const summary: SeedSummary = {
     skipped: false,
@@ -350,6 +365,8 @@ export async function seedDatabase(pool: Pool, env: SeedEnv = process.env): Prom
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // 种子为系统级写入：事务本地开启 system 上下文以通过 FORCE RLS。
+    await client.query("SELECT set_config('app.is_system', 'true', true)");
     await client.query("SELECT pg_advisory_xact_lock(hashtext('xingyu:seed'))");
 
     await client.query(
@@ -414,12 +431,13 @@ export async function seedDatabase(pool: Pool, env: SeedEnv = process.env): Prom
 
     for (const user of users) {
       await client.query(
-        `INSERT INTO users (id, tenant_id, email, display_name, department_id, status, updated_at)
-         VALUES ($1, $2, $3, $4, $5, 'active', now())
+        `INSERT INTO users (id, tenant_id, email, display_name, department_id, status, password_hash, updated_at)
+         VALUES ($1, $2, $3, $4, $5, 'active', $6, now())
          ON CONFLICT (id) DO UPDATE SET
            tenant_id = EXCLUDED.tenant_id, email = EXCLUDED.email, display_name = EXCLUDED.display_name,
-           department_id = EXCLUDED.department_id, status = EXCLUDED.status, updated_at = now()`,
-        [user.id, SEED_TENANT_ID, user.email, user.displayName, user.departmentId],
+           department_id = EXCLUDED.department_id, status = EXCLUDED.status,
+           password_hash = EXCLUDED.password_hash, updated_at = now()`,
+        [user.id, SEED_TENANT_ID, user.email, user.displayName, user.departmentId, user.passwordHash],
       );
       const roleId = roleIds.get(user.roleKey)!;
       await client.query('DELETE FROM user_roles WHERE user_id = $1 AND role_id <> $2', [user.id, roleId]);
