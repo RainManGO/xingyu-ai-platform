@@ -1,0 +1,8 @@
+{
+  "name": "xingyu-sandbox-test-image",
+  "private": true,
+  "dependencies": {
+    "playwright": "1.49.1",
+    "vitest": "2.1.8"
+  }
+}

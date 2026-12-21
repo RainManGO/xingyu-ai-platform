@@ -11,6 +11,7 @@
     "dev": "pnpm -r run dev",
     "test": "pnpm -r run test",
     "lint": "pnpm -r run lint",
-    "typecheck": "pnpm -r run typecheck"
+    "typecheck": "pnpm -r run typecheck",
+    "demo:reset": "docker compose run --rm api node dist/scripts/demo-reset.js"
   }
 }
