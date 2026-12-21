@@ -1,7 +1,7 @@
 # W1-26 · §9.2 关键 API 8 条 + 3 护栏 —— 可执行 e2e 草稿（W2 e2e 用例）
 
 - 作者：盾山；日期 2026-12-21；状态：**可执行脚本草稿已落库（K/G 路由未实装 → SKIP；platform 基线 P01–P05 已实跑 PASS，见 §可执行脚本）**；落库：`docs/qa/w2-e2e-cases.md`
-- 可执行脚本：`scripts/qa/e2e.sh`（一条命令：临时 PG15 → 迁移 → demo:reset → 起 API → 跑 e2e）+ `scripts/qa/e2e-critical-api.mjs`（K01–K08 + G01–G03 + P01–P05 平台基线；无 Docker，本机/CI 可跑）
+- 可执行脚本：`scripts/qa/e2e.sh`（一条命令：临时 PG15 → 迁移 → demo:reset → 起 API → 跑 e2e）+ `scripts/qa/e2e-critical-api.mjs`（K01–K08 + G01–G03 + P01–P05 平台基线）+ `scripts/qa/e2e-w3.mjs`（W3 门户五态/动作确认/管理只读 19 条，见 §W3 e2e；无 Docker，本机/CI 可跑）
 - 落点：本文件为设计/实现草稿；W1/W2 第一批均未落 `tests/e2e/`；API 就绪后由后羿/盾山迁入 `tests/e2e/critical-api.spec.ts` 并服从 `docs/acceptance-trip-request.md`（大乔清单）的 K/G 编号
 - 依据：development.md §9.2、C7 §2 错误码、C4 §4/§6 RLS、C8 version 乐观锁、PRD §5.3/§5.4
 - 技术选型：Vitest + Fastify `app.inject()`（api 内）或 HTTP client（跨进程）；Cookie `xingyu_session` + `X-CSRF-Token`；测试库 + `demo:reset` 前置
@@ -161,3 +161,12 @@ it('G03 G3 驳回版本进测试 → 409 guard_code_not_reviewed；旧报告部�
   - **SKIP（11）**：K01–K03、K05–K08 `trip-request 应用路由未实装或未部署（POST /app/trip-request/api/trips → 404）`；K04 已由 `rls.integration.spec.ts` 覆盖；G01–G03 `OpenAPI 无 /api/v1/dev/sessions/{id}/code/generate`、`/api/v1/apps/{key}/deployments`、`/api/v1/dev/sessions/{id}/tests`（护栏路由未实装）。
   - 退出码 0（无 FAIL）；**SKIP 不计通过**。脚本对每类用例带前置探测（应用路由 401/404、OpenAPI 路径存在性、夹具环境变量），API 实装后自动转真跑；K03/K06 另需第二部门审批人夹具（`E2E_APPROVERB_USERNAME/PASSWORD`，当前 seed 仅 1 个 approver）。
 - 说明：本文件原作中的断言细节为草稿，脚本内 `DEFAULT_CREATE_BODY` 字段（title/destination/startDate/endDate/amount）与具体错误码（`max_length`/`gte`/`invalid_type` 等）需在应用实现后逐条对照 C7 冻结版核对，不得把「脚本已写」当「测试通过」。
+
+
+## W3 e2e（PR #167 合并后落库，`scripts/qa/e2e-w3.mjs`，19 条）
+
+- 路径口径（§7.11 最终路径）：`POST /api/v1/portal/route` `{ utterance }`（五态 navigate / confirm_action / clarify / denied / fallback）、`GET /api/v1/portal/menu`、`POST /api/v1/portal/actions/prepare`、`POST /api/v1/portal/actions/execute`（+ `Idempotency-Key`）、`POST /api/v1/portal/actions/confirmations/:id/cancel`、`GET /api/v1/admin/audit/events`、`GET /api/v1/admin/dev/sessions`、`GET /api/v1/app-deployments/:id`（旧 `/api/v1/apps/:key/deployments/:id/logs` 兼容别名）。
+- 用例：W3-01 route 401/422；W3-02 navigate + menu 权限过滤；W3-03 clarify；W3-04 confirm_action（5min）；W3-05 denied（仅 type/message 无细节）；W3-06 fallback + 路由阶段不写业务表；W3-07 prepare 校验（含 params[commentField] 拒绝）；W3-08 cancel 幂等/已取消 409/他人 404；W3-09 execute 入参/Idempotency-Key 422 不消耗；W3-10 他人确认单 404；W3-11 过期 409 落 expired；W3-12 成功执行 + 重放 + 409 + used（stub tool）；W3-13 commentRequired/comment 映射/501 字；W3-14 幂等 24h 窗口；W3-15 管理端点权限；W3-16 audit/events 分页过滤；W3-17 dev/sessions 分页；W3-18 deployment 日志脱敏 + 旧别名 + 404；W3-19 deployments 分页无 db_password。
+- 夹具：`E2E_DB_URL` 存在时（`e2e.sh` 注入临时 PG migrator URL）用 pg 插入 application/deployment（runtime 指向脚本内 127.0.0.1 stub tool）/capability（stateMachine commentField）/dev_session/跨租户夹具，跑完清理；无 `E2E_DB_URL` 时依赖夹具的用例如实 SKIP。
+- 限流：`e2e.sh` 起 API 设 `PORTAL_RATE_LIMIT_PER_MIN=120` / `PORTAL_ACTION_RATE_LIMIT_PER_MIN=120`（默认 20/30 的 429 由 `w3.integration`/`portal-unit` 覆盖，e2e 重复 execute 接近 30 次避免误触发）。
+- 实跑（PR #167 合并后 main `acc4126` 干净 worktree + 临时 PG15，`bash scripts/qa/e2e.sh --no-build`）：整体 **exit 0**；`e2e-critical-api.mjs` **PASS 5 / FAIL 0 / SKIP 11**（G01–G03 探测已收紧为 OpenAPI 该路径含 POST 操作，仅 GET `/api/v1/apps/{key}/deployments` 不再误触发）；`e2e-w3.mjs` **PASS 19 / FAIL 0 / SKIP 0**。SKIP 项未验证，不计通过。

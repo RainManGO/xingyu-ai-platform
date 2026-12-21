@@ -97,7 +97,9 @@ if ! DEMO_SEED=true DATABASE_URL="$MIGRATOR_URL" node apps/api/dist/scripts/demo
 fi
 
 echo "== 启动 API（port=$APIPORT）=="
+# 限流默认 20/30（次/分/用户）由 API 集成测试覆盖 429；e2e-w3 同一审批人连续 execute 接近 30 次，这里调高避免误触发 429（可用 E2E_* 覆盖）。
 PORT="$APIPORT" DATABASE_URL="$APP_URL" SESSION_SECRET="e2e-local-session-secret-not-prod" GATEWAY_MASTER_SECRET="e2e-local-gateway-secret-not-prod" \
+  PORTAL_RATE_LIMIT_PER_MIN="${E2E_PORTAL_RATE_LIMIT_PER_MIN:-120}" PORTAL_ACTION_RATE_LIMIT_PER_MIN="${E2E_PORTAL_ACTION_RATE_LIMIT_PER_MIN:-120}" \
   FILE_DATA_DIR="$WORK/files" FILE_STORAGE_DRIVER=local LOG_LEVEL=warn \
   node apps/api/dist/src/main.js >"$WORK/logs/api.log" 2>&1 &
 API_PID=$!

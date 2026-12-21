@@ -123,3 +123,12 @@ W1 现状（main `ec7d34e9`）：`apps/api/test/rls.integration.spec.ts` 只有 
 - e2e：`scripts/qa/e2e.sh` exit 0，PASS 5（平台基线 P01–P05）/ FAIL 0 / SKIP 11（K/G 路由未实装）。
 - 仍未验证（不变）：Docker daemon 不可用 → Compose/Caddy 运行期、`docker/Dockerfile.api` 仍 W1 占位、模板镜像离线构建；runner 骨架已随 `a51f7c2` 落库但执行 handler 未实装、未实跑；桌面双平台打包（W3）；OpenAPI / `gen:types`；K01–K08 + G01–G03 e2e；负向 CI 门禁（`docs/qa/ci-negative-gates.md`）。
 - 明细见 `docs/qa/w2-test-plan.md` §12、`docs/qa/queue-outbox-gaps.md` §4、`docs/qa/w2-acceptance-report.md` §1/§4。
+
+### 9.1 PR #167 合并后同步（2026-12-21，最新计数）
+
+- PR #167（`w3-batch2-clean`，merge `3a2bddd`，head `458ade5`，CI run `50789790644` 5/5 全绿）合并后本地 main `acc4126` 实跑 `bash scripts/qa/acceptance.sh`：**exit 0 无 FAIL**；迁移 **4** 个（新增 `20261221000200_action_confirmation_params`，×2 幂等 4 applied / 2nd 0 new）。
+- 最新测试计数（本地 + CI 一致，`REQUIRE_*=1` 0 skip）：apps/api **12 files / 169**（w3.integration **19**、portal-unit **19**、queue.integration **16**、queue.spec 10、rls 10、runner 16、runner-docker **50**、errors 9、auth-files 6、seed.integration 4、seed.spec 5、api 5）；desktop **40**；app-sdk 21；generator-core 27；ui 3 files/**53**；web-dev **4 files/21**；web-portal **3 files/24**；模板 critical/business 6。
+- e2e：`scripts/qa/e2e.sh` exit 0——critical PASS 5 / FAIL 0 / SKIP 11；新增 `e2e-w3.mjs` **PASS 19 / FAIL 0 / SKIP 0**（五态 route、prepare/cancel、execute 幂等/comment/过期/24h 窗口、管理只读端点权限/分页、部署日志脱敏与旧别名；`e2e.sh` 设 `PORTAL_*_RATE_LIMIT_PER_MIN=120` 避免默认 20/30 限流误触发）。
+- 新增 CI 门禁：`pnpm gen:types` + `git diff --exit-code -- packages/api-types/src/openapi.d.ts`（OpenAPI 类型无 diff）。
+- 仍未验证：Docker/Compose 运行期、`Dockerfile.api` 占位、模板镜像离线构建、worker 进程冒烟进 CI、K/G e2e、负向 CI 门禁；桌面打包 Windows artifact 已产出、macOS 排队（见 `docs/qa/w3-desktop-acceptance.md`）。
+- 明细见 `docs/qa/w2-test-plan.md` §14、`docs/qa/w2-acceptance-report.md` §1/§4。
