@@ -2,7 +2,7 @@
 
 本文件记录星宇AI 开发平台的重要变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本（SemVer）](https://semver.org/lang/zh-CN/)。
 
-> 当前状态：开发中（W2 · 基座身份 / 对话开发 / 规约 / 应用清单；W1-16 runner 骨架 + 7 服务 Compose 已落库），尚未发布首个可运行版本。首个版本将从 `0.1.0` 起。
+> 当前状态：开发中（W2 · 基座身份 / 对话开发 / 规约 / 应用清单；W1-16 runner 骨架 + worker/outbox 接入 + 7 服务 Compose 已落库），尚未发布首个可运行版本。首个版本将从 `0.1.0` 起。
 
 ## [Unreleased]
 
@@ -31,9 +31,10 @@
   - 后端与数据：C4 手写迁移（建表 / RLS 与 GRANT / pgboss schema）、种子 `apps/api/prisma/seed.ts` + `demo:reset`、认证 / 会话 / CSRF、开发会话、文件上传下载、队列 outbox、健康检查与 C7 错误过滤器；CI `quality` 接真迁移与 `REQUIRE_*` 强制开关
   - 生成与 SDK：`@xingyu/app-sdk`、`packages/generator-core`、`templates/app-base`（含 critical / business 测试）；当前实际模板版本 `0.1.0+sha256.7f55b01f6e3a`（固定 2 文件 fixture 仍为 `0.1.0+sha256.a4d54d27d0f1`）
   - 前端与桌面端：`apps/web-dev` / `apps/web-portal` 登录落地、门户五态与只读页、`PageRenderer` 契约对齐；`apps/desktop` 壳增量（地址页 / 错误页 / 导航与安全基线）
-- **W2 第二批（2026-12-21，W1-16 runner 骨架 + 7 服务 Compose）**
+- **W2 第二批（2026-12-21，W1-16 runner 骨架 + worker/outbox 接入 + 7 服务 Compose）**
   - `apps/api/src/runner.ts`（`node dist/runner.js`，`RUNNER_ROLE=sandbox|deploy`）+ `apps/api/src/runner/{service,docker,reconcile}.ts`（队列 claim / 条件更新幂等 / docker 参数白名单 / 启动与定时对账；`scripts/write-runner-shim.mjs` 生成 `dist/runner.js`；M-1..M-6 已修）
-  - 测试：`apps/api/test/runner.spec.ts`（16 用例）、`runner-docker.spec.ts`（37 用例）；`apps/api/test/` 共 10 个 spec
+  - `apps/api/src/worker.ts`（`node dist/worker.js`，F-01）：`startPgBoss` + 幂等 `ensureQueues` + `startOutboxDispatcher` 默认 5s（`WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED`）、`dev.plan.generate` 消费占位 `stubPlanGenerate`（不改状态、TODO W2）、清理 / 对账占位（TODO W2）；缺 `DATABASE_URL` 退出 1，SIGINT/SIGTERM 优雅停止；`apps/api/src/queue/invalid-payload-audit.ts`（非法 payload 写 `dev.step.failed` 审计、reason `internal_error`，worker 与两 runner 共用 `onInvalidPayload` hook）；`queue/outbox-dispatcher.ts` 扫描短事务用 `app.is_system` 解 FORCE RLS；compose `worker` 改 `node dist/worker.js`（`user: 1000:1000`、`LLM_*` 注入、去 `SESSION_SECRET`、无 `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL`、不挂 `docker.sock`、仅 `xingyu-net`）；`scripts/write-runner-shim.mjs` 同时生成 `dist/worker.js`
+  - 测试：`apps/api/test/runner.spec.ts`（16 用例）、`runner-docker.spec.ts`（37 用例）、`queue.spec.ts` +5 / `queue.integration.spec.ts` +10 用例（api 合计 117）；`apps/api/test/` 共 10 个 spec
   - `docker/compose.yml` 扩为 **7 服务**（+ `sandbox-runner` / `deploy-runner`，复用 `xingyu/api:w1` 镜像、`node dist/runner.js`；卷 `xingyu-data`；内部网络 `xingyu-apps`；postgres / api 加入 `xingyu-apps`），`.env.example` 增 `RUNNER_ROLE` / `RUNNER_RECONCILE_INTERVAL_MS` / `RUNNER_RECONCILE_DISABLED`
   - 说明：Caddy 未加 `request_body` 限额，请求体上限由 Fastify 全局 `GATEWAY_MAX_BODY_MB`（默认 20MB）承担
 - **品牌资源（Logo A1，2026-12-21 定稿）**
@@ -49,5 +50,5 @@
 
 ### 尚未包含（开发中）
 
-- 仍需 W3–W6 合入：F17 AI 对话开发、F18 方案、F21 review、F22 沙箱测试、F23 报告、F16 部署 / 回滚 / 下线（deploy-runner 实际构建 / 部署 handler）、sandbox-runner 实际执行 handler、网关 `/app/:appKey/*`、门户五态联调、`scripts/quickstart.sh`、`tests/e2e/`、`eval/portal_golden.jsonl`、`.github/ISSUE_TEMPLATE/`、`PULL_REQUEST_TEMPLATE.md`；`docker compose up -d` 尚未实跑（7 服务 compose 已落库；Caddy 未加 `request_body` 限额，由 Fastify 全局 20MB 承担）。已落库：W1 monorepo 骨架、契约与 ADR、`.env.example`、CI；W2 第一批（迁移与 RLS / 认证会话 / 文件 / 种子与 `demo:reset` / 队列 outbox / app-sdk / generator-core / templates/app-base / 两端前端 / 桌面端增量）；W2 第二批（W1-16 runner 骨架 + 7 服务 compose + `RUNNER_*` env）。
+- 仍需 W3–W6 合入：F17 AI 对话开发、F18 方案、F21 review、F22 沙箱测试、F23 报告、F16 部署 / 回滚 / 下线（deploy-runner 实际构建 / 部署 handler）、sandbox-runner 实际执行 handler、网关 `/app/:appKey/*`、门户五态联调、`scripts/quickstart.sh`、`tests/e2e/`、`eval/portal_golden.jsonl`、`.github/ISSUE_TEMPLATE/`、`PULL_REQUEST_TEMPLATE.md`；`docker compose up -d` 尚未实跑（7 服务 compose 已落库；Caddy 未加 `request_body` 限额，由 Fastify 全局 20MB 承担）。已落库：W1 monorepo 骨架、契约与 ADR、`.env.example`、CI；W2 第一批（迁移与 RLS / 认证会话 / 文件 / 种子与 `demo:reset` / 队列 outbox / app-sdk / generator-core / templates/app-base / 两端前端 / 桌面端增量）；W2 第二批（W1-16 runner 骨架 + worker/outbox 接入 + 7 服务 compose + `RUNNER_*` / `WORKER_OUTBOX_*` env；worker 的 `dev.plan.generate` 执行器与清理 / 对账 / 备份任务仍为占位）。
 - 首个可运行版本发布时再补 `0.1.0` 条目与日期。

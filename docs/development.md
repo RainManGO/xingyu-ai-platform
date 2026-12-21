@@ -40,7 +40,7 @@ xingyu-ai-platform/
 ├── docs/                       # prd.md、architecture.md、development.md、architecture/（contracts、adr、signoff）、qa/、deploy.md、user-guide.md 等
 ├── docker/                     # Dockerfile.api / app-builder / app-runtime / sandbox-test / builder-entry.sh / runtime-entry.sh / compose.yml / init-db.sql
 ├── apps/
-│   ├── api/                    # NestJS+Fastify；入口 main.ts / runner.ts（RUNNER_ROLE=sandbox|deploy）；启动装配 bootstrap.ts；scripts/（demo-reset、write-runner-shim）
+│   ├── api/                    # NestJS+Fastify；入口 main.ts / worker.ts / runner.ts（RUNNER_ROLE=sandbox|deploy）；启动装配 bootstrap.ts；scripts/（demo-reset、write-runner-shim 生成 dist/runner.js + dist/worker.js）
 │   ├── web-dev/                # 开发端（ADR-11），base /dev/
 │   ├── web-portal/             # 运行端（ADR-11），base /portal/ + 应用页壳 + /login
 │   └── desktop/                # Electron 壳（ADR-12），main（index/windows/security/state/pages/pure）+ 最小 preload + tests/
@@ -55,7 +55,7 @@ xingyu-ai-platform/
 └── tests/e2e/                  # e2e 用例（待落库）
 ```
 
-**新增部分展开（架构 §5.1，W2 第一批 + W1-16 runner 已落库）**：
+**新增部分展开（架构 §5.1，W2 第一批 + W1-16 runner + worker/outbox 已落库）**：
 
 ```
 packages/app-sdk/src/         # context（withUserContext / withSystemContext）/ headers / types / audit / notify / todo / health / migrate / index
@@ -66,6 +66,8 @@ templates/app-base/           # package.json + pnpm-lock.yaml（锁定依赖预�
                               # tests/critical/api-guard.test.ts（固定关键用例）、tests/business/health.test.ts
 apps/api/src/runner.ts        # W1-16 runner 入口（node dist/runner.js；RUNNER_ROLE=sandbox|deploy）
 apps/api/src/runner/          # service.ts / docker.ts / reconcile.ts（队列 claim、docker 参数白名单、孤儿/超时对账；见 §4.6）
+apps/api/src/worker.ts        # W2 worker 入口（node dist/worker.js；outbox-dispatcher 默认 5s、dev.plan.generate 消费占位、清理/对账占位；见 §4.6）
+apps/api/src/queue/           # boss.ts / queues.ts / outbox-dispatcher.ts / invalid-payload-audit.ts（队列注册、outbox 扫描、非法 payload 审计）
 docker/                       # 4 个 Dockerfile（api / app-builder / app-runtime / sandbox-test）+ builder-entry.sh / runtime-entry.sh + init-db.sql + compose.yml（7 服务：postgres / migrate / api / worker / sandbox-runner / deploy-runner / caddy；卷 xingyu-data；网络 xingyu-net + internal xingyu-apps）
 ```
 
@@ -122,6 +124,8 @@ scripts/offline-images.sh save|load       # 模板镜像离线导入导出
 | 网关 | `GATEWAY_CACHE_TTL_MS` | `2000` | 路由缓存 TTL |
 | 网关 | `GATEWAY_PROXY_TIMEOUT_MS` | `30000` | 代理响应超时 |
 | 网关 | `GATEWAY_TOOL_TIMEOUT_MS` | `5000` | 内部 tool 超时 |
+| Worker/outbox | `WORKER_OUTBOX_INTERVAL_MS` | `5000` | outbox-dispatcher 定时扫描周期（ms）；空值用默认 5000；非数字 / 负数启动失败（worker 退出 1） |
+| Worker/outbox | `WORKER_OUTBOX_DISABLED` | — | 设 `1` 关闭 outbox 定时扫描（worker 仍消费 `dev.plan.generate`） |
 | 沙箱/部署 | `SANDBOX_ENABLED` / `SANDBOX_CONCURRENCY` | `true` / `1` | — |
 | 沙箱/部署 | `SANDBOX_TOTAL_TIMEOUT_MS` / `BUILD` / `TEST` | `600000` / `240000` / `300000` | 总 10min / build 4min / test 5min |
 | 沙箱/部署 | `SANDBOX_BUILD_MEM_MB` / `TEST_MEM_MB` | `2048` / `2048` | — |
@@ -245,12 +249,14 @@ signature = lower_hex_hmac_sha256(appSecret, UTF-8(canonical))
 | `dev.test.run` | `{tenantId, testRunId}` | api → sandbox-runner |
 | `app.deploy` | `{tenantId, deploymentId}` | api → deploy-runner |
 
-- `singletonKey` = 业务主键（planId/testRunId/deploymentId），重复入队不重复执行；队列级 `retryLimit=0`（业务状态机自管重试）；worker 崩溃由 pg-boss 过期重投（expireInMinutes 沙箱 15 / 部署 20 / 方案 5）；payload 用 Zod parse，非法 → 标失败 + 审计，不重试。
+- `singletonKey` = 业务主键（planId/testRunId/deploymentId），重复入队不重复执行；队列级 `retryLimit=0`（业务状态机自管重试）；worker 崩溃由 pg-boss 过期重投（expireInMinutes 沙箱 15 / 部署 20 / 方案 5）；payload 用 Zod parse，非法 → 标失败 + 审计（`queue/invalid-payload-audit.ts`：带合法 `tenantId` 时在租户事务写 `dev.step.failed` 审计、reason `internal_error`，否则仅记日志；worker 与两个 runner 共用 `onInvalidPayload` hook），不重试。
 - **幂等**：写接口支持 `Idempotency-Key`（C7 §3），表 `idempotency_keys` 唯一 `(tenant_id, key)`，存 `key → (request_hash, status, response)` 24h；同 key 同 body 重放返回原响应，同 key 不同 body → **409 `conflict`**（PM 2026-12-20 裁定；C8 §2.8 备注已改）。部署另有 `pg_advisory_xact_lock` + 部分唯一索引互斥（`deploy_in_progress`）。
 
 **API 路径（PM 2026-12-20 裁定，以 C7 §3 为准）**：部署触发 `POST /api/v1/apps/:key/deployments`（body `{codeVersionId}`）、回滚 `POST /api/v1/apps/:key/rollback`、下线 `POST /api/v1/apps/:key/offline`；门户准备 `POST /api/v1/portal/actions/prepare`、执行 `POST /api/v1/portal/actions/execute`、确认单取消 `POST /api/v1/portal/actions/confirmations/:id/cancel`。架构 v1.1 旧写法作废。
 
 **动作确认单（F5，PM 2026-12-20 裁定）**：有效期 **5 分钟**（PRD v1.3 F5；`action_confirmations.expires_at = created_at + interval '5 minutes'`）；状态集 `pending | used | expired`——平台调用前校验 `confirmationId` 属于当前用户、动作、参数 hash 一致且 `pending` 未过期；应用只原样写入审计、不自行核销；平台在成功响应（200）后**同事务置 `used` + `used_at`**，失败不核销可重试至过期，过期由清理任务标 `expired`。内部 tool 调用 `POST /app/<appKey>/internal/tools/<capabilityKey>`（C2 §3）超时 5s，超时/网络失败标 `failed`、不自动重试（防重复执行）。
+
+**worker（`node dist/worker.js`，W2 骨架）**：`DATABASE_URL` 必填（缺失 fail closed 退出 1）；启动 `startPgBoss` + 幂等 `ensureQueues(ALL_QUEUES)`，`startOutboxDispatcher` 默认每 5s 扫描（`WORKER_OUTBOX_INTERVAL_MS` 可调，`WORKER_OUTBOX_DISABLED=1` 关闭；扫描短事务用系统上下文 `app.is_system=true` 解 FORCE RLS，提交后再 `boss.send`）；消费 `dev.plan.generate`（`localConcurrency=1`）；当前 `stubPlanGenerate` 占位（不改 `design_plans` 状态、不写假产物，TODO W2），清理 / 对账为占位（TODO W2）；SIGINT/SIGTERM 优雅停止退出 0。compose 中 worker 仅 `xingyu-net`、非 root（`user: 1000:1000`）、持 `DATABASE_URL` + `LLM_*`，无 `SESSION_SECRET` / `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL`，不挂 `docker.sock`。
 
 **deploy-runner（`RUNNER_ROLE=deploy`）**：挂 `docker.sock` + `xingyu-data:/data`，持 `MIGRATE_DATABASE_URL`。流程：claim + advisory lock → 物化文件 → 离线 builder 构建（2C/2GB/4min）→ `pg_dump` 备份 + 逐文件迁移（单文件事务）→ 启动 app 容器（1C/1GB、无端口、`xingyu-apps`）→ 轮询 `/healthz`（**生产部署 60s 超时**；沙箱 30s 见 §9.3）→ **单事务**切流（healthy、旧版 superseded、`active_deployment_id`、能力注册、审计、PUBLISHED→PORTAL_MATCHABLE）→ 停旧容器。失败旧版继续服务；回滚 = 新建 `mode=rollback` 记录复用旧 `dist/`，走同一事务。
 
@@ -786,7 +792,7 @@ passed = exitCode === 0
 | W1-11 | pnpm workspace 骨架 + 根脚本 + 桌面占位目录 | 后羿+鲁班+张良 | D5 | P0/0.5 | 必做 |
 | W1-12 | NestJS+Fastify 基线（ValidationPipe/RFC7807/pino/health/OpenAPI） | 后羿 | W1-11、08 | P0/1 | 必做 |
 | W1-13 | Prisma 基线 + init-db.sql + RLS 集成测试 | 后羿+盾山 | W1-12、05 | P0/1.5 | 必做 |
-| W1-14 | pg-boss 初始化 + outbox 骨架 + 幂等测试 | 后羿 | W1-12、13 | P0/1 | **顺延 W2 D2** |
+| W1-14 | pg-boss 初始化 + outbox 骨架 + 幂等测试 | 后羿 | W1-12、13 | P0/1 | 已落库（W2 2026-12-21；`worker.ts` + `outbox-dispatcher` + `invalid-payload-audit`；`dev.plan.generate` 执行器与清理 / 对账占位 TODO W2） |
 | W1-15 | Compose 初版 + `.env.example`（双前端 + `/`→302 `/login`） | 后羿+曹操 | W1-12/13 | P0/1 | 必做 |
 | W1-16 | runner 骨架（`RUNNER_ROLE=sandbox\|deploy`）+ compose 两服务 | 后羿 | W1-15 | P1/1 | 已落库（W2 2026-12-21；`runner.ts` + `runner/` + 2 个 spec + compose 两服务；M-1..M-6 已修） |
 | W1-17 | 模板镜像骨架 + templateVersion 脚本 + 离线验证 | 后羿+盾山 | W1-11、06 | P1/1.5 | 顺延 W2 前半（最高优先） |
@@ -865,3 +871,4 @@ passed = exitCode === 0
 | 2026-12-20 | 按追溯核对改 DG-01..DG-13（关窗不清会话/env 去业务前缀/门户入口通用判定/F01 状态码/missingItems/NFR2/3/4/6/8/DG-11 元信息/F8/缺陷 SLA 已确认/生产 healthz 60s）；基线 PRD → `6f4bb47e…`、架构 → `f7ae470d…` | 大乔追溯核对，PM 裁定 | 大乔、鲁班、张良、盾山、曹操、后羿 |
 | 2026-12-21 | W2 文档-实现一致性同步：§1/§2 目录树（`runner/`、`bootstrap.ts`、`templates/app-base`、app-sdk、generator-core、scripts、docker）；§8 桌面端（state/pages/pure/security/tests、地址页预填不自动连、产物 `out/`、5xx 待 W3）；§10 CI 现状；需求基线 PRD md5 → `40ea8cb2…`（974 行 / 189,418 字节，F1 scrypt） | PM 2026-12-21 指示（一致性核对 + scrypt 同步） | 大乔、后羿、张良、鲁班、PM |
 | 2026-12-21 | W1-16 runner 合入前同步：§2 env 补 `RUNNER_ROLE` / `RUNNER_RECONCILE_INTERVAL_MS` / `RUNNER_RECONCILE_DISABLED`、去掉 runner「工作区在途」、compose 记 7 服务；`gen:types` 改 filter 命令（根脚本待补）；§4.4 注明 Caddy 未加 `request_body` 限额（Fastify 20MB 承担）；§9.1 记 api 10 个 spec（runner 16 + runner-docker 37 用例）；§11 W1-16 标已落库 | PM 2026-12-21 handoff（W1-16 合入前 docs 同步） | 大乔、后羿、PM |
+| 2026-12-21 | worker / outbox 落库同步：§1/§2 目录补 `worker.ts` / `queue/`；§2 env 补 `WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED`；§4.6 补 worker 段（outbox 5s 扫描、`dev.plan.generate` 占位、非法 payload 审计 `dev.step.failed`、compose 约束）；§11 W1-14 标已落库（8b3c41e） | PM 2026-12-21 handoff（worker/outbox 同步） | 大乔、后羿、PM |

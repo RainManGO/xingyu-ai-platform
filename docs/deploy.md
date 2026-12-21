@@ -21,7 +21,7 @@
 |---|---|---|
 | `caddy` | 托管 `web-dev/dist`（`/dev/*`）与 `web-portal/dist`（`/portal/*`、`/login*`）；反代 `/api/*`、`/app/*`、`/login*`、`/healthz`、`/readyz`；统一注入安全响应头（CSP 基线）；`/` → 302 `/login` | default；无特权；宿主 `8080:80`（HTTPS 可选 `443:443`） |
 | `api` | 平台 REST `/api/v1/*`；gateway 代理 `/app/:appKey/*`；会话 / CSRF；调用内部 tool | default + `xingyu-apps`；非 root；持 `DATABASE_URL`、`GATEWAY_MASTER_SECRET`、`SESSION_SECRET`、`LLM_*` |
-| `worker` | `dev.plan.generate`、通知 / 待办 outbox 补偿、清理 / 对账、备份任务 | default；不挂 `docker.sock`；非 root；持 `DATABASE_URL`、`LLM_*` |
+| `worker` | `node dist/worker.js`（W2 骨架）：outbox 定时扫描（默认 5s）、`dev.plan.generate` 消费占位（`stubPlanGenerate`）、非法 payload 审计 `dev.step.failed`；通知 / 待办 outbox 补偿、清理 / 对账、备份任务待 W2–W3 实装 | `xingyu-net`（default）；非 root（`user: 1000:1000`）；不挂 `docker.sock`；持 `DATABASE_URL`、`LLM_*`；无 `SESSION_SECRET` / `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL` |
 | `migrate` | 平台迁移（`prisma migrate deploy`）+ 角色 / 扩展初始化（`docker/init-db.sql`）；`restart: "no"` 一次性 | default；`MIGRATE_DATABASE_URL`；非 root |
 | `deploy-runner` | 消费 `app.deploy`：物化、离线构建、迁移前备份、应用迁移、启动 / 健康检查 / 切换、回滚、下线、清理（`RUNNER_ROLE=deploy`） | `xingyu-apps` + default；挂 `/var/run/docker.sock`（已接受风险 D4）+ `xingyu-data:/data`；持 `MIGRATE_DATABASE_URL`；**不持有 `GATEWAY_MASTER_SECRET`** |
 | `sandbox-runner` | 消费 `dev.test.run`：一次性沙箱容器组（builder / app / test / 临时 PG）、限额、超时、清理、报告解析与判定（`RUNNER_ROLE=sandbox`） | default；挂 `/var/run/docker.sock`（D4）+ `xingyu-data:/data/sandbox`；不持 LLM key；非 root |
@@ -46,6 +46,7 @@
 | `XINGYU_DATA_DIR` / `DEPLOY_BACKUP_KEEP` | `/data`；部署前备份保留份数默认 3 |
 | `DEV_MESSAGE_RETENTION_DAYS` | 对话消息保留天数（可配置） |
 | `GATEWAY_MAX_BODY_MB` | 网关请求体上限，默认 20（由 Fastify 全局 body limit 承担，超限 413 `file_too_large`；Caddy 未加 `request_body` 限额） |
+| `WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED` | worker 的 outbox 定时扫描周期，默认 5000 ms（空值用默认；非数字 / 负数启动失败）；设 `1` 关闭定时扫描（worker 仍消费 `dev.plan.generate`） |
 | `RUNNER_ROLE` / `RUNNER_RECONCILE_INTERVAL_MS` / `RUNNER_RECONCILE_DISABLED` | runner 角色（`sandbox` / `deploy`，必填，缺失 fail closed）、对账周期默认 60000 ms（`0` 仅启动跑一次）、设 `1` 关闭对账 |
 | `SANDBOX_*` | 沙箱开关、并发 = 1、超时（总 600000 / build 240000 / test 300000 ms）、CPU / 内存限额、日志截断 ≤1MB |
 | `DEMO_SEED` / `DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD` | 仅本地演示；**生产务必 `DEMO_SEED=false` 并替换 demo 账号与口令** |
@@ -175,3 +176,4 @@ docker compose up -d && curl -fsS http://localhost:8080/readyz
 | 日期 | 变更 | 说明 |
 |---|---|---|
 | 2026-12-21 | W1 初版 | 按架构 §5 / §12.4 与开发详细文档 §2 / §10 编写（OS7）；代码与脚本落库后同步实测值 |
+| 2026-12-21 | worker / outbox 同步 | `worker` 服务行补入口 `node dist/worker.js`、`user: 1000:1000`、仅 `xingyu-net`、无 `SESSION_SECRET` / `GATEWAY_MASTER_SECRET` / `MIGRATE_DATABASE_URL`、不挂 `docker.sock` 与 W2 占位说明；env 表补 `WORKER_OUTBOX_INTERVAL_MS` / `WORKER_OUTBOX_DISABLED` |
