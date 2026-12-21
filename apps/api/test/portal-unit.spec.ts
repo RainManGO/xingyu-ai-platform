@@ -27,6 +27,7 @@ import {
   parseIdempotencyKey,
 } from '../src/portal/actions.service';
 import { redactValue, scrubLogText } from '../src/admin/redact';
+import { RATE_LIMIT_WINDOW_MS, SlidingWindowRateLimiter, rateLimitFromEnv } from '../src/portal/rate-limit';
 
 function capRow(key: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -181,6 +182,33 @@ describe('R-7 转移/commentField 与 prepare/execute 契约', () => {
     expect(executeRequestHash({ confirmationId: id, comment: '同意' })).toBe(
       sha256Hex(`POST\n/api/v1/portal/actions/execute\n{\"comment\":\"同意\",\"confirmationId\":\"${id}\"}`),
     );
+  });
+});
+
+describe('门户滑动窗口限流', () => {
+  it('rateLimitFromEnv：读取正整数，空/非法/<=0 回退默认值', () => {
+    expect(rateLimitFromEnv('PORTAL_RATE_LIMIT_PER_MIN', 20, {})).toBe(20);
+    expect(rateLimitFromEnv('PORTAL_RATE_LIMIT_PER_MIN', 20, { PORTAL_RATE_LIMIT_PER_MIN: '' })).toBe(20);
+    expect(rateLimitFromEnv('PORTAL_RATE_LIMIT_PER_MIN', 20, { PORTAL_RATE_LIMIT_PER_MIN: '7' })).toBe(7);
+    expect(rateLimitFromEnv('PORTAL_RATE_LIMIT_PER_MIN', 20, { PORTAL_RATE_LIMIT_PER_MIN: '0' })).toBe(20);
+    expect(rateLimitFromEnv('PORTAL_RATE_LIMIT_PER_MIN', 20, { PORTAL_RATE_LIMIT_PER_MIN: '-3' })).toBe(20);
+    expect(rateLimitFromEnv('PORTAL_RATE_LIMIT_PER_MIN', 20, { PORTAL_RATE_LIMIT_PER_MIN: 'abc' })).toBe(20);
+  });
+
+  it('每 key 独立滑窗：第 limit+1 次拒绝，旧请求滑出窗口后恢复', () => {
+    let now = 1_000;
+    const limiter = new SlidingWindowRateLimiter(() => 2, RATE_LIMIT_WINDOW_MS, () => now);
+    expect(limiter.allow('t:u1')).toBe(true);
+    now += 1_000;
+    expect(limiter.allow('t:u1')).toBe(true);
+    expect(limiter.allow('t:u1')).toBe(false);
+    expect(limiter.allow('t:u2')).toBe(true);
+
+    now += 59_001; // t=61001：1000 滑出，2000 仍在窗口内
+    expect(limiter.allow('t:u1')).toBe(true);
+    expect(limiter.allow('t:u1')).toBe(false);
+    now += RATE_LIMIT_WINDOW_MS;
+    expect(limiter.allow('t:u1')).toBe(true);
   });
 });
 

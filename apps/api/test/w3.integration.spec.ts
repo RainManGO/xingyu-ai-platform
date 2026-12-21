@@ -875,6 +875,16 @@ describePg('W3 门户 / 管理只读 / OpenAPI（真实 Postgres）', () => {
         ],
       },
     });
+    const smuggled = await post('/api/v1/portal/actions/prepare', approver, {
+      capabilityKey: toolKey,
+      params: { id, reason: '客户端预填意见' },
+    });
+    expect(smuggled.statusCode).toBe(422);
+    expect(smuggled.json()).toMatchObject({ code: 'validation_failed' });
+    expect((smuggled.json() as { errors: Array<{ field: string; code: string }> }).errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'commentField', code: 'invalid' })]),
+    );
+
     const conf = await prepare(approver, toolKey, { id });
     expect(conf.params).toEqual({ id });
 
@@ -963,6 +973,22 @@ describePg('W3 门户 / 管理只读 / OpenAPI（真实 Postgres）', () => {
     );
     expect(noCommentOk.statusCode).toBe(200);
     expect(calls[1].params).toEqual({ id, approvalComment: '可选意见' });
+
+    const approveNoCommentConf = await prepare(approver, 'trip.request.approve', { id });
+    const withoutComment = await post(
+      '/api/v1/portal/actions/execute',
+      approver,
+      { confirmationId: approveNoCommentConf.confirmationId },
+      { 'Idempotency-Key': `w3-${RUN}-r7-approve-nocomment` },
+    );
+    expect(withoutComment.statusCode).toBe(200);
+    expect(calls[2].params).toEqual({ id });
+    expect(calls[2].params).not.toHaveProperty('approvalComment');
+    const storedNoComment = await querySystem<{ params: Record<string, unknown> }>(
+      'SELECT params FROM action_confirmations WHERE id = $1',
+      [approveNoCommentConf.confirmationId],
+    );
+    expect(storedNoComment[0].params).toEqual({ id });
   });
 
   it('R-7 ModuleSpec 元数据：无 spec.stateMachine 时经 codeVersionId → module_specs.content.stateMachine 解析 commentField', async () => {
@@ -1072,9 +1098,10 @@ describePg('W3 门户 / 管理只读 / OpenAPI（真实 Postgres）', () => {
     expect(body.items[0].params).toMatchObject({
       password: '[REDACTED]',
       nested: { token: '[REDACTED]' },
+      note: 'Bearer [REDACTED]',
     });
     expect(JSON.stringify(body)).not.toContain('secret');
-    expect(JSON.stringify(body)).not.toContain('abc');
+    expect(JSON.stringify(body)).not.toContain('Bearer abc');
 
     const adminAudit = await get(`/api/v1/admin/audit/events?eventType=portal.route&actorId=${APPROVER_ID}`, admin);
     expect(adminAudit.statusCode).toBe(200);
@@ -1344,6 +1371,39 @@ describePg('W3 门户 / 管理只读 / OpenAPI（真实 Postgres）', () => {
     expect(invalidLimit.json()).toMatchObject({ code: 'validation_failed' });
     const badCursor = await get('/api/v1/admin/users?cursor=bad', admin);
     expect(badCursor.statusCode).toBe(422);
+  });
+
+  it('门户限流：route/execute 分别每用户滑窗，第 N+1 次 429 rate_limited（鉴权后、业务前）', async () => {
+    const prevRoute = process.env.PORTAL_RATE_LIMIT_PER_MIN;
+    const prevAction = process.env.PORTAL_ACTION_RATE_LIMIT_PER_MIN;
+    process.env.PORTAL_RATE_LIMIT_PER_MIN = '2';
+    process.env.PORTAL_ACTION_RATE_LIMIT_PER_MIN = '2';
+    try {
+      const admin = await login('admin@example.local');
+      for (let i = 0; i < 2; i += 1) {
+        const ok = await post('/api/v1/portal/route', admin, { utterance: '我的出差申请' });
+        expect(ok.statusCode, `route #${i + 1}`).toBe(200);
+      }
+      const routeLimited = await post('/api/v1/portal/route', admin, { utterance: '我的出差申请' });
+      expect(routeLimited.statusCode).toBe(429);
+      expect(routeLimited.headers['content-type']).toContain('application/problem+json');
+      expect(routeLimited.json()).toMatchObject({ status: 429, code: 'rate_limited' });
+
+      // execute 独立桶：前 2 次进入业务校验（缺 Idempotency-Key → 422），第 3 次在业务前被 429 拦截。
+      for (let i = 0; i < 2; i += 1) {
+        const bad = await post('/api/v1/portal/actions/execute', admin, { confirmationId: randomUUID() });
+        expect(bad.statusCode, `execute #${i + 1}`).toBe(422);
+        expect(bad.json()).toMatchObject({ code: 'validation_failed' });
+      }
+      const executeLimited = await post('/api/v1/portal/actions/execute', admin, { confirmationId: randomUUID() });
+      expect(executeLimited.statusCode).toBe(429);
+      expect(executeLimited.json()).toMatchObject({ status: 429, code: 'rate_limited' });
+    } finally {
+      if (prevRoute === undefined) delete process.env.PORTAL_RATE_LIMIT_PER_MIN;
+      else process.env.PORTAL_RATE_LIMIT_PER_MIN = prevRoute;
+      if (prevAction === undefined) delete process.env.PORTAL_ACTION_RATE_LIMIT_PER_MIN;
+      else process.env.PORTAL_ACTION_RATE_LIMIT_PER_MIN = prevAction;
+    }
   });
 
   // ---------------- /api/openapi.json ----------------

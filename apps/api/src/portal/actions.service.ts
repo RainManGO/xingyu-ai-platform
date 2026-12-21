@@ -353,6 +353,15 @@ export class ActionsService {
       const fresh = await loadUserPermissions(client, auth.userId, auth.tenantId);
       if (!fresh.permissions.includes(cap.permissionCode)) throw new ApiError('forbidden');
       const policy = await resolveCommentPolicy(client, cap);
+      if (policy.commentField && Object.prototype.hasOwnProperty.call(parsed.params, policy.commentField)) {
+        throw new ApiError('validation_failed', '入参校验失败', [
+          {
+            field: 'commentField',
+            code: 'invalid',
+            message: `params 不允许包含 ${policy.commentField}，请通过 execute 的 comment 提交`,
+          },
+        ]);
+      }
       const skipRequired = policy.commentField ? [policy.commentField] : [];
       const errors = validateParamsAgainstSchema(cap.inputSchema, parsed.params, { skipRequired });
       if (errors.length > 0) throw new ApiError('validation_failed', '入参校验失败', errors);

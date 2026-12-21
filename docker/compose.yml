@@ -57,6 +57,13 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-}
       GATEWAY_MASTER_SECRET: ${GATEWAY_MASTER_SECRET:-}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+      LLM_ENABLED: ${LLM_ENABLED:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-}
+      PORTAL_RATE_LIMIT_PER_MIN: ${PORTAL_RATE_LIMIT_PER_MIN:-}
+      PORTAL_ACTION_RATE_LIMIT_PER_MIN: ${PORTAL_ACTION_RATE_LIMIT_PER_MIN:-}
     volumes:
       - xingyu-data:/data/files
     depends_on:
