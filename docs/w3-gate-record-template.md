@@ -1,6 +1,6 @@
 # W3 门禁演练验收记录表（模板）
 
-> 状态：**W2 草案 v0.1**（2026-12-21，大乔；待 PM 审）。用途：W3 末门禁演练（PRD §8.1「W3 末门禁」6 条 / `docs/development.md` §9.9）现场填写与留档；用例与判定证据来自 [`acceptance-trip-request.md`](acceptance-trip-request.md) §16。
+> 状态：**W2 草案 v0.2**（2026-12-21，大乔；v0.2 同步 templateVersion 口径）。用途：W3 末门禁演练（PRD §8.1「W3 末门禁」6 条 / `docs/development.md` §9.9）现场填写与留档；用例与判定证据来自 [`acceptance-trip-request.md`](acceptance-trip-request.md) §16。
 > 用法：复制本文件为 `w3-gate-record-<YYYYMMDD>-r<批次>.md`（或放团队约定的记录目录），逐格填写；「结果」只填 `pass` / `fail` / `blocked`；任何 `fail` 必须在 §4 登记缺陷并关联用例 ID。W4 门禁复用同一模板（§1 换成 W4 6 条，其余不变）。
 
 ## 0. 演练信息
@@ -12,7 +12,7 @@
 | 执行人 / 见证人 | 例：后羿 / 盾山（见证：PM、大乔） |
 | 代码版本 | commit `<sha>`（`main`，`git rev-parse --short HEAD`） |
 | 环境 | 参考机 4C / 8GB / 40GB SSD、Linux、Docker + Compose v2（`docker compose version` ≥ 2.20）、端口 8080 |
-| 镜像 / 模板版本 | `xingyu/api:<version>`、caddy 镜像 tag、`templateVersion` = `0.1.0+sha256.a4d54d27d0f1`（或当前实际值） |
+| 镜像 / 模板版本 | `xingyu/api:<version>`、caddy 镜像 tag、`templateVersion` = 当前实际模板版本（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`，或当前实际值；固定 2 文件 fixture 为 `0.1.0+sha256.a4d54d27d0f1`） |
 | 数据基线 | 演练前已执行 `pnpm demo:reset`（或等同于 OS3 的目标命令）；执行时间：`hh:mm` |
 | `.env` 关键项 | `LLM_ENABLED`=____、`LLM_BASE_URL`=____（不记 key）、`GATEWAY_MASTER_SECRET` 已设（不记值）、`DEMO_SEED`=____ |
 | 证据归档位置 | 例：本文件 §6 链接 / 团队共享目录 / CI artifact |
@@ -26,7 +26,7 @@
 | W3-3 | F20 对出差规约产出 CodeVersion | GEN-01、GEN-04、E2E-02 前半 | 产物 + 单测报告 | ☐ pass ☐ fail ☐ blocked | | | 后羿 / 盾山 |
 | W3-4 | 该 CodeVersion 经 deploy-runner 完成 build → migrate → start → health → 切流 → 能力注册，门户别名 navigate 到 `trip.request.list` | E2E-02、DEP-01、DEP-02、PORTAL-01、PORTAL-03 | 部署日志 + 门户截图 + 审计 | ☐ pass ☐ fail ☐ blocked | | | 后羿 / 鲁班 / 盾山 |
 | W3-5 | 回滚演练 1 次（旧版继续服务） | DEP-05、DEP-04 | 演练记录（§3） | ☐ pass ☐ fail ☐ blocked | | | 后羿 / 盾山 |
-| W3-6 | 沙箱空跑 / 镜像离线构建通过 | SBX-06、SBX-07、GEN-04（fixture `0.1.0+sha256.a4d54d27d0f1`） | 空跑报告 + `--network none` 构建日志 | ☐ pass ☐ fail ☐ blocked | | | 后羿 / 盾山 |
+| W3-6 | 沙箱空跑 / 镜像离线构建通过 | SBX-06、SBX-07、GEN-04（当前实际模板版本，或固定 fixture `0.1.0+sha256.a4d54d27d0f1`） | 空跑报告 + `--network none` 构建日志 | ☐ pass ☐ fail ☐ blocked | | | 后羿 / 盾山 |
 
 **汇总**：通过 ___ / 6；失败 ___；阻塞 ___。结论：☐ 门禁通过，继续 W4　☐ 未通过，当天按再砍清单 A–E 报 PM 决策。
 
@@ -93,7 +93,7 @@
 
 ### W3-6 沙箱空跑 / 镜像离线构建
 
-- 执行：沙箱空跑（fixture 应用 / `templateVersion=0.1.0+sha256.a4d54d27d0f1` 或当前实际值）；镜像离线构建（`--network none`）。
+- 执行：沙箱空跑（fixture 应用 / `templateVersion` = 当前实际模板版本，如 `0.1.0+sha256.7f55b01f6e3a`，或固定 fixture `0.1.0+sha256.a4d54d27d0f1`）；镜像离线构建（`--network none`）。
 - 检查项：
   - 空跑 TestRun `id=____`，`status=passed`（或按 C5 判定公式成立）：☐ 是 ☐ 否 — 报告：________
   - 失败原因 9 枚举与 `skipped` 拒、重算不信任自报（SBX-02/03/04/05）：本批次已覆盖 ___ / 9 个原因：________
@@ -142,3 +142,4 @@
 | 日期 | 变更 | 说明 |
 |---|---|---|
 | 2026-12-21 | W2 草案 v0.1 | 首版 W3 门禁演练验收记录表模板（依据 PRD §8.1 W3 6 条 + acceptance-trip-request §16 判定证据列）；待 PM 审 |
+| 2026-12-21 | v0.2 | templateVersion 口径：模板版本取当前实际模板版本（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`），固定 2 文件 fixture `0.1.0+sha256.a4d54d27d0f1` 仅测试向量 |

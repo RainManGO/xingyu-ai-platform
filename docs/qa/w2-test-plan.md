@@ -23,7 +23,7 @@
 | P0 | `demo:reset` 验证 + 种子口径核对（24 权限码/5 角色/29 表+1 视图+2 应用表） | SEED-01/04、大乔 §14 E5–E7/E11 | 脚本可重复执行；种子逐项等于 C3/§10；`seed.integration` 接进 CI |
 | P1 | 队列幂等 / outbox-dispatcher 集成测试 | 澄清 §1、W1-14（#140，W2 D2）、SBX 相关 | 重复 `singletonKey` 只执行一次；条件更新 0 副作用；重启重投 |
 | P1 | 沙箱 runner 验收（隔离清单 + 判定优先级 + 9 原因） | 澄清 §2、SBX-01..09、W4-3 | `docker inspect` env 断言；9 原因逐注入；`REQUIRE` 防 skip |
-| P1 | 模板镜像 / templateVersion 离线验证 | 澄清 §3、GEN-04、W3-6 | `--network none` 构建 hello app；fixture `0.1.0+sha256.a4d54d27d0f1` |
+| P1 | 模板镜像 / templateVersion 离线验证 | 澄清 §3、GEN-04、W3-6 | `--network none` 构建 hello app；固定 fixture `0.1.0+sha256.a4d54d27d0f1` 或当前实际模板版本（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`，以 `node scripts/template-version.mjs` 为准） |
 | P1 | 网关签名头 / 路由 / 错误文案联调断言 | 澄清 §4、GW-01/02、K01–K08、G01–G03 | 头剥离、他应用密钥 401、C7 §3 写接口路径、copy-guide 文案 |
 | P2 | PageRenderer 两处偏差回归（澄清 §5） | UI-*、DEV/PORTAL 渲染 | `primary→default` 映射；`confirm:true` 走 action-dialog，无 `window.confirm` |
 
@@ -68,6 +68,7 @@
 ## 6. 澄清 §3 模板镜像 / templateVersion 测试映射
 
 - fixture `0.1.0+sha256.a4d54d27d0f1`（2 文件）计算断言（C3 §4.2）；改模板/SDK 必须升版本并重建三镜像（GEN-04）。
+- 仓库实际模板版本随 `templates/app-base/**` 变化，以 `node scripts/template-version.mjs` 为准（2026-12-21 加入 critical/business 测试后为 `0.1.0+sha256.7f55b01f6e3a`，或当前实际模板版本）；固定 2 文件 fixture 向量仍为 `0.1.0+sha256.a4d54d27d0f1`。
 - `--network none` 构建 hello app 成功；`scripts/offline-images.sh save|load` 离线导入（W3-6 / GEN-04）。
 - 已生成 CodeVersion 的 `template_version` 冻结，沙箱报告不匹配 → `template_version_mismatch`（SBX-05）。
 - 模板不得引入锁定集外依赖；artifact-validator 同集校验（GEN-02）。

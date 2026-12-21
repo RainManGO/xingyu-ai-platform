@@ -291,7 +291,7 @@ signature = lower_hex_hmac_sha256(appSecret, UTF-8(canonical))
 - **generator-core**（`packages/generator-core`）：`schema.ts` 用 Zod 定义 ModuleSpec/DesignPlan（W1 冻结），`hash.ts` 实现 `canonicalJson`/`code_hash`/`diff_hash`（C3 §4，**5 个测试向量我已独立重算全部正确**，含 C2 签名向量）。CLI `xingyu-gen` 输出到任意目录。
 - **F20 零 LLM**：代码生成完全由模板 + 规约驱动（LLM 只在 F17 规约抽取与 F18 方案文本）；产物映射见架构 §5.3：`schema.prisma`（只用于 `prisma generate`）、`migrations/0001_init.sql`（DDL + RLS + GRANT）、`src/modules/<module>/*.ts`（状态机→service 方法 + 条件更新 `WHERE id/status/version` 影响行数≠1→409）、`web/src/pages/*.tsx`、`tests/critical/*`、`capability-manifest.json`、`xingyu.app.json`。
 - **artifact-validator**（F20/手改/重生成统一调用）：路径白名单（无 `..`/绝对路径）、扩展名白名单、禁二进制、单文件 ≤512KB/总 ≤5MB/≤200 文件、`package.json` 依赖 ⊆ 模板锁定集、禁 `child_process`/`eval`/`new Function`/npm 生命周期脚本、权限码 ⊆ 规约、非 UTF-8/空文件拒；失败 → 422 `artifact_out_of_scope` + 审计。
-- **templateVersion**：`<semver>+sha256.<12hex>`，对 `templates/app-base/**` + `packages/app-sdk/**` 文件按 C3 §4.2 规则取 `code_hash` 前 12 hex；固定 fixture `0.1.0+sha256.a4d54d27d0f1`（已验证）。写入 `xingyu.app.json.templateVersion`，绑定 CodeVersion/TestRun/Deployment 与镜像 tag。升级模板 = 升版本 + 重建镜像，保留最近 3 个模板版本镜像。
+- **templateVersion**：`<semver>+sha256.<12hex>`，对 `templates/app-base/**` + `packages/app-sdk/**` 文件按 C3 §4.2 规则取 `code_hash` 前 12 hex；固定 2 文件 fixture `0.1.0+sha256.a4d54d27d0f1`（已验证，测试向量不变）；仓库实际模板版本随模板文件变化，以 `node scripts/template-version.mjs` 为准（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`，或当前实际模板版本）。写入 `xingyu.app.json.templateVersion`，绑定 CodeVersion/TestRun/Deployment 与镜像 tag。升级模板 = 升版本 + 重建镜像，保留最近 3 个模板版本镜像。
 - **镜像依赖预烧**：`app-builder`（预装锁定 `node_modules` + Prisma 引擎，构建 `--network none`）、`app-runtime`（Node 运行时 + 生产依赖 + app-sdk，也用于生产容器）、`sandbox-test`（+ Playwright/Chromium + 测试框架）；离线脚本 `scripts/offline-images.sh save|load`。GHCR 组织 `<org>` 暂用 `RainManGO`，W2 D2 前确认 actual owner（遗留项 L1）。
 
 ---
@@ -698,7 +698,7 @@ passed = exitCode === 0
 | 3 | F20 对出差规约产出 CodeVersion | C3 schema/hash 单测、W1-19 产物断言 | 产物 + 单测报告 |
 | 4 | build→migrate→start→health→切流→能力注册→门户 navigate 到 `trip.request.list` | stub 应用端到端脚本、L6 | 部署日志 + 门户截图 |
 | 5 | 回滚演练 1 次（旧版继续服务） | W4 同套脚本（W3 先演练） | 演练记录 |
-| 6 | 沙箱空跑 / 镜像离线构建通过 | §9.3 空跑（fixture `0.1.0+sha256.a4d54d27d0f1`）；`--network none` 断言 | 空跑报告 + 构建日志 |
+| 6 | 沙箱空跑 / 镜像离线构建通过 | §9.3 空跑（当前实际模板版本，或固定 fixture `0.1.0+sha256.a4d54d27d0f1`）；`--network none` 断言 | 空跑报告 + 构建日志 |
 
 ### 9.10 W4 末门禁（6 条）
 

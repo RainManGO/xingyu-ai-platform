@@ -1,6 +1,6 @@
 # 贡献者上手指引（contributor-guide）
 
-> 状态：**W2 初版（v0.1）**（2026-12-21，大乔；公开文档 C）。这是一份 **walkthrough**：带你从 clone 到第一个 PR。流程与强制规则见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)，编码规范见 [`dev-standard.md`](dev-standard.md)，实现详解见 [`development.md`](development.md)，全局见 [`architecture-overview.md`](architecture-overview.md)。
+> 状态：**W2 初版（v0.2，2026-12-21；v0.2 同步 W2 第一批进度与 templateVersion）**（大乔；公开文档 C）。这是一份 **walkthrough**：带你从 clone 到第一个 PR。流程与强制规则见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)，编码规范见 [`dev-standard.md`](dev-standard.md)，实现详解见 [`development.md`](development.md)，全局见 [`architecture-overview.md`](architecture-overview.md)。
 > 诚实声明：平台处于 W2 开发中，文中的「最终态」与「当前进度」分开写；**不写未实现的功能**。核对时间 2026-12-21。
 
 ## 1. 你能贡献什么
@@ -37,28 +37,32 @@ docker compose up -d          # postgres → migrate（一次性 + 种子）→ 
 
 **已落库**
 
-- monorepo 骨架与 workspace（`apps/api`、`apps/web-dev`、`apps/web-portal`、`apps/desktop`、`packages/{app-sdk,generator-core,ui,api-types}`、`templates/app-base`、`scripts/`、`tests/e2e/`、`eval/`）；
-- `apps/api` 基础：Fastify 启动、健康检查、请求上下文、错误过滤器（22 错误码）、`prisma/schema.prisma`（模型与枚举）、2 个测试文件；
-- 两端前端与桌面端占位骨架、`packages/ui` 的 `PageRenderer` 骨架、`packages/api-types` 类型占位；
-- 文档基线（PRD v1.3、`architecture.md` v1.0-draft.5、`development.md`）、契约 C1–C8 + 线框 DSL、ADR-01..12、OS1–OS8 文档；
-- `.env.example`、`docker/` 草稿（`compose.yml`、`Caddyfile`、`Dockerfile.api`、`init-db.sql`、占位静态页）、`.github/workflows/ci.yml`、`assets/brand/`。
+- W1 基线：monorepo 骨架与 workspace、文档基线（PRD v1.3、`architecture.md` v1.0-draft.5、`development.md`）、W1-10 契约评审定稿（2026-12-21，C1–C8 + W1-04 + ADR-10 冻结；见 [`architecture/W1-10-signoff.md`](architecture/W1-10-signoff.md)）、OS1–OS8 文档、`.env.example`、`docker/` 草稿（`compose.yml`、`Caddyfile`、`Dockerfile.api`、`init-db.sql`、占位静态页）、`.github/workflows/ci.yml`、`assets/brand/`；
+- **W2 第一批（PR #164，CI 绿）**：
+  - `apps/api`：C4 手写迁移 3 个（`prisma/migrations/`：建表 / RLS 索引与 GRANT / pgboss schema）、`prisma/seed.ts` + `scripts/demo-reset.ts`（根 `pnpm demo:reset`）、认证 / 会话 / CSRF（`auth/`）、开发会话（`dev-sessions/`）、文件上传下载（`files/`）、队列 outbox（`queue/`）、健康检查、C7 错误过滤器；`test/` 9 个 spec（含 `rls.integration.spec.ts`、`seed.integration.spec.ts`、`queue.integration.spec.ts` 等）；
+  - `packages/app-sdk`：headers / context / audit / notify / todo / migrate 等实现与单测；
+  - `packages/generator-core`：hash / schema / validate-spec / render / artifact-validator / alias / cli；
+  - `templates/app-base`：基础应用（api / web / gateway guard / health）与 `tests/critical/api-guard.test.ts`、`tests/business/health.test.ts`；
+  - 前端：`apps/web-dev`（`/dev/*` 首页、会话详情、管理只读页）；`apps/web-portal`（`/login`、门户首页五态、只读页）；`packages/ui` 的 `PageRenderer` 契约对齐 + 单测；
+  - 桌面端：`apps/desktop` 壳增量（地址页 / 错误页 / 导航与安全基线）与 3 个测试文件；
+  - 脚本与 CI：`scripts/template-version.mjs`、`build-template-images.sh`、`offline-images.sh`、`verify-offline-build.sh`；`ci.yml` 的 `quality` 接真迁移（`prisma migrate deploy` ×2）与 `REQUIRE_RLS_TESTS / REQUIRE_QUEUE_TESTS / REQUIRE_APP_SDK_TESTS / REQUIRE_SEED_TESTS / REQUIRE_API_TESTS=1`。
+- 契约与 ADR：C1–C8 + W1-04 已定稿冻结（W1-10，2026-12-21），ADR-01..12 已落（ADR-10 已采纳）。
 
 **尚未完成（不要当成已有功能）**
 
-- `docker compose up -d` **尚未实跑验证**：当前 `docker/compose.yml` 是 W1 最小 **5 服务草稿**（postgres / migrate / api / worker / caddy，网络 `xingyu-net`），仅做过 `docker compose config` 语法校验；最终态 7 服务（+ `deploy-runner`、`sandbox-runner`、`xingyu-apps` 网络）在 W2–W5 合入；
-- 种子与脚本：`apps/api/prisma/seed.ts`、`demo-reset`、`scripts/quickstart.sh`、`scripts/demo-reset` 尚未落库，`package.json` 暂无 `demo:reset`；
-- 业务实现：prisma 迁移、RLS 策略、鉴权 / 权限 / 开发链路 / 网关 / 门户 / 部署 / 沙箱尚未实现；`templates/app-base` 只有 `.gitkeep`；`packages/app-sdk`、`packages/generator-core` 只有 `package.json`；`eval/`、`tests/e2e/` 只有 `.gitkeep`；
-- CI：`quality` 的迁移步骤目前是占位（W1 只初始化角色 / 扩展），RLS 集成测试在无表时显式 skip，W2 接迁移后设 `REQUIRE_RLS_TESTS=1` 强制真跑；`desktop-package` 目前只做最小壳 typecheck + build + 图标检查。
+- `docker compose up -d` **尚未实跑验证**：`docker/compose.yml` 仍是 W1 最小 **5 服务草稿**（postgres / migrate / api / worker / caddy，网络 `xingyu-net`），仅做过 `docker compose config` 语法校验；最终态 7 服务（+ `deploy-runner`、`sandbox-runner`、`xingyu-apps` 网络）在 W2–W5 合入；`scripts/quickstart.sh` 未落库；
+- 业务功能未全量：F17 AI 对话开发、F18 方案、F21 review、F22 沙箱测试、F23 报告、F16 部署 / 回滚 / 下线、网关 `/app/:appKey/*` 签名与反代联调、门户五态真实路由联调、通知 / 待办页；`eval/`、`tests/e2e/` 仍为空；`desktop-package` job 目前只做最小壳 typecheck + build + 图标检查（双平台打包按 ADR-12 W3–W4）。
 
-**现在就能跑的**（W1 骨架）：
+**现在就能跑的**（W2 第一批；部分集成测试需本地 PostgreSQL，无 PG 时集成 spec 显式 skip，CI 设 `REQUIRE_*=1` 强制真跑）：
 
 ```bash
 corepack enable && pnpm install
-pnpm -r lint          # 目前部分包无 lint 脚本，W2 补最小 eslint
+pnpm -r lint
 pnpm -r typecheck
-pnpm -r test          # apps/api：errors.spec.ts + rls.integration.spec.ts（无迁移时显式 skip）
+pnpm -r test
 pnpm -r build
 pnpm --filter @xingyu/desktop build
+node scripts/template-version.mjs   # 当前实际模板版本：0.1.0+sha256.7f55b01f6e3a
 ```
 
 > 完整平台可运行目标在 W3（最小闭环）；按 3 步跑起的那一刻起，本节的「尚未完成」会随之更新。
@@ -67,26 +71,26 @@ pnpm --filter @xingyu/desktop build
 
 | 我想改 / 我想看 | 目录 / 文件 | 现状（2026-12-21） |
 |---|---|---|
-| 平台 REST、网关、护栏、鉴权 | `apps/api/src/`（`main.ts`、`app.module.ts`、`health.controller.ts`、`common/`） | 骨架（健康检查 + 错误过滤器 + 请求上下文） |
-| 数据模型 / 枚举 / 索引 | `apps/api/prisma/schema.prisma`；迁移、RLS 在 `apps/api/prisma/`（W2 起） | 模型骨架已落；迁移未落 |
-| 后端测试 | `apps/api/test/`（`errors.spec.ts`、`rls.integration.spec.ts`） | 已落 2 个 |
-| 开发端前端（`/dev/*`） | `apps/web-dev/src/`（`App.tsx`、`Layout.tsx`、`api/client.ts`、`pages/`） | 路由与页面骨架 |
-| 运行端前端（`/portal/*`、`/login*`） | `apps/web-portal/src/`（`App.tsx`、`api/client.ts`、`pages/{LoginPage,PortalPages,PortalHome}.tsx`） | 骨架 |
-| 共享组件 / 页面渲染器 | `packages/ui/src/`（`PageRenderer.tsx`、`components.tsx`、`permissions.ts`、`cn.ts`） | 骨架 |
+| 平台 REST、网关、护栏、鉴权 | `apps/api/src/`（`main.ts`、`app.module.ts`、`health.controller.ts`、`auth/`、`dev-sessions/`、`files/`、`queue/`、`common/`） | W2 第一批：健康检查、认证 / 会话 / CSRF、文件、开发会话、队列；网关 / 护栏 / 部署 / 门户路由待后续 |
+| 数据模型 / 枚举 / 索引 | `apps/api/prisma/schema.prisma`；迁移、RLS 在 `apps/api/prisma/migrations/` | schema 已落；3 个手写迁移（建表 / RLS + GRANT / pgboss）已落，CI 真跑 |
+| 后端测试 | `apps/api/test/`（`errors.spec.ts`、`auth-files.spec.ts`、`queue*.spec.ts`、`rls.integration.spec.ts`、`seed*.spec.ts`、`api.integration.spec.ts`） | 已落 9 个 spec |
+| 开发端前端（`/dev/*`） | `apps/web-dev/src/`（`App.tsx`、`Layout.tsx`、`api/client.ts`、`pages/{HomePage,SessionDetailPage,AdminPages}.tsx`） | W2：首页、会话详情、管理只读页；对话开发联调待后续 |
+| 运行端前端（`/portal/*`、`/login*`） | `apps/web-portal/src/`（`App.tsx`、`api/client.ts`、`pages/{LoginPage,PortalHome,PortalPages}.tsx`） | W2：登录、门户首页五态（mock 单测）、只读页 |
+| 共享组件 / 页面渲染器 | `packages/ui/src/`（`PageRenderer.tsx`、`components.tsx`、`permissions.ts`、`cn.ts`） | W2：PageRenderer 契约对齐 + 单测 |
 | 前端 API 类型 | `packages/api-types/src/`（`index.ts`、`openapi.d.ts`） | 占位，待由 OpenAPI 生成 |
-| 桌面端（Electron 壳） | `apps/desktop/src/`（`main/`、`preload/`）、`apps/desktop/README.md`、`electron-builder.yml` | W1 最小壳（加载与交互 W2–W5 补） |
-| 应用 SDK `@xingyu/app-sdk` | `packages/app-sdk/` | 仅 `package.json`（W2 落） |
-| 代码生成器（F20） | `packages/generator-core/` | 仅 `package.json`（W2 落） |
-| 应用模板 | `templates/app-base/` | 仅 `.gitkeep`（W2 落） |
+| 桌面端（Electron 壳） | `apps/desktop/src/`（`main/`、`preload/`）、`apps/desktop/README.md`、`electron-builder.yml` | W2 壳增量（地址页 / 错误页 / 导航与安全基线 + 3 个测试文件）；双平台打包留 W3–W4 |
+| 应用 SDK `@xingyu/app-sdk` | `packages/app-sdk/` | W2 第一批已落（headers / context / audit / notify / todo / migrate 等） |
+| 代码生成器（F20） | `packages/generator-core/` | W2 第一批已落（hash / validate-spec / render / artifact-validator / alias / cli） |
+| 应用模板 | `templates/app-base/` | W2 第一批已落（基础应用 + critical / business 测试） |
 | Compose、镜像、Caddy、初始化 SQL | `docker/`（`compose.yml`、`Caddyfile`、`Dockerfile.api`、`init-db.sql`、`www/`） | 5 服务草稿，未实跑 |
-| 契约 C1–C8 与示例 | `docs/architecture/contracts/`（`examples/`） | 已落（W1 草稿，待签字冻结） |
-| ADR | `docs/architecture/adr/` | ADR-01..12 已落 |
+| 契约 C1–C8 与示例 | `docs/architecture/contracts/`（`examples/`） | 已落（W1-10 定稿冻结 2026-12-21） |
+| ADR | `docs/architecture/adr/` | ADR-01..12 已落（ADR-10 已采纳） |
 | 产品 / 架构 / 开发基线 | `docs/prd.md`、`docs/architecture.md`、`docs/development.md` | 已落，**不要手改**，走变更流程 |
 | 用户文档与公开文档 | `README.md`、`docs/{deploy,dev-standard,capability-guide,faq,user-guide,architecture-overview,contributor-guide,copy-guide,demo-data,acceptance-trip-request,w3-gate-record-template}.md`、`CHANGELOG.md` | 已落 |
-| 脚本（quickstart / demo-reset / 离线镜像） | `scripts/` | 空（W2–W5 落） |
+| 脚本（quickstart / demo-reset / 离线镜像） | `scripts/`（`template-version.mjs`、`build-template-images.sh`、`offline-images.sh`、`verify-offline-build.sh`、`fixtures/`）；`demo:reset` 在 `apps/api/scripts/demo-reset.ts` | 除 `quickstart.sh` 外已落 |
 | 端到端测试 | `tests/e2e/` | 空（W2–W5 落） |
 | 门户 golden set | `eval/portal_golden.jsonl` | 未落 |
-| CI | `.github/workflows/ci.yml` | 草稿（5 个 job） |
+| CI | `.github/workflows/ci.yml` | 5 个 job；`quality` 已接真迁移与 `REQUIRE_*=1` 强制开关 |
 | 品牌资源 | `assets/brand/` | 已落（Logo A1 定稿） |
 
 目录边界规则见 [`dev-standard.md`](dev-standard.md) §2：平台不出现业务特例（零业务硬编码），业务字段 / 能力 / 权限由清单与规约驱动。
@@ -223,3 +227,4 @@ pnpm -r build
 | 日期 | 变更 | 说明 |
 |---|---|---|
 | 2026-12-21 | W2 初版 v0.1 | 首版贡献者上手指引（提纲 C）：能贡献什么、10 分钟本地跑起来（最终态 3 步 + 当前进度如实标注）、仓库地图、开发工作流（DCO / CI 5 job）、契约驱动、测试 L0–L8、常见坑、第一个 PR 清单 |
+| 2026-12-21 | v0.2 | 同步 W2 第一批已落库进度（PR #164）、W1-10 定稿与当前实际模板版本 `0.1.0+sha256.7f55b01f6e3a`；仓库地图现状列更新 |

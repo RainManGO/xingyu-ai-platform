@@ -1,7 +1,7 @@
 # 演示数据与重置说明（OS3 · demo-data）
 
-> 状态：**W2 草案 v0.3**（2026-12-21，大乔；v0.3 补 L-02 审批授权口径）。依据：PRD v1.3 §5.2 / §7.1 OS3、`docs/architecture/contracts/permissions-roles.md`（C3 §3）、`docs/architecture/contracts/data-model.md`、`docs/architecture.md` §12.5、`docs/development.md` §2 / §5.3 / §9.6。
-> **与 W1-22 对齐状态**：W1-22「种子数据骨架」排在 W2 前半，截至 2026-12-21 仓库**尚无** `apps/api/prisma/seed.ts`、`demo-reset` 脚本与 `pnpm demo:reset`（`scripts/` 目前为空）。本文先定「种子应含什么 + 重置行为 + 与验收用例的对应」，W1-22 落库后按 §7 核对清单逐项对齐并回填实际文件名 / 账号。
+> 状态：**W2 草案 v0.4**（2026-12-21，大乔；v0.4 同步 templateVersion 口径：当前实际模板版本，固定 fixture 不变）。依据：PRD v1.3 §5.2 / §7.1 OS3、`docs/architecture/contracts/permissions-roles.md`（C3 §3）、`docs/architecture/contracts/data-model.md`、`docs/architecture.md` §12.5、`docs/development.md` §2 / §5.3 / §9.6。
+> **与 W1-22 对齐状态**：W1-22 种子骨架已落库（`apps/api/prisma/seed.ts`、`apps/api/scripts/demo-reset.ts`、根 `pnpm demo:reset`，commit `8930f96` / `e4ee537`）；§7 核对清单仍待逐项实跑后回填（示例应用 / 应用业务数据 / 待办通知样例以实际实现为准）。
 
 ## 1. 目的与原则
 
@@ -65,7 +65,7 @@
 ### 2.4 出差申请书签（示例应用）
 
 - **预走正常管线**：示例应用不是手写假数据——种子（或首次启动脚本）用「标准基座模板 + 出差 ModuleSpec」经生成器（F20）产出固定 CodeVersion → 登记活跃部署（`applications` / `app_deployments`，`status=healthy`）→ 登记能力（7 个 `published`）→ 应用 schema `app_trip_request`（角色 `xingyu_app_trip_request`，表 `trip_requests` / `trip_request_events`，不计入 29 张平台表）。
-- **固定夹具**：ModuleSpec = `docs/architecture/contracts/examples/module-spec-trip.json`；应用清单 `xingyu.app.json`：`key=trip-request`、`name=出差申请`、`version=1.0.0`、`templateVersion=0.1.0+sha256.a4d54d27d0f1`、`port=3000`、`healthcheck.path=/healthz`、`permissions=[trip.request.* 五项]`。
+- **固定夹具**：ModuleSpec = `docs/architecture/contracts/examples/module-spec-trip.json`；应用清单 `xingyu.app.json`：`key=trip-request`、`name=出差申请`、`version=1.0.0`、`templateVersion=当前实际模板版本`（由 `node scripts/template-version.mjs` 按 `templates/app-base/**` + `packages/app-sdk/**` 计算，2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`；固定 2 文件 fixture 测试向量仍为 `0.1.0+sha256.a4d54d27d0f1`）、`port=3000`、`healthcheck.path=/healthz`、`permissions=[trip.request.* 五项]`。
 - **示例业务数据（建议最小集，计数待 W1-22 定）**：
   - 部门 A 申请人（`employee`）提交的 1 张 `PENDING` 申请（审批人 = `approver`）——供门户「通过一下这张出差申请」演示 / 验收；
   - 1 张 `APPROVED`（已处理样例，供「自己已处理」数据范围与详情页展示）；
@@ -132,7 +132,7 @@
 | 3 | 24 权限码 / 5 角色逐项等于 C3 §3（SEED-01） | 待核对 | ☐ |
 | 4 | 3 账号邮箱、部门名称、示例申请条数与本文一致（或回填本文） | 待定 | ☐ |
 | 5 | 7 个能力 key / alias / binding 与 `capability-manifest.json` 一致 | 待核对 | ☐ |
-| 6 | 示例应用 `trip-request` / `templateVersion 0.1.0+sha256.a4d54d27d0f1` / 活跃部署 `healthy` | 待核对 | ☐ |
+| 6 | 示例应用 `trip-request` / `templateVersion` = 当前实际模板版本（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`；固定 fixture `0.1.0+sha256.a4d54d27d0f1` 仅测试向量）/ 活跃部署 `healthy` | 待核对 | ☐ |
 | 7 | 待办 / 通知样例；重置后 `approver` 有 1 条 open 待办 + 1 条未读通知 | 待核对 | ☐ |
 | 8 | `demo:reset` 幂等 + 生产 `DEMO_SEED=false` 拒绝执行 | 待核对 | ☐ |
 | 9 | Q-02：K03 的「B 部门审批人」用 `admin` 覆盖（已裁定，不新增 demo 账号） | 已定（PM 2026-12-21） | ☑ |
@@ -145,3 +145,4 @@
 | 2026-12-21 | W2 草案 v0.1 | 首版 demo 数据说明（OS3）：3 账号 / 2 部门 / 24 权限码 / 5 角色 / 7 能力 / 出差申请书签 / 重置流程 / 验收对应 / W1-22 对齐清单 |
 | 2026-12-21 | v0.2 | Q-02 已裁定（K03 用 `admin` 覆盖，不新增 demo 账号；e2e 测试账号放测试夹具 / 独立测试种子） |
 | 2026-12-21 | v0.3 | L-02 已裁定（方案 B）：§2.2 增审批授权口径说明；§6 TRIP-01..06 → TRIP-01..07（TRIP-07 需夹具 `approver2`）；§7 增第 10 项 |
+| 2026-12-21 | v0.4 | templateVersion 口径：示例应用取当前实际模板版本（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`），固定 2 文件 fixture `0.1.0+sha256.a4d54d27d0f1` 仅作测试向量；W1-22 落库状态同步 |

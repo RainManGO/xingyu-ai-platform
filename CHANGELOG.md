@@ -2,7 +2,7 @@
 
 本文件记录星宇AI 开发平台的重要变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本（SemVer）](https://semver.org/lang/zh-CN/)。
 
-> 当前状态：开发中（W2 · 基座身份 / 对话开发 / 规约 / 应用清单起步阶段），尚未发布首个可运行版本。首个版本将从 `0.1.0` 起。
+> 当前状态：开发中（W2 · 基座身份 / 对话开发 / 规约 / 应用清单），尚未发布首个可运行版本。首个版本将从 `0.1.0` 起。
 
 ## [Unreleased]
 
@@ -27,6 +27,10 @@
   - `docs/contributor-guide.md`：贡献者上手指引（公开文档 C；能贡献什么、10 分钟本地跑起来（最终态 3 步 + 当前进度如实标注）、仓库地图、开发工作流与 CI 5 job、契约驱动、测试 L0–L8、常见坑、第一个 PR 清单）
   - `docs/w1-10-review-record.md`：W1-10 契约评审记录（模板 + 大乔签字意见：C1–C8 / W1-04 / ADR-10..12 逐项结论、遗留项、跨对象一致性问题）
   - `docs/w2-doc-coverage.md`：W2 功能 → 文档对照与缺口清单（草稿）
+- **W2 第一批实现（2026-12-21，PR #164 / `e4ee537`）**
+  - 后端与数据：C4 手写迁移（建表 / RLS 与 GRANT / pgboss schema）、种子 `apps/api/prisma/seed.ts` + `demo:reset`、认证 / 会话 / CSRF、开发会话、文件上传下载、队列 outbox、健康检查与 C7 错误过滤器；CI `quality` 接真迁移与 `REQUIRE_*` 强制开关
+  - 生成与 SDK：`@xingyu/app-sdk`、`packages/generator-core`、`templates/app-base`（含 critical / business 测试）；当前实际模板版本 `0.1.0+sha256.7f55b01f6e3a`（固定 2 文件 fixture 仍为 `0.1.0+sha256.a4d54d27d0f1`）
+  - 前端与桌面端：`apps/web-dev` / `apps/web-portal` 登录落地、门户五态与只读页、`PageRenderer` 契约对齐；`apps/desktop` 壳增量（地址页 / 错误页 / 导航与安全基线）
 - **品牌资源（Logo A1，2026-12-21 定稿）**
   - `assets/brand/`：图标 / 横向组合 / favicon / 桌面图标（SVG / PNG / ICO）与使用规范 `assets/brand/README.md`
 
@@ -40,5 +44,5 @@
 
 ### 尚未包含（开发中）
 
-- 应用功能与运行链路（`apps/` 业务代码、`docker/compose.yml` 可运行编排、`scripts/` 脚本如 `quickstart.sh` / `demo-reset`、`.github/workflows/ci.yml`、`.github/ISSUE_TEMPLATE/`、`PULL_REQUEST_TEMPLATE.md`）将在 W2–W6 陆续合入；W1 已落库 monorepo 骨架、`.env.example`、`docker/`（Caddyfile / Dockerfile.api / compose.yml / init-db.sql 草稿）、契约与 ADR。
+- 仍需 W2–W6 合入：F17 AI 对话开发、F18 方案、F21 review、F22 沙箱测试、F23 报告、F16 部署 / 回滚 / 下线、网关 `/app/:appKey/*`、门户五态联调、`scripts/quickstart.sh`、7 服务 `docker/compose.yml`（当前为 5 服务草稿，未实跑）、`tests/e2e/`、`eval/portal_golden.jsonl`、`.github/ISSUE_TEMPLATE/`、`PULL_REQUEST_TEMPLATE.md`。已落库：W1 monorepo 骨架、契约与 ADR、`.env.example`、`docker/` 草稿、CI；W2 第一批（迁移与 RLS / 认证会话 / 文件 / 种子与 `demo:reset` / 队列 outbox / app-sdk / generator-core / templates/app-base / 两端前端 / 桌面端增量）。
 - 首个可运行版本发布时再补 `0.1.0` 条目与日期。
