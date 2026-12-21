@@ -1,7 +1,7 @@
 # C7 · OpenAPI 与错误格式 / 错误码表 / 分页与幂等（W1-08）
 
 - owner：后羿 + 曹操（W1-10 签字）
-- 状态：W1 草稿（待周五 W1-10 冻结）
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**
 - 落点：`docs/architecture/contracts/errors.md`；实现：`apps/api` 全局异常过滤器（Nest + Fastify）
 
 ## 1. RFC 7807 错误体（`application/problem+json`）

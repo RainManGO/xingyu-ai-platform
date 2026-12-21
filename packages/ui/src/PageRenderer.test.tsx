@@ -253,16 +253,31 @@ describe('状态：loading / error / 未知块 / 校验失败', () => {
     expect(form).toContain('animate-pulse');
   });
 
-  it('error → danger notice，文案取 C7 映射且不展示内部细节', () => {
+  it('error → danger notice，文案含原因+下一步且不展示内部细节', () => {
     const out = html(render(pageByKey('trip-list'), {
       permissions: ALL_PERMISSIONS,
       error: { code: 'forbidden', message: 'internal stack trace' },
     }, spec));
     expect(out).toContain('无权限查看');
+    expect(out).toContain('请申请权限后重试');
     expect(out).not.toContain('internal stack trace');
-    expect(html(render(pageByKey('trip-list'), { error: { code: 'not_found', message: 'x' } }, spec))).toContain('不存在或无权访问');
-    expect(html(render(pageByKey('trip-list'), { error: { code: 'app_unavailable', message: 'x' } }, spec))).toContain('应用暂不可用');
+    expect(html(render(pageByKey('trip-list'), { error: { code: 'not_found', message: 'x' } }, spec))).toContain('请核对链接后重试');
+    expect(html(render(pageByKey('trip-list'), { error: { code: 'app_unavailable', message: 'x' } }, spec))).toContain('请稍后重试');
     expect(html(render(pageByKey('trip-list'), { error: { code: 'conflict', message: '' } }, spec))).toContain('操作冲突');
+    const unknown = html(render(pageByKey('trip-list'), { error: { code: 'weird', message: 'raw detail' } }, spec));
+    expect(unknown).toContain('加载失败，请稍后重试');
+    expect(unknown).not.toContain('raw detail');
+  });
+
+  it('table money 列（表头 + 单元格）右对齐', () => {
+    const out = html(render(pageByKey('trip-list'), {
+      permissions: ALL_PERMISSIONS,
+      data: { items: [{ title: '出差', estimatedCost: 1234.5, status: 'PENDING' }] },
+    }, spec));
+    expect(out).toContain('预计费用');
+    expect(out).toMatch(/<th[^>]*class="[^"]*text-right[^"]*"[^>]*>预计费用<\/th>/);
+    expect(out).toContain('1,234.50');
+    expect(out).toContain('text-right');
   });
 
   it('未知块 → 占位 notice，不崩溃', () => {

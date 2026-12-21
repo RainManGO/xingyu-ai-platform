@@ -17,6 +17,7 @@ services:
       - ./init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql:ro
     networks:
       - xingyu-net
+      - xingyu-apps
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-xingyu_migrator} -d ${POSTGRES_DB:-xingyu}"]
       interval: 5s
@@ -60,6 +61,7 @@ services:
         condition: service_completed_successfully
     networks:
       - xingyu-net
+      - xingyu-apps
     # 不发布宿主机端口：统一经 caddy 反代。
 
   worker:
@@ -68,10 +70,18 @@ services:
       dockerfile: docker/Dockerfile.api
     image: xingyu/api:w1
     restart: unless-stopped
+    # 非 root 运行（W2 实装镜像时保持 uid 1000 / node 用户）。
+    user: "1000:1000"
+    command: ["node", "dist/worker.js"]
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       DATABASE_URL: ${DATABASE_URL:-postgresql://xingyu_app:xingyu_local_dev@postgres:5432/xingyu}
-      SESSION_SECRET: ${SESSION_SECRET:-}
+      WORKER_OUTBOX_INTERVAL_MS: ${WORKER_OUTBOX_INTERVAL_MS:-5000}
+      LLM_ENABLED: ${LLM_ENABLED:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -79,6 +89,65 @@ services:
         condition: service_completed_successfully
     networks:
       - xingyu-net
+    # 不注入 GATEWAY_MASTER_SECRET / SESSION_SECRET / MIGRATE_DATABASE_URL；不挂 docker.sock；不加入 xingyu-apps。
+
+  sandbox-runner:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    image: xingyu/api:w1
+    container_name: xingyu-sandbox-runner
+    restart: unless-stopped
+    # 非 root 运行（W2 实装镜像时保持 uid 1000 / node 用户）。
+    user: "1000:1000"
+    command: ["node", "dist/runner.js"]
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      RUNNER_ROLE: sandbox
+      DATABASE_URL: ${DATABASE_URL:-postgresql://xingyu_app:xingyu_local_dev@postgres:5432/xingyu}
+      XINGYU_DATA_DIR: /data/sandbox
+      RUNNER_RECONCILE_INTERVAL_MS: ${RUNNER_RECONCILE_INTERVAL_MS:-60000}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - xingyu-data:/data/sandbox
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - xingyu-net
+    # 不注入 LLM_API_KEY / GATEWAY_MASTER_SECRET / MIGRATE_DATABASE_URL。
+
+  deploy-runner:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    image: xingyu/api:w1
+    container_name: xingyu-deploy-runner
+    restart: unless-stopped
+    # 非 root 运行（W2 实装镜像时保持 uid 1000 / node 用户）。
+    user: "1000:1000"
+    command: ["node", "dist/runner.js"]
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      RUNNER_ROLE: deploy
+      DATABASE_URL: ${DATABASE_URL:-postgresql://xingyu_app:xingyu_local_dev@postgres:5432/xingyu}
+      MIGRATE_DATABASE_URL: ${MIGRATE_DATABASE_URL:-postgresql://xingyu_migrator:xingyu_local_dev@postgres:5432/xingyu}
+      XINGYU_DATA_DIR: /data
+      RUNNER_RECONCILE_INTERVAL_MS: ${RUNNER_RECONCILE_INTERVAL_MS:-60000}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - xingyu-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - xingyu-net
+      - xingyu-apps
+    # 不注入 GATEWAY_MASTER_SECRET（仅 api 持有）。
 
   caddy:
     image: caddy:2-alpine
@@ -99,9 +168,13 @@ services:
 
 volumes:
   xingyu_pgdata:
+  xingyu-data:
   caddy_data:
   caddy_config:
 
 networks:
   xingyu-net:
     name: xingyu-net
+  xingyu-apps:
+    name: xingyu-apps
+    internal: true

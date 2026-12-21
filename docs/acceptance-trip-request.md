@@ -1,6 +1,6 @@
 # 出差申请单端到端验收用例清单（W2 草案）
 
-> 状态：**W2 已审（PM 2026-12-21 按映射表复核无异议）· v0.3**，作为 **W3 / W4 门禁依据**（对应 PRD §8.1 门禁与开发详细文档 §9.9 / §9.10）。Q-01 / Q-02 / Q-03（L-02 审批授权，方案 B）口径已裁定（见 §17）。
+> 状态：**W2 已审（PM 2026-12-21 按映射表复核无异议）· v0.4**，作为 **W3 / W4 门禁依据**（对应 PRD §8.1 门禁与开发详细文档 §9.9 / §9.10）。Q-01 / Q-02 / Q-03（L-02 审批授权，方案 B）口径已裁定（见 §17）。v0.4 同步 templateVersion 口径。
 > 依据：`docs/prd.md` v1.3 §5.3 / §5.4 / §1 端规划 / §9.4；`docs/development.md` §9.2–§9.10；契约 C1–C8（`docs/architecture/contracts/`）。口径冲突时以契约为准，发现的冲突列在 §17。
 > 出差申请单是 P1 验收整体平台的**示例 / 测试夹具**；本清单验收的是平台本体（生成、护栏、沙箱、部署、能力注册、门户、权限、审计）。
 
@@ -87,7 +87,7 @@
 | GEN-01 | P0 | F20 零 LLM 产出 CodeVersion | 断网 / 关闭 LLM 后调 F20（对已确认出差 ModuleSpec） | 确定性产出 CodeVersion：`xingyu.app.json`、`capability-manifest.json`、`migrations/0001_init.sql`、`src/modules/...`、`web/src/pages/*`、`tests/critical/*`；不调用 LLM | PRD §5.3 代码生成、dev §6 |
 | GEN-02 | P0 | artifact-validator 拦截越界 | 构造含：依赖不在模板锁定集、`scripts`/`preinstall`、`eval`、`new Function`、`child_process`、路径 `..`、绝对路径、单文件 >512KB、总 >5MB、>200 文件、权限码 ∉ 规约 | 422 `artifact_out_of_scope` + 审计；空文件 / 非 UTF-8 拒；合法产物通过；生成代码越界 0 | PRD §5.4-20、dev §6、C1 |
 | GEN-03 | P0 | 迁移只许加法 | 应用迁移含 `DROP` / `ALTER TYPE` / DML / `DO $$` / 外键 / 函数 / `CREATE EXTENSION` / 事务控制 | 部署前拒绝并提示；仅允许 DDL 白名单；合法加法迁移写 `app_schema_migrations` | PRD §5.4-27、dev §5.2 / §5.3 |
-| GEN-04 | P0 | templateVersion 绑定 | 核对生成的 CodeVersion / TestRun / Deployment 的 `templateVersion` | 等于 `0.1.0+sha256.a4d54d27d0f1`（固定 fixture，或当前实际模板版本）；与镜像 tag 不一致 → `template_version_mismatch` / 部署拒绝 | dev §6、§9.3、C5 |
+| GEN-04 | P0 | templateVersion 绑定 | 核对生成的 CodeVersion / TestRun / Deployment 的 `templateVersion` | 等于**当前实际模板版本**（由 `node scripts/template-version.mjs` 计算；2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`）；三处一致且与镜像 tag 一致；固定 2 文件 fixture 测试向量仍为 `0.1.0+sha256.a4d54d27d0f1`；不一致 → `template_version_mismatch` / 部署拒绝 | dev §6、§9.3、C5 |
 | GEN-05 | P1 | 手改 / 重生成可回退 | 单文件文本手改 → 保存；重新生成 → 新 CodeVersion | 每次生成新 CodeVersion（`source=edited` 或 `source=regenerated`、`parent` 指向旧版），旧版文件保留可追溯；新版本必须重新 G3 | PRD §5.3 退回、dev §11 |
 
 ## 7. F · 沙箱测试与报告
@@ -242,7 +242,7 @@
 | 3 | F20 对出差规约产出 CodeVersion | GEN-01、GEN-04、E2E-02 前半 | 产物 + 单测报告 |
 | 4 | 该 CodeVersion 经 deploy-runner build→migrate→start→health→切流→能力注册，门户别名 navigate 到 `trip.request.list` | E2E-02、DEP-01、DEP-02、PORTAL-01、PORTAL-03 | 部署日志 + 门户截图 + 审计 |
 | 5 | 回滚演练 1 次（旧版继续服务） | DEP-05、DEP-04 | 演练记录 |
-| 6 | 沙箱空跑 / 镜像离线构建通过 | SBX-06、SBX-07、GEN-04（fixture `0.1.0+sha256.a4d54d27d0f1`） | 空跑报告 + `--network none` 构建日志 |
+| 6 | 沙箱空跑 / 镜像离线构建通过 | SBX-06、SBX-07、GEN-04（当前实际模板版本，或固定 fixture `0.1.0+sha256.a4d54d27d0f1`） | 空跑报告 + `--network none` 构建日志 |
 
 ### W4 末门禁（6 条）
 
@@ -271,3 +271,4 @@
 | 2026-12-21 | W2 草案 v0.1 | 首版验收用例清单（E2E/SEED/TRIP/DEV/GEN/SBX/DEP/PORTAL/GW/UI/NFR 共 70 条新增 + 31 条引用），映射 E1–E21 与 PRD §5.4 27 条；待 PM 审 |
 | 2026-12-21 | v0.2（PM 已审） | PM 复核无异议；Q-01 / Q-02 已裁定并写入 UI-03 与 §17 |
 | 2026-12-21 | v0.3 | L-02 已裁定（PM 2026-12-21，方案 B）→ 新增 TRIP-07 审批授权规则（含 e2e 夹具 `approver2`）；TRIP-03 / TRIP-06 同步；新增 1 条，合计 70 → 71；§17 增 Q-03 |
+| 2026-12-21 | v0.4 | templateVersion 口径：GEN-04 与 W3-6 门禁证据改为「当前实际模板版本（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`），或固定 fixture `0.1.0+sha256.a4d54d27d0f1`」 |

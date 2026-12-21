@@ -10,11 +10,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
-import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { LightMyRequestResponse } from 'fastify';
 import { Pool } from 'pg';
 import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/bootstrap';
+import { configureApp, createFastifyAdapter } from '../src/bootstrap';
 import { DEFAULT_DEMO_PASSWORD, seedDatabase } from '../prisma/seed';
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
@@ -128,7 +128,7 @@ describePg('W2 核心 API（auth / dev sessions / files，真实 Postgres）', (
     delete process.env.FILE_MIME_ALLOWLIST;
     delete process.env.TENANT_FILE_QUOTA_MB;
 
-    app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
+    app = await NestFactory.create<NestFastifyApplication>(AppModule, createFastifyAdapter(), {
       logger: false,
     });
     configureApp(app);
@@ -395,6 +395,11 @@ describePg('W2 核心 API（auth / dev sessions / files，真实 Postgres）', (
     expect(fileA1).toMatchObject({ version: 1, name: '设计图.png', mime: 'image/png', size: png1.length, status: 'active' });
     expect(fileA1.downloadUrl).toBe(`/api/v1/files/${fileA1.id}/download`);
     await access(path.join(fileDir, tenantId, fileA1.rootId, '1'));
+    const storedKey1 = await querySystem<{ storage_key: string }>(
+      'SELECT storage_key FROM file_objects WHERE id = $1',
+      [fileA1.id],
+    );
+    expect(storedKey1[0]?.storage_key).toBe(`${fileA1.rootId}/1`);
 
     // 列表 + 下载
     const list1 = await fastify.inject({
@@ -443,6 +448,24 @@ describePg('W2 核心 API（auth / dev sessions / files，真实 Postgres）', (
     expect(tooBig.statusCode).toBe(413);
     expect(tooBig.json()).toMatchObject({ code: 'file_too_large', status: 413 });
 
+    // 超过 multipart parser bodyLimit（FILE_MAX + 1MB）由 Fastify 抛 413 → filter 映射 file_too_large。
+    const wayTooBig = await upload(
+      { refType: 'dev_session', refId: fileSessionId },
+      { filename: 'huge.png', mime: 'image/png', data: Buffer.alloc(2 * 1024 * 1024 + 1024, 1) },
+    );
+    expect(wayTooBig.statusCode).toBe(413);
+    expect(wayTooBig.json()).toMatchObject({ code: 'file_too_large', status: 413 });
+
+    // 全局 JSON bodyLimit 为 20MB（非 Fastify 默认 1MiB）：2MB JSON 可解析并进入业务校验，而不是 413。
+    const largeJson = await fastify.inject({
+      method: 'POST',
+      url: '/api/v1/files',
+      headers: { cookie: admin.cookie, 'x-csrf-token': admin.csrf, 'content-type': 'application/json' },
+      payload: JSON.stringify({ name: 'x'.repeat(2 * 1024 * 1024) }),
+    });
+    expect(largeJson.statusCode).toBe(422);
+    expect(largeJson.json()).toMatchObject({ code: 'validation_failed' });
+
     // 第二个 root（达到 ATTACHMENT_MAX_COUNT_PER_REF=2）
     const pngB = Buffer.from([0x89, 0x50, 0x4e, 0x47, 9, 8, 7]);
     const upB = await upload(
@@ -468,6 +491,11 @@ describePg('W2 核心 API（auth / dev sessions / files，真实 Postgres）', (
     expect(up2.statusCode).toBe(201);
     const fileA2 = up2.json() as { id: string; rootId: string; version: number; parentFileId: string };
     expect(fileA2).toMatchObject({ rootId: fileA1.rootId, version: 2, parentFileId: fileA1.id });
+    const storedKey2 = await querySystem<{ storage_key: string }>(
+      'SELECT storage_key FROM file_objects WHERE id = $1',
+      [fileA2.id],
+    );
+    expect(storedKey2[0]?.storage_key).toBe(`${fileA1.rootId}/2`);
 
     const dl2 = await fastify.inject({
       method: 'GET',
@@ -509,9 +537,9 @@ describePg('W2 核心 API（auth / dev sessions / files，真实 Postgres）', (
       url: `/api/v1/files/${fileA2.id}/download`,
       headers: { cookie: admin.cookie },
     });
-    expect(dlArchived.statusCode).toBe(410);
+    expect(dlArchived.statusCode).toBe(404);
     expect(dlArchived.headers['content-type']).toContain('application/problem+json');
-    expect(dlArchived.json()).toMatchObject({ status: 410, code: 'not_found' });
+    expect(dlArchived.json()).toMatchObject({ status: 404, code: 'not_found' });
 
     const listActive = await fastify.inject({
       method: 'GET',
@@ -596,6 +624,28 @@ describePg('W2 核心 API（auth / dev sessions / files，真实 Postgres）', (
     ]) {
       expect(types.has(expected)).toBe(true);
     }
+
+    // 并发同一 rootId 上传新版本：租户级 advisory xact lock 串行化版本号，不出现 23505→500。
+    const fresh = await upload(
+      { refType: 'dev_session', refId: fileSessionId },
+      { filename: 'fresh.png', mime: 'image/png', data: png2 },
+    );
+    expect(fresh.statusCode).toBe(201);
+    const freshId = (fresh.json() as { rootId: string; version: number });
+    expect(freshId.version).toBe(1);
+    const concurrent = await Promise.all([
+      upload(
+        { refType: 'dev_session', refId: fileSessionId, rootId: freshId.rootId },
+        { filename: 'c1.png', mime: 'image/png', data: png2 },
+      ),
+      upload(
+        { refType: 'dev_session', refId: fileSessionId, rootId: freshId.rootId },
+        { filename: 'c2.png', mime: 'image/png', data: png2 },
+      ),
+    ]);
+    expect(concurrent.map((r) => r.statusCode).sort()).toEqual([201, 201]);
+    const versions = concurrent.map((r) => (r.json() as { version: number }).version).sort();
+    expect(versions).toEqual([2, 3]);
   });
 });
 

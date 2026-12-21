@@ -1,7 +1,7 @@
 # C3 · 权限码与角色种子（W1-03）
 
 - owner：曹操（小乔、大乔、后羿 review；W1-10 签字）
-- 状态：W1 草稿（待周五 W1-10 冻结）
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**
 - 落点：`docs/architecture/contracts/permissions-roles.md`；种子：`prisma/seed.ts`
 - 本文为 C3 拆分文件之一（原 C3 一体稿）：§1 ModuleSpec、§4 content_hash 规则与测试向量、§5 哈希绑定与冻结语义在 [module-spec.md](module-spec.md)；§2 DesignPlan 在 [design-plan.md](design-plan.md)；§3 权限码与角色种子在 [permissions-roles.md](permissions-roles.md)。章节号沿用原 C3，跨文档引用（C3 §x）不变。
 - 线框 DSL 单独见 [wireframe-dsl.md](wireframe-dsl.md)

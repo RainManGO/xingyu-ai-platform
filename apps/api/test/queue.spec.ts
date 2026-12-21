@@ -12,7 +12,8 @@ import {
   testRunPayloadSchema,
 } from '../src/queue/queues';
 import { sendQueueJob } from '../src/queue/boss';
-import { OUTBOX_SOURCES, dispatchOutbox } from '../src/queue/outbox-dispatcher';
+import { OUTBOX_SOURCES, dispatchOutbox, startOutboxDispatcher } from '../src/queue/outbox-dispatcher';
+import { handlePlanGenerateMessage, resolveWorkerConfig } from '../src/worker';
 
 const uuid = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -102,5 +103,148 @@ describe('outbox-dispatcher（mock pg / boss）', () => {
     send.mockResolvedValue(null);
     const second = await dispatchOutbox(pool, { send } as unknown as PgBoss, { sources: [source] });
     expect(second).toMatchObject({ scanned: 1, dispatched: 0, deduped: 1, failed: 0 });
+  });
+});
+
+describe('worker 入口配置与方案消费占位（F-01）', () => {
+  it('resolveWorkerConfig：缺 DATABASE_URL fail closed；默认 5s 开启；env 可调间隔/关闭', () => {
+    expect(() => resolveWorkerConfig({})).toThrow(/DATABASE_URL/);
+    expect(resolveWorkerConfig({ DATABASE_URL: 'postgresql://u:p@127.0.0.1:5432/db' })).toEqual({
+      databaseUrl: 'postgresql://u:p@127.0.0.1:5432/db',
+      outboxIntervalMs: 5000,
+      outboxEnabled: true,
+    });
+    expect(
+      resolveWorkerConfig({
+        DATABASE_URL: 'postgresql://u:p@127.0.0.1:5432/db',
+        WORKER_OUTBOX_INTERVAL_MS: '1500',
+        WORKER_OUTBOX_DISABLED: '1',
+      }),
+    ).toMatchObject({ outboxIntervalMs: 1500, outboxEnabled: false });
+    expect(() =>
+      resolveWorkerConfig({ DATABASE_URL: 'postgresql://u:p@127.0.0.1:5432/db', WORKER_OUTBOX_INTERVAL_MS: '-1' }),
+    ).toThrow(/WORKER_OUTBOX_INTERVAL_MS/);
+    expect(() =>
+      resolveWorkerConfig({ DATABASE_URL: 'postgresql://u:p@127.0.0.1:5432/db', WORKER_OUTBOX_INTERVAL_MS: 'abc' }),
+    ).toThrow(/WORKER_OUTBOX_INTERVAL_MS/);
+  });
+
+  it('handlePlanGenerateMessage：Zod 校验后执行 stub，不改状态不写产物', async () => {
+    const execute = vi.fn(async () => undefined);
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    await expect(handlePlanGenerateMessage({ tenantId: uuid(1) }, { execute, logger })).rejects.toThrow();
+    expect(execute).not.toHaveBeenCalled();
+    const payload = { tenantId: uuid(1), sessionId: uuid(2), specId: uuid(3), planId: uuid(4) };
+    await handlePlanGenerateMessage(payload, { execute, logger });
+    expect(execute).toHaveBeenCalledWith(payload, logger);
+  });
+});
+
+describe('outbox-dispatcher 边界与定时器（Q-07 / Q-08）', () => {
+  it('Q-07 单行入队失败不阻断其余行和其他 source；onError 收到 {source,row} 且异常不外抛', async () => {
+    const planRows = [
+      { planId: uuid(11), tenantId: uuid(1), sessionId: uuid(2), specId: uuid(3) },
+      { planId: uuid(12), tenantId: uuid(1), sessionId: uuid(2), specId: uuid(3) },
+    ];
+    const testRow = { testRunId: uuid(21), tenantId: uuid(1) };
+    const query = vi.fn(async (sql: string) => {
+      if (sql.includes('pg_try_advisory_lock')) return { rows: [{ locked: true }] };
+      if (sql.includes('FROM design_plans')) return { rows: planRows };
+      if (sql.includes('FROM test_runs')) return { rows: [testRow] };
+      return { rows: [] };
+    });
+    const client = { query, release: vi.fn() } as unknown as PoolClient;
+    const pool = { connect: vi.fn(async () => client) } as unknown as Pool;
+    const boom = new Error('send failed');
+    const send = vi.fn(async (_name: string, payload: { planId?: string }) => {
+      if (payload.planId === uuid(12)) throw boom;
+      return 'job-id';
+    });
+    const onError = vi.fn();
+    const sources = [
+      OUTBOX_SOURCES.find((s) => s.name === 'design_plans')!,
+      OUTBOX_SOURCES.find((s) => s.name === 'test_runs')!,
+    ];
+
+    const result = await dispatchOutbox(pool, { send } as unknown as PgBoss, { sources, onError });
+    expect(result).toEqual({ skippedLock: false, scanned: 3, dispatched: 2, deduped: 0, failed: 1 });
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(boom, { source: 'design_plans', row: planRows[1] });
+  });
+
+  it('Q-08 startOutboxDispatcher：首次立即 tick、按间隔触发、stop 后不再触发', async () => {
+    vi.useFakeTimers();
+    try {
+      const query = vi.fn(async (sql: string) =>
+        sql.includes('pg_try_advisory_lock') ? { rows: [{ locked: true }] } : { rows: [] },
+      );
+      const client = { query, release: vi.fn() } as unknown as PoolClient;
+      const pool = { connect: vi.fn(async () => client) } as unknown as Pool;
+      const boss = { send: vi.fn() } as unknown as PgBoss;
+      const dispatcher = startOutboxDispatcher(pool, boss, { intervalMs: 1000, sources: [] });
+
+      expect(pool.connect).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(query).toHaveBeenCalledWith('SELECT pg_try_advisory_lock(hashtext($1)) AS locked', [
+        'xingyu:outbox-dispatcher',
+      ]);
+      expect(client.release).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(pool.connect).toHaveBeenCalledTimes(2);
+
+      dispatcher.stop();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(pool.connect).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Q-08 startOutboxDispatcher：上一轮未完成时不重入，完成后下一周期恢复', async () => {
+    vi.useFakeTimers();
+    try {
+      let releaseFirst!: () => void;
+      let firstStarted!: () => void;
+      const started = new Promise<void>((resolve) => {
+        firstStarted = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        releaseFirst = resolve;
+      });
+      let designQueries = 0;
+      const query = vi.fn(async (sql: string) => {
+        if (sql.includes('pg_try_advisory_lock')) return { rows: [{ locked: true }] };
+        if (sql.includes('FROM design_plans')) {
+          designQueries += 1;
+          if (designQueries === 1) {
+            firstStarted();
+            await gate;
+          }
+          return { rows: [] };
+        }
+        return { rows: [] };
+      });
+      const client = { query, release: vi.fn() } as unknown as PoolClient;
+      const pool = { connect: vi.fn(async () => client) } as unknown as Pool;
+      const boss = { send: vi.fn() } as unknown as PgBoss;
+      const planSource = OUTBOX_SOURCES.find((s) => s.name === 'design_plans')!;
+      const dispatcher = startOutboxDispatcher(pool, boss, { intervalMs: 1000, sources: [planSource] });
+
+      await started;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(pool.connect).toHaveBeenCalledTimes(1);
+      expect(designQueries).toBe(1);
+
+      releaseFirst();
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(pool.connect).toHaveBeenCalledTimes(2);
+      expect(designQueries).toBe(2);
+      dispatcher.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

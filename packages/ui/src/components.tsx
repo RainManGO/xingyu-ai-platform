@@ -121,9 +121,30 @@ export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivEl
   return <div className={cn('animate-pulse rounded-md bg-muted', className)} aria-hidden="true" {...props} />;
 }
 
+/** A1 星群线稿：单色 currentColor、无动画、纯装饰（状态含义由文本承担）。 */
+function A1Star({ size, className }: { size: number; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      style={{ width: size, height: size }}
+      className={cn('shrink-0', className)}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <g fill="none" stroke="currentColor" strokeWidth="2">
+        <ellipse cx="32" cy="32" rx="24" ry="9" transform="rotate(-24 32 32)" opacity=".5" />
+        <path d="M24 23 L27 32 L36 36 L27 40 L24 49 L21 40 L12 36 L21 32 Z" fill="currentColor" stroke="none" />
+        <circle cx="49" cy="18" r="2" fill="currentColor" stroke="none" />
+        <circle cx="52" cy="43" r="1.5" fill="currentColor" stroke="none" />
+      </g>
+    </svg>
+  );
+}
+
 export interface TableColumn<T> {
   key: string;
   header: string;
+  align?: 'left' | 'right';
   render?: (row: T) => React.ReactNode;
 }
 
@@ -148,7 +169,7 @@ export function Table<T>({
         <thead className="bg-muted/50 text-muted-foreground">
           <tr>
             {columns.map((col) => (
-              <th key={col.key} scope="col" className="px-3 py-2 font-medium">
+              <th key={col.key} scope="col" className={cn('px-3 py-2 font-medium', col.align === 'right' && 'text-right')}>
                 {col.header}
               </th>
             ))}
@@ -159,7 +180,7 @@ export function Table<T>({
             Array.from({ length: loadingRows }, (_, i) => (
               <tr key={`skeleton-${i}`} className="border-t">
                 {columns.map((col) => (
-                  <td key={col.key} className="px-3 py-2">
+                  <td key={col.key} className={cn('px-3 py-2', col.align === 'right' && 'text-right')}>
                     <Skeleton className="h-4 w-3/4" />
                   </td>
                 ))}
@@ -175,7 +196,7 @@ export function Table<T>({
             rows.map((row, i) => (
               <tr key={i} className="border-t">
                 {columns.map((col) => (
-                  <td key={col.key} className="px-3 py-2">
+                  <td key={col.key} className={cn('px-3 py-2', col.align === 'right' && 'text-right')}>
                     {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? '—')}
                   </td>
                 ))}
@@ -188,9 +209,11 @@ export function Table<T>({
   );
 }
 
-export function EmptyState({ title, description }: { title: string; description?: string }) {
+/** 首次空态 48px 星群；筛选无结果传 compact 用 32px。 */
+export function EmptyState({ title, description, compact = false }: { title: string; description?: string; compact?: boolean }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed py-12 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-12 text-center">
+      <A1Star size={compact ? 32 : 48} className="text-muted-foreground" />
       <p className="text-sm font-medium">{title}</p>
       {description && <p className="text-sm text-muted-foreground">{description}</p>}
     </div>
@@ -212,9 +235,12 @@ export function NoAccess({
 }) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-      <div>
-        <h1 className="text-xl font-semibold">{title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      <div className="flex flex-col items-center gap-2">
+        <A1Star size={64} className="text-muted-foreground" />
+        <div>
+          <h1 className="text-xl font-semibold">{title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        </div>
       </div>
       {backHref && (
         <Button variant="outline" onClick={() => location.assign(backHref)}>

@@ -59,16 +59,47 @@ export async function sendQueueJob<P>(
   });
 }
 
+/** 消费前 Zod parse 失败回调（用于写审计 dev.step.failed；错误仍抛出使 job 失败不重试）。 */
+export interface WorkQueueHooks {
+  onInvalidPayload?: (ctx: {
+    queue: string;
+    jobId: string;
+    raw: unknown;
+    error: unknown;
+  }) => Promise<void> | void;
+}
+
 /** 注册消费者：消费前再次 Zod parse；不合法直接抛错 → job 失败（retryLimit=0 不重试）。 */
 export async function workQueue<P>(
   boss: PgBoss,
   def: QueueDefinition<P>,
   handler: (payload: P, jobId: string) => Promise<void>,
   options: WorkOptions = {},
+  hooks: WorkQueueHooks = {},
 ): Promise<string> {
   return boss.work<P>(def.name, options, async (jobs) => {
     for (const job of jobs) {
-      const parsed = def.payloadSchema.parse(job.data);
+      let parsed: P;
+      try {
+        parsed = def.payloadSchema.parse(job.data);
+      } catch (err) {
+        if (hooks.onInvalidPayload) {
+          try {
+            await hooks.onInvalidPayload({ queue: def.name, jobId: job.id, raw: job.data, error: err });
+          } catch (hookErr) {
+            console.error(
+              JSON.stringify({
+                level: 'error',
+                msg: '[queue] onInvalidPayload hook failed',
+                queue: def.name,
+                jobId: job.id,
+                error: hookErr instanceof Error ? hookErr.message : String(hookErr),
+              }),
+            );
+          }
+        }
+        throw err;
+      }
       await handler(parsed, job.id);
     }
   });

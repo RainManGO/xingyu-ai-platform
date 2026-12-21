@@ -2,6 +2,7 @@
 // no stack traces and no internal/platform URLs are echoed back to the user.
 // Retry/submit actions are JS-free native GET forms targeting the local
 // `xingyu-local` scheme, which the main process serves and intercepts.
+// Kept Electron-free (.mjs) so node:test can import it directly.
 
 export const LOCAL_SCHEME = 'xingyu-local'
 
@@ -15,7 +16,7 @@ export const DEFAULT_URL = 'http://localhost:8080'
 // default-src per CSP, so JS-free forms are allowed to target the local scheme.
 const CSP = "default-src 'self'"
 
-const wrap = (body: string): string => `<!doctype html>
+const wrap = (body) => `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -44,7 +45,7 @@ const wrap = (body: string): string => `<!doctype html>
 const retryForm = `<form method="get" action="${LOCAL_ORIGIN}/retry"><button type="submit">重试</button></form>`
 const changeAddressForm = `<form method="get" action="${LOCAL_ORIGIN}/address"><button type="submit">修改地址</button></form>`
 
-function escapeAttr(value: string): string {
+export function escapeAttr(value) {
   return value
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
@@ -54,7 +55,7 @@ function escapeAttr(value: string): string {
 }
 
 /** Address page: a JS-free native GET form submits platformUrl to a local route. */
-export const addressPage = (current?: string, failed?: boolean): string =>
+export const addressPage = (current, failed) =>
   wrap(`<h1>设置平台地址</h1>
 <p>请输入星宇 AI 开发平台的地址（仅支持 http / https），保存后会自动连接。</p>
 ${failed ? '<p class="err">连接失败，请检查地址或网络后重试。</p>' : ''}
@@ -63,18 +64,18 @@ ${failed ? '<p class="err">连接失败，请检查地址或网络后重试。</
   <button type="submit">保存并连接</button>
 </form>`)
 
-export const errorPage = (): string =>
+export const errorPage = () =>
   wrap(`<h1>无法连接平台</h1>
 <p>暂时无法连接到星宇 AI 开发平台，请检查网络或平台地址后重试。</p>
 ${retryForm}${changeAddressForm}`)
 
-export const certificateErrorPage = (): string =>
+export const certificateErrorPage = () =>
   wrap(`<h1>证书验证失败</h1>
 <p>平台的证书未通过验证。请将受信任的证书加入系统信任库后重试；本应用不提供忽略证书的选项。</p>
 ${retryForm}${changeAddressForm}`)
 
 /** Map a local pathname to its HTML (used by the protocol handler). */
-export function localPageHtml(pathname: string, value?: string, failed?: boolean): string {
+export function localPageHtml(pathname, value, failed) {
   if (pathname === '/address') return addressPage(value, failed)
   if (pathname === '/error') return errorPage()
   if (pathname === '/certificate-error') return certificateErrorPage()

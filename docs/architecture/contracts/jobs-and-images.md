@@ -1,7 +1,7 @@
 # C5 · 队列 payload、`report.json`、失败枚举、镜像与 templateVersion（W1-06）
 
 - owner：曹操 + 后羿（review：盾山；W1-10 签字）
-- 状态：W1 草稿（待周五 W1-10 冻结）
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**
 - 落点：`docs/architecture/contracts/jobs-and-images.md`；样例：`examples/report.json`
 
 ## 1. 队列（pg-boss）payload 定稿
@@ -91,7 +91,7 @@ passed = exitCode === 0
 
 - `templateVersion` 格式：`^\d+\.\d+\.\d+\+sha256\.[0-9a-f]{12}$`。
 - 计算（C3 §4.2 代码 hash 规则）：对 `templates/app-base/**` + `packages/app-sdk/**` 文件清单排序取 `code_hash` 前 12 hex；semver 取 `templates/app-base/package.json` 的 `version`（当前起点 `0.1.0`）。
-- 固定 fixture（C3 测试向量）：2 文件 + `0.1.0` → `0.1.0+sha256.a4d54d27d0f1`。
+- 固定 fixture（C3 测试向量）：2 文件 + `0.1.0` → `0.1.0+sha256.a4d54d27d0f1`。`examples/report.json` / `examples/xingyu.app.json` 的 `templateVersion` 即此 fixture 向量（说明见 [README.md](README.md) 约定 6）；仓库实际模板版本以 `node scripts/template-version.mjs` 为准（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`），运行时清单 / 报告须写实际模板版本（= `test_runs.template_version`），不得填 fixture 值。
 - 镜像 tag（本地/离线与 GHCR 一致）：
   - `ghcr.io/<org>/xingyu-app-builder:<templateVersion>`
   - `ghcr.io/<org>/xingyu-app-runtime:<templateVersion>`

@@ -1,6 +1,7 @@
 # W1-26 · §9.2 关键 API 8 条 + 3 护栏 —— 可执行 e2e 草稿（W2 e2e 用例）
 
-- 作者：盾山；日期 2026-12-21；状态：**草稿（API 就绪即可跑，未执行）**；落库：`docs/qa/w2-e2e-cases.md`
+- 作者：盾山；日期 2026-12-21；状态：**可执行脚本草稿已落库（K/G 路由未实装 → SKIP；platform 基线 P01–P05 已实跑 PASS，见 §可执行脚本）**；落库：`docs/qa/w2-e2e-cases.md`
+- 可执行脚本：`scripts/qa/e2e.sh`（一条命令：临时 PG15 → 迁移 → demo:reset → 起 API → 跑 e2e）+ `scripts/qa/e2e-critical-api.mjs`（K01–K08 + G01–G03 + P01–P05 平台基线；无 Docker，本机/CI 可跑）
 - 落点：本文件为设计/实现草稿；W1/W2 第一批均未落 `tests/e2e/`；API 就绪后由后羿/盾山迁入 `tests/e2e/critical-api.spec.ts` 并服从 `docs/acceptance-trip-request.md`（大乔清单）的 K/G 编号
 - 依据：development.md §9.2、C7 §2 错误码、C4 §4/§6 RLS、C8 version 乐观锁、PRD §5.3/§5.4
 - 技术选型：Vitest + Fastify `app.inject()`（api 内）或 HTTP client（跨进程）；Cookie `xingyu_session` + `X-CSRF-Token`；测试库 + `demo:reset` 前置
@@ -148,3 +149,15 @@ it('G03 G3 驳回版本进测试 → 409 guard_code_not_reviewed；旧报告部�
 ```
 
 > 未验证声明：以上全部为草稿，**尚未执行**（API 未就绪 / 本机无 PG & Docker）；断言的具体路径与响应字段需在 API 实现后逐条核对 C7 冻结版，不得把「写了用例」当「测试通过」。
+
+
+## 可执行脚本（2026-12-21 落库，未 commit 前交 PM 统一提交）
+
+- 文件：`scripts/qa/e2e.sh`（运行器，不依赖 Docker，用本机 PG15）与 `scripts/qa/e2e-critical-api.mjs`（用例实现，Node 22 原生 fetch）。
+- 本机/CI 运行：`bash scripts/qa/e2e.sh`（`--no-build` 跳过构建；需本机有 PG15 二进制，CI 可用 postgres 服务替代或起临时 PG）。
+- 也可对已运行环境单独跑：`E2E_API_BASE=http://127.0.0.1:3100 E2E_DEMO_PASSWORD=<demo 口令> node scripts/qa/e2e-critical-api.mjs`；`E2E_GATEWAY_BASE` 设置后启用 K01 的 HTML 302 重定向子项（需 Caddy/网关）。
+- 实跑结果（HEAD `99ad46a` 干净 worktree + 临时 PG15 + 本机 API，2026-12-21）：
+  - **PASS（5）**：P01 healthz、P02 readyz（DB）、P03 未登录 `/me` RFC7807 401 + requestId、P04 无效口令 401 + 空 body 422、P05 登录 Cookie 属性 / `/me` / CSRF 退出生效。
+  - **SKIP（11）**：K01–K03、K05–K08 `trip-request 应用路由未实装或未部署（POST /app/trip-request/api/trips → 404）`；K04 已由 `rls.integration.spec.ts` 覆盖；G01–G03 `OpenAPI 无 /api/v1/dev/sessions/{id}/code/generate`、`/api/v1/apps/{key}/deployments`、`/api/v1/dev/sessions/{id}/tests`（护栏路由未实装）。
+  - 退出码 0（无 FAIL）；**SKIP 不计通过**。脚本对每类用例带前置探测（应用路由 401/404、OpenAPI 路径存在性、夹具环境变量），API 实装后自动转真跑；K03/K06 另需第二部门审批人夹具（`E2E_APPROVERB_USERNAME/PASSWORD`，当前 seed 仅 1 个 approver）。
+- 说明：本文件原作中的断言细节为草稿，脚本内 `DEFAULT_CREATE_BODY` 字段（title/destination/startDate/endDate/amount）与具体错误码（`max_length`/`gte`/`invalid_type` 等）需在应用实现后逐条对照 C7 冻结版核对，不得把「脚本已写」当「测试通过」。

@@ -1,12 +1,14 @@
 # W1-26 · W1 验收报告（最终版 · 以 main + CI 为准）
 
-- 日期：2026-12-21；作者：盾山；状态：**最终版（交 PM）**；落库：`docs/qa/w1-26-acceptance-report.md`
-- 基准：PR #157（MERGED, head `8763a7a`）；PR #158（MERGED, main `ec7d34e9`，修复 quality job）；CI run **`50746564836`**（push main，全部成功）
-- 后续 main 前进：PR #159/#160/#161/#162/#163（文档与清理类改动）；W2 第一批 PR **#164**（OPEN，head `535fc7fd`）见 §4 第 5 条
-- 口径：skip / 未验证项如实列出，**不把 skip 当通过**；本机无 Docker daemon 与 PG，vitest/RLS/Compose 未实跑
+- 日期：2026-12-21；作者：盾山；状态：**最终版（交 PM，已按 W2 合入后事实更新）**；落库：`docs/qa/w1-26-acceptance-report.md`
+- 基准：PR #157（MERGED, head `8763a7a`）；PR #158（MERGED, main `ec7d34e9`，修复 quality job）；CI run **`50746564836`**（W1 push main，全部成功）
+- W2 合入后：PR #164 **已合并**（merge `bd4bc9d`，head `e00fbf88`），CI run **`50764753264`** 全绿；W1-14/17/18/19/20/22 及 RLS 真迁移/真跑全部落 main（见 §1 W2 段、§2、§4）
+- 口径：skip / 未验证项如实列出，**不把 skip 当通过**；W1 报告保留 W1 当时的 skip 记录（run 50746564836），W2 后以 run 50764753264 的真跑结果为准
 - 更正记录（2026-12-21，PM 裁定）：前一版写「CI env 未注入 TEST_DATABASE_URL」**已过时**。run `50742622795` 的 quality 日志显示 **TEST_DATABASE_URL 已注入**，vitest 真跑了 `rls.integration.spec.ts`，失败原因是 `relation "public.audit_events" does not exist`（Migrate 是占位、init-db 只建角色/扩展）。PR #158 后改为表不存在时显式 skip，已复核转绿（见 §1）。
 
 ## 1. CI 实测状态（gh 独立复核，2026-12-21）
+
+### 1.1 W1 基线（run `50746564836`，main `ec7d34e9`）
 
 `gh run view 50746564836`（repo `RainManGO/xingyu-ai-platform`）：
 
@@ -23,68 +25,89 @@
 - `apps/api test: test/rls.integration.spec.ts > [RLS] public.audit_events 不存在，跳过集成测试（W1 未落手写迁移；W2 落 C4 迁移后强制真跑）`
 - `apps/api test: ✓ test/rls.integration.spec.ts (3 tests | 3 skipped)`
 - `apps/api test: Test Files 2 passed (2)` / `Tests 3 passed | 3 skipped (6)`
-- **RLS 3/3 显式 skip，不是通过**。代码已预埋 `REQUIRE_RLS_TESTS=1` 强制开关（表不存在且置 1 → 抛错失败，拒绝 skip）；CI（main 版本）当前**未设**该 env（W2 接真迁移后由 CI 设为 1，见 §6）。
+- **W1 当时 RLS 3/3 显式 skip，不是通过**（历史记录；W2 已真跑，见 1.2）。
 
-## 2. S0–S12 逐项结果
+### 1.2 W2 合入后（run `50764753264`，head `e00fbf88`，PR #164 合并 `bd4bc9d`）
+
+- 全部 check SUCCESS：DCO sign-off / gitleaks / License allowlist / desktop build check / **lint·typecheck·test·build（quality）**。
+- quality 日志汇总（`gh run view 50764753264 --log` 核对原文）：apps/api 8 files **47 passed**（含 rls 10 / api 5 / queue 5 / seed 4 集成）；desktop **10 pass / 0 skipped**（合并前 head 计数；`fc2065f` 后为 **28**：security 10 + pages 8 + state 10，本地实跑 28 pass / 0 skipped，见 §8）；app-sdk 2 files **21 passed**（headers.spec + context.integration 9）；generator-core 5 files **27 passed**；ui 2 files **49 passed**；web-dev 1 file **3 passed**；web-portal 2 files **9 passed**。**全量 0 skip**（`REQUIRE_RLS_TESTS/REQUIRE_QUEUE_TESTS/REQUIRE_APP_SDK_TESTS/REQUIRE_SEED_TESTS/REQUIRE_API_TESTS=1` 生效，skip 即失败）。
+- CI 步骤实测：`init-db.sql`（含 `GRANT CREATE ON DATABASE`、`ALTER SCHEMA public OWNER TO xingyu_migrator`、sdk RLS 角色）→ `prisma migrate deploy` ×2（幂等）→ Q14 fixture → 独立 `xingyu_seed_test` 库建库+迁移 → 全量 test → build。
+
+## 2. S0–S12 逐项结果（W2 合入后状态）
 
 | 步骤 | 项 | 结果 | 依据 / 缺口 |
 |---|---|---|---|
-| S0 | 主机与工具 | **未验证** | PM 报本机无 Docker daemon、无 PG、`/etc/hosts` 无 localhost；未做本地验收 |
-| S1 | workspace build | **本地 PASS / CI quality SUCCESS** | CI quality run 50746564836 转绿（RLS 显式 skip，见 §1） |
-| S2 | health / readyz | **SKIP（本机）** | 无 Docker，Compose 未起；CI 未覆盖运行期健康（只构建）。W2 已补 `api.integration.spec.ts` 的 healthz/readyz 断言（未提交、未在 CI 跑） |
-| S3 | OpenAPI | **未验证** | 源码 `apps/api/src` 仅 health/errors 骨架，未见 OpenAPI 生成配置落地断言 |
-| S4 | Prisma 迁移到 head | **W1 占位 → W2 已写迁移待 CI 实跑** | W1 仓库无 `prisma/migrations/`（RLS 表不存在的根因）。W2 手写迁移 `20261220000000_init` + `20261221000000_rls_indexes_grants` 已在本地工作树（后羿 2nd worker，**未提交、未入 PR #164**），待入 PR + CI 实跑 |
-| S5 | init-db 角色/扩展 | **部分存在，未实跑** | `docker/init-db.sql` 存在；W2 工作树补 `GRANT CREATE ON DATABASE` + `ALTER SCHEMA public OWNER TO xingyu_migrator`（未提交）；未连库实跑验证 |
-| S6 | RLS 集成测试 | **CI 显式 SKIP（3/3 skipped）→ W2 已扩 10 条待 CI 真跑** | run 50746564836：`public.audit_events` 不存在，3 条 it 全部 `ctx.skip()` 并打印原因。W2 工作树已扩为 10 条（覆盖 §3 九条缺口 + 部分唯一索引）并加 `REQUIRE_RLS_TESTS=1`（未提交、未在 CI 跑） |
-| S7 | pg-boss / 幂等 | **W2 已实现待 CI/环境实跑** | W1-14 顺延；W2 commit `8930f96` 已落 `apps/api/src/queue/{boss.ts,queues.ts,outbox-dispatcher.ts}` + `queue.integration.spec.ts` / `queue.spec.ts`；PR #164 CI 未绿（见 §4 第 5 条） |
-| S8 | 双前端骨架 / 路由 | **部分存在，未实跑** | `apps/web-dev`、`apps/web-portal`、`docker/Caddyfile` 存在；W2 工作树补 `/readyz`、`/app/*` 反代、CSP、SPA fallback（未提交）；`/`→302 `/login` 与登录落地未运行验证 |
-| S9 | 桌面占位 + CI job | **CI PASS（骨架）** | `apps/desktop/` 存在；CI `desktop build check` SUCCESS；W1 只做骨架不执行双平台打包（ADR-12 D-9）。W2 D-2 增量 `83d29bd`（10 个单测）见 §4 |
-| S10 | CI 门禁文件检查 | **草稿存在 / CI 质量门禁已绿** | `.github/workflows/ci.yml` 含 dco/secrets/licenses/quality/desktop-package；licenses/gitleaks/desktop/quality SUCCESS，DCO skipped（push 非 PR）；负向验收（GPL/假密钥/缺 DCO）未做 |
-| S11 | demo:reset | **W2 已实现待 CI/环境实跑** | W1-22 顺延；W2 commit `8930f96` 已落 `apps/api/prisma/seed.ts` + `apps/api/scripts/demo-reset.ts` + `seed.integration.spec.ts`。**注：`seed.integration.spec.ts` 仅在设 `SEED_TEST_DATABASE_URL` 时运行，CI 未注入 → 当前会整文件 skip**（见 `docs/qa/w2-test-plan.md` §10） |
-| S12 | 验收报告 | **本文件** | 模板镜像离线构建标「W2 待实测」 |
+| S0 | 主机与工具 | **本地 PASS（部分）** | 本地 Node 22 / pnpm / PG15 可用；Docker daemon 不可用 → Docker 段 SKIP（见 §4） |
+| S1 | workspace build | **CI PASS** | W1 run 50746564836 + W2 run 50764753264 quality 均 SUCCESS |
+| S2 | health / readyz | **CI 集成 PASS / Compose 运行期 SKIP** | `api.integration.spec.ts` 实测 healthz/readyz（CI 通过）；Compose 起平台未跑（Docker 不可用 + Dockerfile.api/compose 仍 W1 占位） |
+| S3 | OpenAPI | **未验证** | 未见 OpenAPI 生成/`gen:types` 无 diff 的 CI 步骤（仍为 W2/W3 缺口） |
+| S4 | Prisma 迁移到 head | **CI PASS（W2）** | 迁移 `20261220000000_init` + `20261221000000_rls_indexes_grants` + `20261221000100_pgboss_schema` 已合入 main；CI `prisma migrate deploy` ×2 通过；`rls.integration.spec.ts ①` 实测 29 表 + sessions + user_directory + 3 个部分唯一索引 |
+| S5 | init-db 角色/扩展 | **CI PASS（W2）** | `docker/init-db.sql` 已在 CI 实跑（角色/扩展/public owner/sdk 角色）；本地临时 PG15 实跑见 §8 |
+| S6 | RLS 集成测试 | **CI PASS（W2，真跑不再 skip）** | run 50764753264：`rls.integration.spec.ts (10 tests)` 全过；覆盖 §3 九条缺口 + `⑩` 部分唯一索引 + `⑪` pgboss schema（REQUIRE=1，0 skip） |
+| S7 | pg-boss / 幂等 | **CI PASS（W2）** | `queue.integration.spec.ts` 5 tests 通过（真实 PG，REQUIRE_QUEUE_TESTS=1）；pgboss schema 迁移 + GRANT 已落 |
+| S8 | 双前端骨架 / 路由 | **静态 PASS / 运行期 SKIP** | Caddyfile 含 `/api/*`、`/app/*`、`/healthz`、`/readyz`、`/dev/*`、`/portal/*`、`/`→302 `/login`、`/login*`、CSP 基线（脚本静态核对 PASS）；Caddy 运行期未跑（Docker 不可用） |
+| S9 | 桌面占位 + CI job | **CI PASS（构建/单测；打包 W3）** | desktop build check SUCCESS；security.test.mjs 10 pass 0 skipped；`fc2065f` 增地址/错误页状态机单测 28 条（含在 desktop 测试）；双平台打包按 ADR-12 D-9 属 W3，未跑 |
+| S10 | CI 门禁文件检查 | **CI 通过；负向验收未做** | ci.yml 含 DCO/gitleaks/License/quality/desktop-package（静态核对 PASS）；负向验收（GPL/假密钥/缺 DCO）未做 |
+| S11 | demo:reset | **CI PASS（W2）** | `seed.integration.spec.ts` 4 tests 在独立 `xingyu_seed_test` 库通过（REQUIRE_SEED_TESTS=1，不再 skip）；本地 CLI `demo:reset` 实跑见 §8 |
+| S12 | 验收报告 | **本文件 + `docs/qa/w2-acceptance-report.md`** | 模板镜像离线构建标「未跑（Docker 不可用）」，见 §4 |
 
-> W2 已实现待 CI/环境实跑项：**W1-14（队列/幂等）、W1-17（模板镜像）、W1-18（app-sdk）、W1-19（generator-core）、W1-20（templates）、W1-22（seed/demo:reset）**——代码在 `8930f96`，单测在 PR #164 CI 中部分跑过（app-sdk `headers.spec` 通过、`context.integration` 失败），整批未绿，见 §4 第 5 条。
+## 3. W1-13 九条 RLS 断言缺口清单（W2 已关闭）
 
-## 3. W1-13 九条 RLS 断言缺口清单（交后羿 W2 前半补）
+W1 现状（main `ec7d34e9`）：`apps/api/test/rls.integration.spec.ts` 只有 3 个 `it()`，在 CI 中 3/3 显式 skip。W2 已全部补齐并在 CI 真跑（run 50764753264，10 tests 全过）：
 
-W1 现状（main `ec7d34e9`）：`apps/api/test/rls.integration.spec.ts` 只有 3 个 `it()`（跨租户查询 0 行 / audit_events 无 UPDATE-DELETE / 应用 schema 隔离，且后者需 `TEST_APP_KEY` 否则 `return` 跳过），在 CI 中 3/3 显式 skip。以下九条断言为实现口径：
+| # | 断言 | W1 状态 | W2 状态（main `bd4bc9d`） |
+|---|---|---|---|
+| 1 | 空库 `prisma migrate deploy` 到 head 且重复执行幂等 | 未实现（无 `prisma/migrations/`） | ✅ `①` + beforeAll 连跑两次 deploy；CI 也连跑两次 |
+| 2 | 所有含 `tenant_id` 表 `pg_class.relrowsecurity` + `relforcerowsecurity` = true | 未实现 | ✅ `②`（24 张含 audit_events） |
+| 3 | `pg_roles.rolbypassrls`（`xingyu_app`）= false；表 owner = `xingyu_migrator` | 未实现 | ✅ `③` |
+| 4 | 租户 A 查租户 B 行 = 0 行 | 已有（依赖表存在，skip） | ✅ `④` 真跑 |
+| 5 | 跨租户 INSERT 被 WITH CHECK 拒 | 未实现 | ✅ `④` 后半 |
+| 6 | 无 `app.tenant_id` 时查询 = 0 行 | 未实现 | ✅ `⑥` |
+| 7 | `user_directory` 视图只返回本租户行 | 未实现 | ✅ `⑦` |
+| 8 | `xingyu_app` 对 `audit_events` UPDATE/DELETE 被拒 | 已有（依赖表存在，skip） | ✅ `⑧` |
+| 9 | 权限撤销后重放 = 403 / 0 行；Q14 跨应用 schema 访问被拒 | 部分（schema 隔离需 `TEST_APP_KEY` 且 `return` 跳过） | ✅ `⑨`（REQUIRE 下缺 env 抛错）+ `⑩` 部分唯一索引 + `⑪` pgboss schema |
 
-| # | 断言 | W1 状态 | W2 实现要点 | W2 工作树现状（未提交） |
-|---|---|---|---|---|
-| 1 | 空库 `prisma migrate deploy` 到 head 且重复执行幂等 | 未实现（无 `prisma/migrations/`） | 落 C4 手写迁移（建表 + RLS 策略 + GRANT），CI 接真迁移 | ✅ `①` + beforeAll 连跑两次 deploy |
-| 2 | 所有含 `tenant_id` 表 `pg_class.relrowsecurity` + `relforcerowsecurity` = true | 未实现 | 查询 `pg_class` 断言，无 false 行 | ✅ `②`（24 张） |
-| 3 | `pg_roles.rolbypassrls`（`xingyu_app`）= false；表 owner = `xingyu_migrator` | 未实现 | 查询 `pg_roles` / `pg_tables.tableowner` | ✅ `③` |
-| 4 | 租户 A 查租户 B 行 = 0 行 | 已有（依赖表存在，skip） | 保留；表建好后真跑 | ✅ `④` |
-| 5 | 跨租户 INSERT 被 WITH CHECK 拒 | 未实现 | `set_config('app.tenant_id', tenantA)` 后 INSERT tenantB 行，断言 rejects | ✅ `④` 后半 |
-| 6 | 无 `app.tenant_id` 时查询 = 0 行 | 未实现 | 不 set_config 查询，断言空 | ✅ `⑥` |
-| 7 | `user_directory` 视图只返回本租户行 | 未实现 | 视图 + 租户过滤 + security_barrier（C4 §5） | ✅ `⑦` |
-| 8 | `xingyu_app` 对 `audit_events` UPDATE/DELETE 被拒 | 已有（依赖表存在，skip） | 保留；表建好后真跑 | ✅ `⑧` |
-| 9 | 权限撤销后重放 = 403 / 0 行；Q14 跨应用 schema 访问被拒 | 部分（schema 隔离需 `TEST_APP_KEY` 且 `return` 跳过） | 补权限撤销用例；`TEST_APP_KEY` 在 CI 注入 | ✅ `⑨`（需 `TEST_APP_KEY`/`TEST_APP_DATABASE_URL`，REQUIRE 下缺则抛错）+ `⑩` 部分唯一索引 |
-
-> W1 处理：表不存在时 spec 显式 `skip` 并打印「W1 迁移占位，RLS 断言顺延 W2」原因。W2 加 `REQUIRE_RLS_TESTS=1`（已预埋，CI 设 1 时任何 skip 即失败），防止 skip 被当成通过。W2 工作树改动**未提交、CI 未跑**，不判通过。
+> W1 处理（历史）：表不存在时 spec 显式 `skip` 并打印原因。W2 已把 `REQUIRE_RLS_TESTS=1` 写入 CI，skip 即失败；run 50764753264 中 10 条全过、0 skip。
 
 ## 4. 实测覆盖缺口（如实记录）
 
-1. **RLS 在 CI 中为显式 skip**：quality 已绿，但 `test/rls.integration.spec.ts` 3/3 skipped（`public.audit_events` 表未建）；W2 落真迁移 + CI 设 `REQUIRE_RLS_TESTS=1` 才算真覆盖。
-2. **Migrate 是占位（W1）**：main 无 `prisma/migrations/`；W1-13「空库到 head 幂等」不能判通过（W2 迁移在工作树待入 PR）。
-3. **健康 / OpenAPI / 双前端路由未运行验证**：本机无 Docker；CI 只做静态构建，不做运行期 HTTP 断言。
-4. **§9.2 关键 API 8 条 + 3 护栏**：已写成可执行 e2e 草稿（`docs/qa/w2-e2e-cases.md`），但 API 未就绪、本机无 PG，**未执行**；写了用例 ≠ 测试通过。
-5. **W2 第一批 PR #164 CI 失败（2026-12-21 复核）**：PR #164（OPEN，head `535fc7fd`）run `50759957381` quality **FAILURE**；失败点 `packages/app-sdk/test/context.integration.spec.ts`：`permission denied for schema public`（ensureTable 建 `public.audit_events`），afterAll 再报 `table "audit_events" does not exist`。根因：PR #164 分支的 `docker/init-db.sql` 没有把 `public` schema owner 给 `xingyu_migrator`（PG15+ PUBLIC 无 CREATE）——修复在工作树未提交（后羿 2nd worker 的 `init-db.sql` 改动 + 迁移）；合入前 W2 不能判绿。其余 check（DCO/gitleaks/License/desktop）SUCCESS。
+1. **RLS 在 W1 CI 中为显式 skip**（历史，已在 W2 关闭）：W1 run 50746564836 `test/rls.integration.spec.ts` 3/3 skipped；W2 run 50764753264 已 10/10 真跑通过。
+2. **Migrate 占位（W1）已关闭**：main 已有 3 个迁移（init / rls_indexes_grants / pgboss_schema），CI `prisma migrate deploy` ×2 通过；`rls.integration.spec.ts ①` 断言到 head 且幂等。
+3. **Compose 起平台 / Caddy 运行期 / 模板镜像离线构建未跑**：本机 Docker daemon 不可用（`docker info` 失败）；且当前 main 的 `docker/Dockerfile.api` CMD 仍为 W1 占位（`console.log('xingyu api placeholder...')`）、compose `migrate` 仍为 `echo` 占位 → 即使有 Docker 也不能完成「起平台」运行期验收（W2 缺 Dockerfile.api/compose 实装，记 W2 后续/W3 缺口）。Caddyfile 已做静态核对 PASS，但 `/`→302 `/login`、`/readyz`、`/app/*` 反代、CSP 运行期未验证。
+4. **§9.2 关键 API 8 条 + 3 护栏 e2e 未执行**：`docs/qa/w2-e2e-cases.md` 仍是草稿；API 虽有 auth/dev-sessions/files 集成测试（CI 通过），但 K01–K08 是面向 `trip-request` 应用的端到端用例，需应用生成+部署+网关全链路，本轮未跑。
+5. **桌面双平台打包（dmg/zip/nsis）未跑**：ADR-12 D-9 / W3 范围；W2 只做 typecheck/build/图标检查 + 纯函数与状态机单测。
+6. **W2 第一批 PR #164 首轮 CI 失败已修复**（历史）：run `50759957381`（head `535fc7fd`）quality FAILURE，`app-sdk context.integration.spec.ts` `permission denied for schema public`（当时 init-db.sql 未给 public schema owner）；`e00fbf88` 修复后 run 50764753264 全绿。
+7. **模板 critical/business 用例为静态契约断言**（非 HTTP 端到端）：`tests/critical/api-guard.test.ts` 验 `verifyGatewayHeaders` + 守卫源码/manifest/迁移文本；`templates/app-base/package.json` 未声明 `@xingyu/app-sdk`/vitest 依赖，sandbox-test 镜像需正确挂载 node_modules（见 `docs/qa/w2-test-plan.md` §10.3）。
+8. **负向门禁未做**：gitleaks/License/DCO 只验证了正向通过，未做注入 GPL 依赖/假密钥/缺 Signed-off-by 的负向验收。
 
 ## 5. 结论
 
-W1 首批（PR #157）与 CI 修复（PR #158，main `ec7d34e9`）的**静态质量门禁**（DCO/gitleaks/license/desktop 骨架/quality lint+typecheck+test+build）已全部通过（run 50746564836，gh 复核）；**RLS 集成测试在 CI 中为显式 skip（3/3 skipped，表未建，日志打印原因）**，`REQUIRE_RLS_TESTS=1` 开关已预埋待 W2 启用。**运行期验收（health/OpenAPI/RLS/迁移/双前端路由/关键 API）本轮没有一项可判 PASS**——不是失败就是 skip。W1-26 只出「清单 + 脚本骨架 + e2e 草稿 + 本报告」，**不出「W1 验收通过」的运行期结论**。W2 第一批（PR #164）实现已落，CI 未绿，待修复后按 `docs/qa/w2-test-plan.md` 实跑。
+- **W1 基线（run 50746564836）**：静态质量门禁（DCO/gitleaks/license/desktop 骨架/quality）全过；当时 RLS 集成测试为显式 skip（3/3，表未建），**不出「W1 运行期验收通过」**。
+- **W2 合入后（run 50764753264，main `bd4bc9d`）**：C4 迁移 + RLS 10 条、queue 幂等 5 条、seed/demo:reset 4 条、auth/dev-sessions/files api 5 条、app-sdk context 9 条 + headers 12 条、generator-core 27 条、ui 49 条、前端 12 条、desktop 28 条（`fc2065f` 后；CI 合并前 10）**全部实跑通过、0 skip**；静态门禁全绿。**可判「W2 第一批 + 第二批测试门禁通过（CI 真跑）」**。
+- **仍不能判通过**：Compose/Caddy 运行期（Docker 不可用 + Dockerfile.api/compose 占位）、模板镜像离线构建（Docker 不可用）、桌面打包（W3）、K01–K08 端到端 e2e（未执行）、OpenAPI（未实现）。详见 `docs/qa/w2-acceptance-report.md`。
 
 ## 6. 下一步
 
-- W2 前半：落 C4 手写迁移（建表 + RLS 策略 + GRANT）+ CI 接真迁移 + CI 设 `REQUIRE_RLS_TESTS=1`（skip 即失败）+ 补 §3 九条断言 —— 工作树已写，待入 PR 并修复 PR #164 的 `init-db.sql` / app-sdk 集成失败。
-- W2：契约单测迁移、`demo:reset` 验证（需把 `seed.integration` 接进 CI）、队列幂等测试、sandbox、网关签名向量、模板离线构建（见 `docs/qa/w2-test-plan.md`）。
-- 运行期验收（health/OpenAPI/双前端路由/关键 API）待 API 与 Compose 可用后执行 `docs/qa/w2-e2e-cases.md`。
-- 不 commit/push；阶段检查点回报 PM。
+- W2 后续 / W3：补 `docker/Dockerfile.api` 与 compose migrate 真实构建；在有 Docker 的环境跑 `scripts/qa/acceptance.sh` 的 Docker 段（compose 起平台 + Caddy 路由 + `scripts/verify-offline-build.sh` 离线构建）；补 OpenAPI 与 `gen:types` 无 diff 门禁；执行 `docs/qa/w2-e2e-cases.md` K01–K08 + G01–G03；补模板 critical 用例的真实 HTTP 断言与 sandbox node_modules 挂载验证。
+- 验收脚本：`scripts/qa/acceptance.sh`（一条命令，可重复执行，输出 PASS/FAIL/SKIP 汇总）；验收报告：`docs/qa/w2-acceptance-report.md`。
+- 不 commit/push；改动交 PM 统一提交 PR。
 
 ## 7. 纳入的材料（2026-12-21 PM 转来，已纳入 W1/W2 计划）
 
 - **曹操《W2 架构澄清》**（`chat-scratch/e08d693da710036d21cf3b4f23395d5f/w2-arch-clarifications.md`）：§1 outbox/队列写入顺序与幂等、§2 sandbox-runner 一次 TestRun 步骤与不注入清单、§3 模板镜像/templateVersion 与 `--network none`、§4 网关签名头与 C7 §3 写接口路径、§5 PageRenderer 两处偏差。已逐节映射为 W2 测试项，见 `docs/qa/w2-test-plan.md` §4–§7；冲突以契约为准（澄清文件 §0 规则）。
-- **大乔《出差申请单端到端验收用例清单》v0.2**（`docs/acceptance-trip-request.md`，70 新 + 31 引用，映射 E1–E21 / PRD §5.4-27 / W3/W4 门禁）：作为 W3/W4 门禁**唯一用例集**；`docs/qa/w2-e2e-cases.md`（K01–K08 + G01–G03）是其 K/G 编号的可执行草稿。Q-01（仅 dev.* 访问 `/portal/*` → NoAccess）、Q-02（K03 用现有 admin 覆盖，不新增 demo 账号）按裁定执行。
+- **大乔《出差申请单端到端验收用例清单》v0.4**（`docs/acceptance-trip-request.md`，70 新 + 31 引用，映射 E1–E21 / PRD §5.4-27 / W3/W4 门禁）：作为 W3/W4 门禁**唯一用例集**；`docs/qa/w2-e2e-cases.md`（K01–K08 + G01–G03）是其 K/G 编号的可执行草稿。Q-01（仅 dev.* 访问 `/portal/*` → NoAccess）、Q-02（K03 用现有 admin 覆盖，不新增 demo 账号）按裁定执行。
 - **`docs/copy-guide.md`**（22 错误码文案 + 字段级文案）：UI 层错误/文案断言直接取该文件 §2/§3，不自行编造（见 `docs/qa/w2-test-plan.md` §7）。
-- W1-26 的 §0–§5 结论不变，仍不出「W1 验收通过」。
+
+## 8. 本地临时 PG15 实跑（2026-12-21，对应 S5/S11 及验收脚本）
+
+- 环境：Node v22.16.0 / pnpm 10.13.1 / 本地临时 PostgreSQL 15.12（独立 data dir，端口 55432，执行后已停止并清理）；Docker daemon 不可用。
+- 执行位置：HEAD `7ce2229` 的干净 worktree（主工作树含其他 worker 未提交改动，未触碰），命令 `bash scripts/qa/acceptance.sh`（Issue #152 交付物，可重复执行，逐步 PASS/FAIL/SKIP 汇总 + exit code）。
+- 结果：**exit 0，无 FAIL**；执行项全 PASS，未跑项 SKIP 并带原因。
+- 关键证据：
+  - S5：`docker/init-db.sql` 在本地 PG15 实跑（xingyu_migrator / xingyu_app / sdk 角色、扩展、public schema owner）→ PASS。
+  - S4：`prisma migrate deploy` ×2 → 3 个迁移应用，第二次 0 new（幂等）；Q14 夹具建 `app_trip_request` / `xingyu_app_trip_request` / `app_other` → PASS。
+  - S6/S7/S11：`REQUIRE_*=1` 下 `pnpm -r test` 全量 **0 skip**——api 47（rls 10、api 5、queue 5、seed 4、errors 8、seed.spec 5、queue.spec 5、auth-files 5）、desktop 28 pass/0 skipped、app-sdk 21、generator-core 27、ui 49、web-dev 3、web-portal 9。
+  - S11：独立 `xingyu_seed_test` 库迁移后 `demo:reset`（`DEMO_SEED=true`）返回 `{"ok":true,...}`；`DEMO_SEED=false` 非零退出拒绝 → PASS。
+  - 模板：`generator-core` 渲染 `module-spec-trip.json` 后 critical/business 6 passed（5 + 1）。
+- 修正记录：本地 PG15 在 zh_CN locale 下启动报 `postmaster became multithreaded` → 脚本固定 `LC_ALL=C LANG=C` + `--no-locale`；本机无 `localhost` 解析导致 vitest `ENOTFOUND` → 脚本写临时 vitest config `test.api.host=127.0.0.1`；pnpm 10 解析 `packageManager` 卡住 → `npm_config_manage_package_manager_versions=false`。
+- 仍 SKIP（原因不变）：Docker daemon 不可用（`docker compose config`、`verify-offline-build.sh` 模板镜像 `--network none` 离线构建、Caddy/Compose 运行期）；`Dockerfile.api`/compose `migrate` 仍 W1 占位；桌面打包属 W3。详见 `docs/qa/w2-acceptance-report.md` §2/§4 与 `docs/qa/w2-test-plan.md` §11。

@@ -2,12 +2,12 @@
 
 | 项 | 内容 |
 |---|---|
-| 文档版本 | v1.0-draft.5（草案，待 W1-10 契约评审签字） |
-| 日期 | 2026-12-20 |
-| 状态 | **草案**：以 `docs/prd.md` v1.3 为唯一需求基线，整合架构修订 v1.1（P1-M）、ADR-11、ADR-12 与 W1 契约 C1–C8 草稿；周五 W1-10 评审签字后冻结为 v1.0 |
+| 文档版本 | v1.0（W1-10 定稿冻结） |
+| 日期 | 2026-12-21 |
+| 状态 | **定稿冻结（W1-10 提前评审 2026-12-21 签字；签字记录见 `docs/architecture/W1-10-signoff.md`）**：以 `docs/prd.md` v1.3 为唯一需求基线，整合架构修订 v1.1（P1-M）、ADR-11、ADR-12 与 W1 契约 C1–C8 / W1-04；C1–C8 + W1-04 冻结，ADR-10 采纳、ADR-11 / ADR-12 确认；后续契约变更走变更记录并知会 PM |
 | 主笔 / 维护 | 曹操（架构） |
 | 评审 / 相关人 | PM、大乔、小乔、后羿、鲁班、盾山、张良 |
-| 需求基线 | `docs/prd.md` v1.3（974 行 / 189,239 字节 / md5 `6f4bb47e255a55ca3206049f005aa6a6`）；变更须走 PR / 评审 |
+| 需求基线 | `docs/prd.md` v1.3（974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`）；变更须走 PR / 评审 |
 | 落库目标 | `docs/architecture.md`；契约目标目录 `docs/architecture/contracts/`；ADR 目标目录 `docs/architecture/adr/` |
 | 读者 | 新加入的开发 / 测试 / 设计 / 社区贡献者；评审人；运维与交付人员 |
 
@@ -83,7 +83,7 @@
 | 范围 | **F33 通知、F39 待办留在 P1**；F8 门户反馈顺延 P1.5；P1-M 11 条降级见 §12.6 | PRD §8.1 |
 | 延迟项 | F8、导出、完整管理后台、行级评论 / 并排 diff、F33 偏好 UI、F39 改派 UI、F40 版本 / 配额 UI、完整 e2e 矩阵与覆盖率门槛、任意版本回滚 UI、`electronFuses`、签名 / 公证等 → P1.5（W7–W8）或 P2 / P3 | PRD §8.2；架构 v1.1 §13.4 |
 
-> 口径说明：F8 迭代归属为 P1.5（PRD §7.1）；桌面端 `electronFuses` 列 P1.5 加固项、图标未交付前先用 electron-builder 默认图标（PRD v1.3 §1 line 85 已同步；当前基线 974 行 / 189,239 字节 / md5 `6f4bb47e255a55ca3206049f005aa6a6`）；跨草稿 6 项口径已由 PM 于 2026-12-20 裁定统一（§16.4）。
+> 口径说明：F8 迭代归属为 P1.5（PRD §7.1）；桌面端 `electronFuses` 列 P1.5 加固项、图标未交付前先用 electron-builder 默认图标（PRD v1.3 §1 line 85 已同步；当前基线 974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`）；跨草稿 6 项口径已由 PM 于 2026-12-20 裁定统一（§16.4）。
 
 ---
 
@@ -1601,7 +1601,7 @@ sequenceDiagram
 
 ### 10.2 身份认证与会话
 
-- 本地账号密码（argon2id）+ 服务端 Cookie 会话（`xingyu_session`：`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/`）；OIDC / SSO 后置 P3；
+- 本地账号密码（Node 内置 scrypt；P1 偏差记录：PRD 原写 argon2id，因 lockfile 冻结以 Node 内置 scrypt 实现，前缀 `scrypt$` 可平滑迁移，W3 评估 argon2id，见 PRD F1）+ 服务端 Cookie 会话（`xingyu_session`：`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/`）；OIDC / SSO 后置 P3；
 - 登录 / 退出 / CSRF 接口在平台 `api`（`/api/v1/auth/*`）；会话绑定 CSRF token，写方法（POST / PUT / PATCH / DELETE）要求 `X-CSRF-Token` 校验，失败 → 403 `csrf_failed`；
 - 只有网关 / 平台 API 校验会话与 CSRF；应用容器**不接触 Cookie / Authorization**（网关注入上下文头前剥离），应用不重复校验 CSRF；
 - 权限**即查即用**：每请求从 DB 加载权限（不做长缓存）；撤销后立即生效；登录接口与门户路由限流（`rate_limited` 429，起点值 env）；未登录：HTML 请求 302 `/login?next=...`，API 请求 401 `unauthorized`；**熔断口径（P1-M）**：不设独立熔断器——LLM 超时 / 失败即降级到别名 / 词法 / 菜单（`fallback` + `degraded=true`，降级即熔断语义）+ 限流 429；独立熔断器 P1.5 / P2 评估；
@@ -1973,7 +1973,7 @@ sequenceDiagram
 
 | 类型 | 路径（目标 / 草稿） |
 |---|---|
-| 需求基线（只读） | `docs/prd.md`（v1.3；974 行 / 189,239 字节 / md5 `6f4bb47e255a55ca3206049f005aa6a6`） |
+| 需求基线（只读） | `docs/prd.md`（v1.3；974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`） |
 | 本文档 | `docs/architecture.md`（草稿：`chat-scratch/e08d693da710036d21cf3b4f23395d5f/docs/architecture.md`） |
 | 契约（W1 草稿） | `chat-scratch/.../w1-contracts/C1-app-manifest.md` … `C8-data-model.md`、`W1-04-wireframe-dsl.md`；目标 `docs/architecture/contracts/` |
 | ADR（草稿） | `chat-scratch/.../w1-contracts/ADR-11-frontend-split.md`、`ADR-12-desktop-electron.md`；目标 `docs/architecture/adr/` |
@@ -2019,7 +2019,7 @@ sequenceDiagram
 | 5 | 迁移前备份保留份数 | **3 份**（C4；env 可调） | §12 环境变量表已一致；架构 v1.1 5 份作废 |
 | 6 | 动作执行确认单状态集 | **`pending \| used \| expired`**（成功 200 后同事务 `used`；失败不核销） | C8 §2.8 / §8.4 已一致；旧稿作废 |
 
-**需求基线已同步**：`docs/prd.md` v1.3 现 974 行 / 189,239 字节 / md5 `6f4bb47e255a55ca3206049f005aa6a6`（§1 line 85 已改 `electronFuses` 移 P1.5 + 未交付图标前用默认图标；§1 line 70 已加老板定位澄清「业务应用不是重点，出差申请单只是平台验收示例 / 用例」；E21 附件状态码对齐 C7 §2：非法类型 422 `validation_failed`、单文件超限 413 `file_too_large`、数量或配额超限 422 `quota_exceeded`）；本文档文首 / §16.2 / §1.4 口径说明已按此更新，无遗留 PRD 同步项。
+**需求基线已同步**：`docs/prd.md` v1.3 现 974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`（§1 line 85 已改 `electronFuses` 移 P1.5 + 未交付图标前用默认图标；§1 line 70 已加老板定位澄清「业务应用不是重点，出差申请单只是平台验收示例 / 用例」；E21 附件状态码对齐 C7 §2：非法类型 422 `validation_failed`、单文件超限 413 `file_too_large`、数量或配额超限 422 `quota_exceeded`；F1 密码哈希按 PM 2026-12-21 裁决记 P1 偏差为 Node 内置 scrypt）；本文档文首 / §16.2 / §1.4 口径说明已按此更新，无遗留 PRD 同步项。
 
 ### 16.5 变更记录
 
@@ -2029,4 +2029,6 @@ sequenceDiagram
 | v1.0-draft.2 | 2026-12-20 | 落 PM 2026-12-20 裁定：§16.4 六项改为已定；按 C7 §3 回填 API 路径（§7.11 / §8.2 / §8.4）；确认单 5 分钟、沙箱 30s / 生产 60s、幂等 409 `conflict`；Caddy 入口统一宿主 `8080:80`（HTTPS 可选 443）；需求基线更新为 docs/prd.md 973 行 / 187,642 字节 / md5 `0bef852e0000cc4cfde73dee59f3df42`（electronFuses 已同步） |
 | v1.0-draft.3 | 2026-12-20 | 按大乔缺口清单 G-01–G-06 与 PM 裁定补：§8.5 review 超时未处理（P1-M 口径 A：待办常驻 + 建时通知，超时不重发、不自动通过，超时提醒 P1.5）；§2.4 单部门模型（`users.department_id`）/ 跨部门兼职 P1 不支持；§9.4 / §7.8 401 → `/login?next=<当前 URL>` 提示登录状态已过期、未完成表单不自动保存 / 不自动提交；§9.6 / §10.9 壳内置本地页自身 CSP `default-src 'self'`、`will-navigate` / `will-redirect` 拦截非同源、关闭窗口 = 退出应用、退出登录走 Web `/logout` 回 `/login`；§12.3 `pnpm -r build` 覆盖 apps/desktop；§8.4 / §10.2 P1-M 不设独立熔断器（LLM 超时 / 失败即降级，降级即熔断语义）+ 限流 429 |
 | v1.0-draft.4 | 2026-12-20 | 老板定位澄清（业务应用不是重点，出差申请单只是平台验收示例 / 用例）：§1.1 / §2.1 / §2.5 加定位澄清；§8.6 标题与说明、§15 F2 行与注、§14.1 范围约束改为「示例 / 测试用例；平台通用能力不为它开特例；第二模块零改平台为通用性验收方向」；§1.4 / §2.4 标注示例应用；§5.1 部署图容器名改通用 `xingyu-app-{appKey}-*`；需求基线更新为 docs/prd.md 973 行 / 188,113 字节 / md5 `f36d3ac13994d385528e8b0e3554fcca` |
+| v1.0 | 2026-12-21 | W1-10 提前评审全部签字回齐（签字记录 `docs/architecture/W1-10-signoff.md`）：C1–C8 + W1-04 冻结，ADR-10 采纳、ADR-11 / ADR-12 确认；文首状态同步为定稿冻结，§7 / §13.2 契约与 ADR 状态同步（正文无其他语义变更；契约修订 R-01..R-10 / L-02 与 §13.2 ADR 状态已于 2026-12-21 前期提交落库） |
 | v1.0-draft.5 | 2026-12-20 | DG-03 零特例：§2.3 切换入口、§9.3 D-A / D-C 的落地与「进入门户」可见条件改为「具任一业务权限（非 `dev.*` / `app.*` / `platform.*` 前缀的权限码）」，`trip.request.*` 仅作示例括注；§10.3 `platform_admin` 改「全部业务权限（示例 `trip.request.*`）」。DG-04：PRD E21 附件状态码对齐 C7 §2（非法类型 422 `validation_failed` / 单文件超限 413 `file_too_large` / 数量或配额超限 422 `quota_exceeded`），架构 §7.8 / §8.5 与 C7 已一致未改；需求基线更新为 docs/prd.md 974 行 / 189,239 字节 / md5 `6f4bb47e255a55ca3206049f005aa6a6` |
+| v1.0（需求基线同步） | 2026-12-21 | 按 PM 2026-12-21 指示：PRD F1 密码哈希记 P1 偏差为 Node 内置 scrypt（原 argon2id，前缀 `scrypt$`，W3 评估），§1.4 本地账号密码口径同步；需求基线 md5 更新为 `40ea8cb27c39b91ea7d26cbeb53b175c`（974 行 / 189,418 字节），文首 / §1.4 口径说明 / §16.2 / §16.4 引用同步（大乔执行） |

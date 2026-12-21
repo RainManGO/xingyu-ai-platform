@@ -40,6 +40,7 @@ import { z, ZodError } from 'zod';
 import {
   AllExceptionsFilter,
   fieldErrorCodeForZod,
+  isPayloadTooLarge,
   zodErrorsToProblemErrors,
 } from '../src/common/errors/all-exceptions.filter';
 import { ModelUnavailableHttpException } from '../src/common/errors/api-error';
@@ -140,6 +141,16 @@ describe('C7 §1 全局异常过滤器对齐', () => {
     const app = runFilter(new HttpException('Service Unavailable', 503));
     expect(app.status).toBe(503);
     expect(app.body).toMatchObject({ status: 503, code: 'app_unavailable', title: '应用不可用' });
+  });
+
+  it('Fastify bodyLimit 413（非 HttpException）→ 413 file_too_large，不落 500', () => {
+    const fastifyTooLarge = { statusCode: 413, code: 'FST_ERR_CTP_BODY_TOO_LARGE', message: 'Request body is too large' };
+    expect(isPayloadTooLarge(fastifyTooLarge)).toBe(true);
+    expect(isPayloadTooLarge({ code: 'FST_ERR_CTP_BODY_TOO_LARGE' })).toBe(true);
+    expect(isPayloadTooLarge({ statusCode: 400, code: 'FST_ERR_CTP_INVALID_JSON_BODY' })).toBe(false);
+    const res = runFilter(fastifyTooLarge);
+    expect(res.status).toBe(413);
+    expect(res.body).toMatchObject({ type: 'about:blank', status: 413, code: 'file_too_large', title: '文件过大' });
   });
 
   it('未知异常 → 500 internal_error 不泄露细节；ApiError 用单一来源', () => {

@@ -109,8 +109,22 @@ export async function dispatchOutbox(
   const client = await pool.connect();
   try {
     const locked = await withAdvisoryLock(client, OUTBOX_LOCK_KEY, async () => {
-      for (const source of sources) {
-        const { rows } = await client.query(source.staleSql, [staleSeconds, limit]);
+      // 平台表 FORCE RLS：扫描跨租户业务行需系统上下文（事务本地，仅包扫描查询，不包 boss.send）。
+      await client.query('BEGIN');
+      const batches: Array<{ source: OutboxSource; rows: unknown[] }> = [];
+      try {
+        await client.query("SELECT set_config('app.is_system', 'true', true)");
+        for (const source of sources) {
+          const { rows } = await client.query(source.staleSql, [staleSeconds, limit]);
+          batches.push({ source, rows });
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw err;
+      }
+
+      for (const { source, rows } of batches) {
         result.scanned += rows.length;
         for (const row of rows) {
           try {
@@ -139,12 +153,16 @@ export function startOutboxDispatcher(
   options: OutboxDispatcherOptions & { intervalMs?: number } = {},
 ): { stop: () => void } {
   const intervalMs = options.intervalMs ?? 5000;
+  const onError =
+    options.onError ??
+    ((err: unknown, context: { source: string; row?: unknown }) =>
+      console.error('[outbox] dispatch failed', context, err));
   let running = false;
   const tick = (): void => {
     if (running) return;
     running = true;
     void dispatchOutbox(pool, boss, options)
-      .catch((err) => (options.onError ?? console.error)('[outbox] tick failed', { source: 'tick' }, err))
+      .catch((err: unknown) => onError(err, { source: 'tick' }))
       .finally(() => {
         running = false;
       });

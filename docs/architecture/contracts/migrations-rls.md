@@ -1,7 +1,7 @@
 # C4 · 应用迁移约定 + 每应用隔离（schema/角色）+ RLS GUC 契约 + GRANT 清单（W1-05）
 
 - owner：曹操 + 后羿（review：盾山；W1-10 签字）
-- 状态：**W1 草稿（2026-12-20 会前评审：盾山 2 P0 + 6 P1 + PM 要求的 DB 跨应用隔离方案已并入；待周五 W1-10 确认冻结）**
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**（2026-12-20 会前评审：盾山 2 P0 + 6 P1 + PM 要求的 DB 跨应用隔离方案已并入）
 - 落点：`docs/architecture/contracts/migrations-rls.md`；模板：`templates/app-base/migrations/0001_init.sql.tpl`；角色/扩展：`docker/init-db.sql`
 
 ## 0. DB 隔离模型（**2026-12-20 PM 决定采纳**；排进 W2 最前端，与 deploy-runner 骨架一起，不晚于 F16 实现；PM 已同步老板）

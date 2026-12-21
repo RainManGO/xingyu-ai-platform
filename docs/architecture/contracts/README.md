@@ -1,6 +1,6 @@
 # 星宇 AI 开发平台 · W1 契约（C1–C8 + 线框 DSL）
 
-- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字；C1–C8 + W1-04 冻结，ADR-10 采纳、ADR-11 / ADR-12 确认）**；依据 `docs/prd.md` v1.3 与 `docs/architecture.md` v1.0-draft.5
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字；C1–C8 + W1-04 冻结，ADR-10 采纳、ADR-11 / ADR-12 确认）**；依据 `docs/prd.md` v1.3 与 `docs/architecture.md` v1.0（W1-10 定稿冻结）
 - 主笔：曹操；评审：后羿、鲁班、小乔、大乔、盾山；签字：W1-10（PM 主持）
 - 契约变更走变更记录（日期 / 条款 / 原因 / 影响方）并知会 PM
 
@@ -25,7 +25,8 @@
 ## 约定
 
 1. **契约优先**：W1 签字后，C1–C8 为 W2 起实现依据；变更必须走「变更记录（日期 / 条款 / 原因 / 影响方）」并知会 PM。
-2. **可执行 schema**：`packages/app-sdk/src/manifest.ts`（C1）、`packages/generator-core/src/schema.ts` + `hash.ts`（C3）、`packages/app-sdk/src/types.ts`（C2）在 W2 落实现；**测试向量以本目录文档为准**（C2 签名向量、C3 hash 向量见各文件）。
+2. **可执行 schema**：`packages/generator-core/src/schema.ts`（C1 + C3；2026-12-21 说明性更正：C1 原写 `packages/app-sdk/src/manifest.ts`）、`packages/generator-core/src/hash.ts`（C3）、`packages/app-sdk/src/types.ts`（C2）在 W2 落实现；**测试向量以本目录文档为准**（C2 签名向量、C3 hash 向量见各文件）。
 3. **单测对应**：每个契约的验收样例（正 / 反）在 W2 实现包时逐条转成单测。
 4. **默认值可 env 覆盖**（D6）：文中数值均为起点值，未验证部分标「需实测」。
 5. **文档之间约定**：术语、表名与枚举以 [data-model.md](data-model.md) 为准；状态机与护栏见 `docs/architecture.md` §8.1；审计 / 埋点事件名见 C8 §5。
+6. **示例里的 `templateVersion` 是测试向量，不是当前版本**（2026-12-21 说明性补充，不改契约语义）：`examples/xingyu.app.json` 与 `examples/report.json` 里的 `0.1.0+sha256.a4d54d27d0f1` 是 C3 §4.2 / C5 §4 的固定 2 文件 fixture 向量（用于校验规则与单测，保持不变）；仓库实际模板版本由 `node scripts/template-version.mjs` 按 `templates/app-base/**` + `packages/app-sdk/**` 计算（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`，随模板变更）。真实产物 / 报告 / 镜像 tag 必须填对应模板镜像的实际 `templateVersion`（= `test_runs.template_version`）；不等于已安装模板版本 → 部署拒（`validation_failed`）/ `template_version_mismatch`。

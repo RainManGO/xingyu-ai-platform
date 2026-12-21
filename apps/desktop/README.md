@@ -1,6 +1,6 @@
 # @xingyu/desktop
 
-星宇 AI 开发平台的 Electron 桌面壳（D-1 最小可运行占位）。
+星宇 AI 开发平台的 Electron 桌面壳（P1 内部测试包）。
 
 ## 边界（重要）
 
@@ -8,14 +8,18 @@
 - **不编 renderer / Web 代码**：`electron.vite.config.ts` 只配 main + preload 入口，**不配 renderer 构建**，不内嵌任何 Web 静态产物。平台 Web 两端（`apps/web-dev`、`apps/web-portal`）由平台服务提供，壳只加载平台同源 URL。
 - **不判权限、不深链、不记上次端**：登录落地由 Web 登录页按 D-A 处理，壳零后端改动。
 - **运行时依赖 0**：devDependencies 仅 `electron`（精确版本）+ `electron-builder` + `electron-vite` + `typescript`；P1 不引入 `@electron/fuses`（移 P1.5）。
-- **W2 D1 填实**：本目录是占位壳，单实例锁、平台地址解析、安全基线 D-4、地址页/错误页/窗口记忆骨架齐备；W2 D1 填实加载与交互细节。
-- **地址配置（D-2）**：地址页用无 JS 的原生 GET 表单提交到 `xingyu-local://local/connect?platformUrl=...`，主进程在 `will-navigate` 拦截并校验（仅 http/https、归一为单一 origin），保存到 `userData/config.json` 后连接。env `XINGYU_PLATFORM_URL` 优先于 `config.json`；两者都无合法地址时首屏直接显示地址页（默认预填 `http://localhost:8080` 但不自动连接）。启动阶段尚未连上时的失败回地址页并给出通用「连接失败」提示；成功连上后的运行期主框架失败（及重试失败）进错误页，错误页提供「重试」（重连当前 origin）与「修改地址」两个无 JS 入口；重试时若从未连上过则回地址页。证书错误仍走 `/certificate-error`。
-- **测试**：`tests/` 用 Node 内置 `node:test` 覆盖导航白名单、外链 scheme、权限默认拒、单实例决策；纯判断在 `src/main/pure.mjs`（无 Electron 依赖）。
+- **当前状态（W2 已落地，W3 补 5xx）**：单实例锁、平台地址解析、安全基线 D-4、地址页/错误页/证书错误页、窗口记忆均已实现；HTTP 5xx 主框架响应已落本地 `/error` 错误页（W3 已实现）；W3 剩余待办见下。
+- **地址配置（D-2）**：地址页用无 JS 的原生 GET 表单提交到 `xingyu-local://local/connect?platformUrl=...`，主进程在 `will-navigate` 拦截并校验（仅 http/https、归一为单一 origin），保存到 `userData/config.json` 后连接。env `XINGYU_PLATFORM_URL` 优先于 `config.json`；两者都无合法地址时首屏直接显示地址页（默认预填 `http://localhost:8080` 但不自动连接）。启动阶段尚未连上时的失败回地址页并给出通用「连接失败」提示；成功连上后的运行期主框架失败（及重试失败）进错误页，错误页提供「重试」（重连当前 origin）与「修改地址」两个无 JS 入口；重试时若从未连上过则回地址页。证书错误仍走 `/certificate-error`；平台主框架返回 HTTP 5xx 时经 `webRequest.onCompleted` 落本地 `/error`（仅主框架、仅当前平台 origin、仅当前窗口；4xx 与子资源不改；证书错误不受影响）。
+- **测试**：`tests/` 用 Node 内置 `node:test`，覆盖安全白名单（`security.test.mjs`）、本地页面（`pages.test.mjs`）与地址/连接/重试/失败分流/5xx 分流状态机（`state.test.mjs`）；纯逻辑在 `src/main/pure.mjs`、`pages.mjs`、`state.mjs`（均无 Electron 依赖，node:test 直接 import）。
+
+## W3 待办 / 未实现
+
+- **两平台未签名打包 CI 草稿**：见 `docs/desktop-package-ci.draft.yml`（草稿文件，故意不在 `.github/workflows/` 下）；由后羿 / PM 合入 `.github/workflows/ci.yml` 或拆独立 workflow，W3 待填项（tag 挂 Release、artifactName 精确校验、路径触发确认）见文件头注释。
 
 ## 开发命令（需先有根 workspace 的 node_modules）
 
 ```bash
-pnpm --filter @xingyu/desktop build       # electron-vite build → dist/
+pnpm --filter @xingyu/desktop build       # electron-vite build → out/（打包产物在 release/）
 pnpm --filter @xingyu/desktop dev         # 本地开发，可开 devtools
 pnpm --filter @xingyu/desktop typecheck   # tsc --noEmit
 pnpm --filter @xingyu/desktop test        # node --test（无需 Electron）

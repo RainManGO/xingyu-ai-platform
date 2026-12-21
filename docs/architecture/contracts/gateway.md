@@ -1,7 +1,7 @@
 # C6 · Gateway 路由契约（W1-07）
 
 - owner：曹操 + 后羿（W1-10 签字）
-- 状态：W1 草稿（待周五 W1-10 冻结）
+- 状态：**W1 已冻结（2026-12-21 W1-10 提前评审签字）**
 - 落点：`docs/architecture/contracts/gateway.md`；实现：平台 `api` 内置 gateway 模块（`apps/api/src/gateway`）
 
 ## 1. 路由

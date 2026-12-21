@@ -1,4 +1,4 @@
-import { HttpException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { access } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -164,7 +164,7 @@ export class FilesService {
   ): Promise<void> {
     if (refType === 'trip_request') {
       const needed = mode === 'write'
-        ? ['trip.request.create', 'trip.request.read_all']
+        ? ['trip.request.create']
         : ['trip.request.create', 'trip.request.approve', 'trip.request.reject', 'trip.request.read_all'];
       if (!hasAny(auth, needed)) throw new ApiError('forbidden');
       return;
@@ -244,13 +244,14 @@ export class FilesService {
       throw new ApiError('file_too_large', `单文件不得超过 ${Math.floor(maxFileSizeBytes() / (1024 * 1024))}MB`);
     }
 
-    const storageKey = randomUUID();
     const fileId = randomUUID();
     const maxCount = maxAttachmentsPerRef();
     const quota = tenantQuotaBytes();
 
     const outcome = await this.db.withUserContext(auth, async (client) => {
       await this.assertRefAccess(client, auth, fields.refType, fields.refId, 'write');
+      // 租户级上传串行化：附件数、配额、同 rootId 新版本版本号检查在事务内原子化（C7 并发）。
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`file:upload:${auth.tenantId}`]);
 
       let rootId: string;
       let version = 1;
@@ -292,6 +293,7 @@ export class FilesService {
         throw new ApiError('quota_exceeded', '租户文件配额已用尽');
       }
 
+      const storageKey = `${rootId}/${version}`;
       await this.storage.put(auth.tenantId, rootId, version, data);
       try {
         const { rows } = await client.query<FileRow>(
@@ -315,6 +317,9 @@ export class FilesService {
         return row;
       } catch (err) {
         await this.storage.delete(auth.tenantId, rootId, version).catch(() => undefined);
+        if (typeof err === 'object' && err !== null && (err as { code?: unknown }).code === '23505') {
+          throw new ApiError('conflict', '文件版本冲突，请重试');
+        }
         throw err;
       }
     });
@@ -362,7 +367,7 @@ export class FilesService {
       const { rows } = await client.query<FileRow>('SELECT ' + FILE_COLUMNS + ' FROM file_objects WHERE id = $1', [rawId]);
       const row = rows[0];
       if (!row || row.deleted_at) throw new ApiError('not_found');
-      if (row.status === 'archived') throw new HttpException('文件已归档，不可下载', 410);
+      if (row.status === 'archived') throw new ApiError('not_found', '文件已归档');
       if (row.ref_type && row.ref_id) {
         await this.assertRefAccess(client, auth, row.ref_type as RefType, row.ref_id, 'read');
       } else if (row.uploaded_by !== auth.userId && !auth.permissions.includes('platform.audit.read')) {
@@ -395,7 +400,7 @@ export class FilesService {
       const target = rows[0];
       if (!target || target.deleted_at) throw new ApiError('not_found');
       if (target.ref_type && target.ref_id) {
-        await this.assertRefAccess(client, auth, target.ref_type as RefType, target.ref_id, 'read');
+        await this.assertRefAccess(client, auth, target.ref_type as RefType, target.ref_id, 'write');
       } else if (target.uploaded_by !== auth.userId && !auth.permissions.includes('platform.audit.read')) {
         throw new ApiError('forbidden');
       }

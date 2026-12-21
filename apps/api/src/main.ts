@@ -1,19 +1,18 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import {
-  FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
-import { configureApp } from './bootstrap';
+import { configureApp, createFastifyAdapter } from './bootstrap';
 
 const isProduction = process.env.NODE_ENV === 'production';
 // 内网开关：显式 OPENAPI_ENABLED=true 时即使在 production 也开放（C7 §3）。
 const openapiEnabled = !isProduction || process.env.OPENAPI_ENABLED === 'true';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter());
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, createFastifyAdapter());
   configureApp(app);
 
   if (openapiEnabled) {
