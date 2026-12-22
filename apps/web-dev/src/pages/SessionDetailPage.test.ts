@@ -1,9 +1,19 @@
-import { describe, expect, it } from 'vitest';
-import { ApiError } from '../api/client';
+// @vitest-environment jsdom
+import * as React from 'react';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, apiFetch } from '../api/client';
 import {
-  confirmErrorOf, normalizeSendResult, parseSpecText, sendErrorOf,
+  SessionDetailPage, confirmErrorOf, normalizeSendResult, parseSpecText, sendErrorOf,
   sessionLoadErrorOf, stageView, validateSpecInput,
 } from './SessionDetailPage';
+
+vi.mock('../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/client')>();
+  return { ...actual, apiFetch: vi.fn() };
+});
 
 describe('会话详情 G1→G5 阶段条可点性', () => {
   it('当前阶段为 G3（index 2）：G1/G2 已完成可点，G3 当前不可点，G4/G5 未开始不可点', () => {
@@ -125,5 +135,102 @@ describe('G1 确认错误文案', () => {
   it('409 冲突提示补全缺失项，artifact_immutable 按 C7 文案', () => {
     expect(confirmErrorOf(new ApiError('conflict', 'raw', undefined, undefined, 409))).toContain('缺失项');
     expect(confirmErrorOf(new ApiError('artifact_immutable', 'raw'))).toContain('冻结');
+  });
+});
+
+const mounted: Array<{ root: Root; container: HTMLElement }> = [];
+
+function mount(node: React.ReactElement): { container: HTMLElement } {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  act(() => {
+    root.render(node);
+  });
+  mounted.push({ root, container });
+  return { container };
+}
+
+function click(el: Element): void {
+  act(() => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
+}
+
+function keyDown(el: EventTarget, key: string): void {
+  act(() => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  });
+}
+
+const flush = async (ms = 0) => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+};
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.setPointerCapture = () => {};
+  Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.scrollIntoView = () => {};
+  vi.mocked(apiFetch).mockReset();
+});
+
+afterEach(() => {
+  for (const { root, container } of mounted.splice(0)) {
+    act(() => root.unmount());
+    container.remove();
+  }
+  document.body.innerHTML = '';
+  vi.unstubAllGlobals();
+});
+
+describe('G1 确认规约 AlertDialog 关闭后焦点归还触发按钮', () => {
+  it('Esc 关闭后焦点回到「G1 确认规约」按钮', async () => {
+    const detail = {
+      id: 's1', title: 't', state: 'DRAFT', allowedActions: ['confirmSpec', 'editSpec'],
+      createdBy: 'u1', specId: null, planId: null, codeVersionId: null, testRunId: null,
+      deploymentId: null, createdAt: 'x', updatedAt: 'y', canDeploy: false,
+    };
+    const specDto = {
+      id: 'sp1', sessionId: 's1', version: 1, status: 'draft',
+      content: { module: 'demo' }, contentHash: 'hash', missingItems: [], createdBy: 'u', createdAt: 'z',
+    };
+    vi.mocked(apiFetch).mockImplementation(((url: string) => {
+      if (url === '/api/v1/dev/sessions/s1') return Promise.resolve(detail);
+      if (url === '/api/v1/dev/sessions/s1/messages') return Promise.resolve({ items: [], nextCursor: null });
+      if (url === '/api/v1/dev/sessions/s1/spec') return Promise.resolve(specDto);
+      return Promise.resolve({});
+    }) as unknown as typeof apiFetch);
+
+    mount(
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ['/sessions/s1'] },
+        React.createElement(
+          Routes,
+          null,
+          React.createElement(Route, { path: '/sessions/:id', element: React.createElement(SessionDetailPage) }),
+        ),
+      ),
+    );
+    await flush();
+    await flush();
+    await flush();
+
+    const trigger = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'G1 确认规约');
+    expect(trigger).toBeTruthy();
+    click(trigger as HTMLButtonElement);
+    await flush();
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+
+    keyDown(document.activeElement ?? document.body, 'Escape');
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 });
