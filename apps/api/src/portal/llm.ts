@@ -21,46 +21,59 @@ export type LlmDecision = z.infer<typeof llmDecisionSchema>;
 
 export interface LlmConfig {
   baseUrl: string;
-  apiKey: string;
+  apiKey: string | null;
   model: string;
   timeoutMs: number;
 }
 
+export const DEFAULT_LLM_TIMEOUT_MS = 30000;
+export const PORTAL_LLM_TIMEOUT_CAP_MS = 2000;
+
+export function normalizeBaseUrl(url: string): string {
+  return url.trim().replace(/\/+$/, '');
+}
+
+/** C8 §2.9.2 env 回退：LLM_ENABLED=0/false 跳过；baseUrl 与 model 均非空即启用；apiKey 可空。 */
 export function llmConfigFromEnv(env: NodeJS.ProcessEnv = process.env): LlmConfig | null {
   const enabled = env.LLM_ENABLED?.trim().toLowerCase();
   if (enabled === '0' || enabled === 'false') return null;
   const baseUrl = env.LLM_BASE_URL?.trim();
-  const apiKey = env.LLM_API_KEY?.trim();
   const model = env.LLM_MODEL?.trim();
-  if (!baseUrl || !apiKey || !model) return null;
+  if (!baseUrl || !model) return null;
+  const apiKey = env.LLM_API_KEY?.trim() || null;
   const rawTimeout = Number(env.LLM_TIMEOUT_MS);
-  const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0 ? Math.min(2000, Math.floor(rawTimeout)) : 2000;
-  return { baseUrl: baseUrl.replace(/\/+$/, ''), apiKey, model, timeoutMs };
+  const timeoutMs =
+    Number.isFinite(rawTimeout) && rawTimeout > 0 ? Math.floor(rawTimeout) : DEFAULT_LLM_TIMEOUT_MS;
+  return { baseUrl: normalizeBaseUrl(baseUrl), apiKey, model, timeoutMs };
 }
 
-function extractJsonObject(content: string): unknown {
+export function llmAuthHeaders(apiKey: string | null): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (apiKey && apiKey.trim().length > 0) headers.Authorization = `Bearer ${apiKey}`;
+  return headers;
+}
+
+export function extractJsonObject(content: string): unknown {
   const trimmed = content.trim();
   const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   const candidate = fenced ? fenced[1] : trimmed;
   return JSON.parse(candidate);
 }
 
-/** 可选 LLM 候选选择：2s 超时、严格 Zod 校验；任何异常由调用方捕获降级。 */
+/** 可选 LLM 候选选择：min(timeoutMs, 2s) 硬上限、严格 Zod 校验；任何异常由调用方捕获降级。 */
 export async function selectCandidateWithLlm(
   config: LlmConfig,
   utterance: string,
   candidates: readonly LlmCandidate[],
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = (input, init) => globalThis.fetch(input, init),
 ): Promise<LlmDecision> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.timeoutMs);
+  const timeoutMs = Math.min(config.timeoutMs, PORTAL_LLM_TIMEOUT_CAP_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetchImpl(`${config.baseUrl}/chat/completions`, {
+    const response = await fetchImpl(`${normalizeBaseUrl(config.baseUrl)}/chat/completions`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.apiKey}`,
-      },
+      headers: llmAuthHeaders(config.apiKey),
       body: JSON.stringify({
         model: config.model,
         temperature: 0,

@@ -46,7 +46,7 @@
 
 - 执行命令：RLS 套件（`pnpm --filter api test:rls` 或 W1-26 验收脚本）＋ K02 / K03 / K04 / R01–R03 / GW-01 / GW-02 / SEED-01 / SEED-02 / SEED-04。
 - 逐项结果：
-  - SEED-01 24 权限码 / 5 角色矩阵：☐ pass ☐ fail — 实测：________
+  - SEED-01 25 权限码 / 5 角色矩阵：☐ pass ☐ fail — 实测：________
   - SEED-02 撤权立即生效：☐ pass ☐ fail — 实测：________
   - SEED-04 表数 29 + 1 视图 + 2 应用表、`xingyu_app` `rolbypassrls=false`：☐ pass ☐ fail — 实测：________
   - K02 无权限 403 / K03 跨部门 404 / K04 跨租户 0 行：☐ pass ☐ fail — 实测：________

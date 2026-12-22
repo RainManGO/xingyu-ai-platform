@@ -16,6 +16,7 @@ import { Pool } from 'pg';
 import { AppModule } from '../src/app.module';
 import { configureApp, createFastifyAdapter } from '../src/bootstrap';
 import { DEFAULT_DEMO_PASSWORD, seedDatabase } from '../prisma/seed';
+import { DevSessionsService } from '../src/dev-sessions/dev-sessions.service';
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
 const MIGRATOR_URL = process.env.MIGRATE_DATABASE_URL || process.env.DATABASE_URL;
@@ -340,22 +341,52 @@ describePg('W2 核心 API（auth / dev sessions / files，真实 Postgres）', (
     expect(badCursor.statusCode).toBe(422);
     expect(badCursor.json()).toMatchObject({ code: 'validation_failed' });
 
-    const msg = await fastify.inject({
-      method: 'POST',
-      url: `/api/v1/dev/sessions/${sessionA.id}/messages`,
-      headers: { cookie: admin.cookie, 'x-csrf-token': admin.csrf },
-      payload: { content: '我要一个出差申请模块' },
-    });
-    expect(msg.statusCode).toBe(201);
-    expect(msg.json()).toMatchObject({ sessionId: sessionA.id, role: 'user', content: '我要一个出差申请模块' });
+    const llmService = app.get(DevSessionsService);
+    const prevFetch = llmService.fetchImpl;
+    const prevEnv = {
+      LLM_ENABLED: process.env.LLM_ENABLED,
+      LLM_BASE_URL: process.env.LLM_BASE_URL,
+      LLM_API_KEY: process.env.LLM_API_KEY,
+      LLM_MODEL: process.env.LLM_MODEL,
+    };
+    process.env.LLM_BASE_URL = 'https://llm.mock.local/v1';
+    process.env.LLM_MODEL = 'mock-model';
+    delete process.env.LLM_API_KEY;
+    delete process.env.LLM_ENABLED;
+    llmService.fetchImpl = async () =>
+      new Response(
+        JSON.stringify({ choices: [{ message: { content: JSON.stringify({ reply: '已收到需求', spec: null, missingItems: [] }) } }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    try {
+      const msg = await fastify.inject({
+        method: 'POST',
+        url: `/api/v1/dev/sessions/${sessionA.id}/messages`,
+        headers: { cookie: admin.cookie, 'x-csrf-token': admin.csrf },
+        payload: { content: '我要一个出差申请模块' },
+      });
+      expect(msg.statusCode).toBe(201);
+      expect(msg.json()).toMatchObject({
+        sessionId: sessionA.id,
+        role: 'user',
+        content: '我要一个出差申请模块',
+        assistant: { role: 'assistant', content: '已收到需求' },
+      });
 
-    const emptyMsg = await fastify.inject({
-      method: 'POST',
-      url: `/api/v1/dev/sessions/${sessionA.id}/messages`,
-      headers: { cookie: admin.cookie, 'x-csrf-token': admin.csrf },
-      payload: { content: '   ' },
-    });
-    expect(emptyMsg.statusCode).toBe(422);
+      const emptyMsg = await fastify.inject({
+        method: 'POST',
+        url: `/api/v1/dev/sessions/${sessionA.id}/messages`,
+        headers: { cookie: admin.cookie, 'x-csrf-token': admin.csrf },
+        payload: { content: '   ' },
+      });
+      expect(emptyMsg.statusCode).toBe(422);
+    } finally {
+      llmService.fetchImpl = prevFetch;
+      for (const [key, value] of Object.entries(prevEnv)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 
   it('files：上传/下载/列表/版本/重命名/归档/删除/限额/越权', async () => {

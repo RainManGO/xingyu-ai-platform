@@ -1,5 +1,5 @@
 /**
- * W1-22 种子数据骨架：租户 / 部门 / 演示账号 / 24 权限码 / 5 角色 / 7 能力种子。
+ * W1-22 种子数据骨架：租户 / 部门 / 演示账号 / 25 权限码 / 5 角色 / 7 能力种子。
  * 依据：docs/architecture/contracts/permissions-roles.md（C3 §3）、docs/demo-data.md §2。
  * 幂等：所有写入按确定性主键或业务唯一键 upsert，重复执行不产生重复行；不打印口令。
  */
@@ -82,6 +82,7 @@ export const PERMISSIONS: readonly SeedPermission[] = [
   { code: 'platform.audit.read', name: '查看审计日志', description: '只读查看审计事件' },
   { code: 'platform.identity.manage', name: '管理身份', description: '管理用户 / 部门 / 角色' },
   { code: 'platform.todo.reassign', name: '转交待办', description: '将待办转交给其他用户' },
+  { code: 'platform.model.manage', name: '管理模型配置', description: '管理租户级模型配置与默认配置' },
 ];
 
 const DEV_ALL = PERMISSIONS.filter((p) => p.code.startsWith('dev.')).map((p) => p.code);

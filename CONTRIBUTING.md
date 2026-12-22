@@ -65,7 +65,7 @@ PR 请按 `.github/PULL_REQUEST_TEMPLATE.md` 填写：改了什么、为什么�
 - **平台零业务硬编码**：平台模块（`apps/api`、`apps/worker`、两个 runner、`packages/generator-core`、`packages/app-sdk`、`packages/ui`、`packages/api-types`）**不得硬编码 `trip.request` / 出差申请逻辑**（权限码判断、状态值、表名、路由、文案、字段）。出差申请代码只允许存在于：`templates/app-base` 生成物、示例应用种子 / `examples/`、demo 数据、测试用例。新增第二个业务模块必须零改平台代码。
 - **错误格式**：统一 RFC 7807（`application/problem+json`），22 个错误码见 `docs/architecture/contracts/errors.md`（C7 §2）；不泄露堆栈 / SQL / 内部路径 / 外部模型原始返回。
 - **数据库迁移**：只许加法 + DDL 白名单（`CREATE TABLE [IF NOT EXISTS]`、`CREATE INDEX [IF NOT EXISTS]`（禁 `CONCURRENTLY`）、`ALTER TABLE ... ADD COLUMN`、`ENABLE/FORCE RLS`、`CREATE POLICY`、`GRANT`（仅本应用角色）、`COMMENT ON`）；DML / DROP / 外键 / FUNCTION / TRIGGER / VIEW 等一律拒绝。
-- **权限**：24 个权限码 + 5 个角色种子（C3 §3）；业务权限判定只用通用规则（非 `dev.*` / `app.*` / `platform.*` 前缀），不写死示例权限码。
+- **权限**：25 个权限码 + 5 个角色种子（C3 §3；C3-2026-12-22-01 增 `platform.model.manage`，仅 `platform_admin`）；业务权限判定只用通用规则（非 `dev.*` / `app.*` / `platform.*` 前缀），不写死示例权限码。
 - **前端**：React 默认转义，禁 `dangerouslySetInnerHTML`；`PageRenderer` 只消费线框 DSL；CSP 基线由 Caddy 单点下发。
 - **依赖**：P1 不允许生成代码临时加新依赖；模板依赖预烧进镜像；新增运行依赖须过许可证白名单。
 

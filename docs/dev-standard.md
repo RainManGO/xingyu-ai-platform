@@ -35,7 +35,7 @@
 ## 5. 数据库与迁移
 
 - **角色**：`xingyu_migrator`（owner，仅 migrate / deploy-runner）；`xingyu_app`（平台 api / worker，`NOBYPASSRLS`、非 owner、无 DDL）；`xingyu_app_<key>`（每应用运行角色，仅本 `app_<key>` schema + 平台白名单最小权限）。既有 `tenants` / `sessions` 核心表不计入表数。
-- **表数口径**：29 张平台表（含 `idempotency_keys`）+ 1 视图 `user_directory`（非表）+ 2 张应用自有表（示例 `trip_requests` / `trip_request_events`，建在 `app_<key>` schema）。
+- **表数口径**：30 张平台表（含 `idempotency_keys`、`model_configs` #30，C8-2026-12-22-01）+ 1 视图 `user_directory`（非表）+ 2 张应用自有表（示例 `trip_requests` / `trip_request_events`，建在 `app_<key>` schema）。
 - **每应用隔离（Q14）**：每应用一个 schema `app_<key>`（`-` 换 `_`），owner `xingyu_migrator`，`REVOKE ALL ON SCHEMA ... FROM PUBLIC`。
 - **RLS**：所有含 `tenant_id` 的表 `ENABLE + FORCE ROW LEVEL SECURITY`；`USING` 与 `WITH CHECK` 两处写租户断言；事务内 `set_config('app.tenant_id', ..., true)`（事务本地生效）；无上下文策略拒绝；`app.is_system` 仅 `withSystemContext` 白名单设置，`withUserContext` 恒不设并断言为空。每事务必设 `tenant_id` / `user_id` / `permissions`。
 - **迁移只许加法 + DDL 白名单**：`CREATE TABLE [IF NOT EXISTS]`、`CREATE INDEX [IF NOT EXISTS]`（禁 `CONCURRENTLY`）、`ALTER TABLE ... ADD COLUMN`（nullable 或常量默认）、`ENABLE / FORCE RLS`、`CREATE POLICY`、`GRANT`（仅本应用角色 + 本 schema 对象）、`COMMENT ON`。任何 DML / DROP / ALTER TYPE / 外键 / FUNCTION / TRIGGER / VIEW / EXTENSION / 角色操作 / `DO $$` / 动态 SQL / 事务控制一律拒绝。
@@ -44,7 +44,7 @@
 ## 6. 认证、授权与网关边界
 
 - 认证：本地账号（Node 内置 scrypt；P1 偏差记录见 PRD F1，PRD 原写 argon2id）+ Cookie 会话 `xingyu_session`（HttpOnly / Secure / SameSite=Lax / Path=/）；写方法校验 `X-CSRF-Token`，失败 403 `csrf_failed`；未登录 HTML 请求 302 `/login?next=<原路径>`（`next` 必须相对路径，`/` 开头且非 `//`），API 请求 401 `unauthorized`。
-- 授权：24 权限码 / 5 角色种子（C3 §3）；**每请求从 DB 加载权限**（不做长缓存），撤权立即生效；数据范围由业务规则 + RLS 双重实现；P1 单部门模型（`users.department_id`），不支持跨部门兼职。
+- 授权：25 权限码 / 5 角色种子（C3 §3；含 C3-2026-12-22-01 `platform.model.manage`，仅 `platform_admin`）；**每请求从 DB 加载权限**（不做长缓存），撤权立即生效；数据范围由业务规则 + RLS 双重实现；P1 单部门模型（`users.department_id`），不支持跨部门兼职。
 - 网关（`/app/:appKey/*`）：先**剥离**客户端传入的 `X-Xingyu-*`（大小写不敏感）、`Cookie`、`Authorization`，再附加平台签发的上下文头并签名；`X-Xingyu-Timestamp` ±60s；应用只接受有效签名请求（`/healthz` 除外），验签必须校验 canonical 首行 == 自身 `appKey`；`/app/:appKey/internal/*` 外部一律 404。
 - 派生密钥：`appSecret = lower_hex_hmac_sha256(key = GATEWAY_MASTER_SECRET, msg = "xingyu-gateway-v1:" + appKey)`；`canonical = "<appKey>\n<timestamp>\n<requestId>\n<userId>\n<tenantId>\n<permissions>"`；`signature = lower_hex_hmac_sha256(key = appSecret, msg = UTF-8(canonical))`；`appSecret` 作 HMAC key 用 64 字符 ASCII 字节（**禁止先 hex 解码**）。
 - 密钥边界：`GATEWAY_MASTER_SECRET` 仅 `api` 持有；应用容器只见本应用 `GATEWAY_HMAC_SECRET`；`LLM_API_KEY` 仅 `api` / `worker`；沙箱不注任何平台密钥。
@@ -93,6 +93,6 @@
 ## 11. 提交、PR 与文档基线
 
 - DCO：`git commit -s`；1–2 maintainer review；PR 走 CI（`dco` / `secrets` / `licenses` / `quality` / `desktop-package`）。
-- 文档基线：`docs/prd.md` v1.3（唯一需求基线，含 E1–E21，974 行 / md5 `40ea8cb2…`）、`docs/architecture.md` v1.0.1（2026-12-21 定稿冻结；契约变更 C7-2026-12-21-01：门户 execute body `{ confirmationId, comment? }`、C8-2026-12-21-01：`action_confirmations` 增 `params` / `summary`；2037 行 / 232,317 字节 / md5 `df864d0b0a6947b5262f2f89a6add44f`）、`docs/architecture/contracts/data-model.md`（201 行 / 22,804 字节 / md5 `609aec6c2949d04df00afcbb7eaa2a68`）、`docs/development.md` 最终稿（md5 以当前文件为准）；契约为 `docs/architecture/contracts/`（C1–C8 + wireframe-dsl，W1 冻结，契约变更 2 条：C7-2026-12-21-01、C8-2026-12-21-01）。
+- 文档基线：`docs/prd.md` v1.4（唯一需求基线，含 E1–E23，997 行 / 205,863 字节 / md5 `3de3635e…`；E22 模型配置管理 / E23 自然对话开发入口，2026-12-22 增补；对齐 C3/C7/C8-2026-12-22-01）、`docs/architecture.md` v1.0.2（2026-12-22 契约补丁，工作树；契约变更 C7-2026-12-21-01、C8-2026-12-21-01、C3/C7/C8-2026-12-22-01：模型配置管理 + F17 对话开发最小入口；2073 行 / 251,927 字节 / md5 `5bf27682d8381c8e33982d53e8f8dba9` 工作树实测）、`docs/architecture/contracts/data-model.md`（248 行 / 31,150 字节 / md5 `90ea09ed4ee32e3a416db79d05d453d7`）、`docs/development.md` 最终稿（md5 以当前文件为准）；契约为 `docs/architecture/contracts/`（C1–C8 + wireframe-dsl，W1 冻结，契约变更 4 条：C7-2026-12-21-01、C8-2026-12-21-01、C3/C7/C8-2026-12-22-01）。
 - 改行为或对外接口时同步更新对应文档与 [`CHANGELOG.md`](../CHANGELOG.md)；术语与口径以已冻结契约为准，发现冲突在 PR / issue 里指出，不各自改口径。
 - 部署与运维见 [`deploy.md`](deploy.md)；能力接入见 [`capability-guide.md`](capability-guide.md)。

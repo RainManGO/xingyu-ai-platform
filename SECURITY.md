@@ -50,7 +50,7 @@ P1 只做内部自测与开源发布准备，无公开发布版本；所有安�
 ## 安全设计要点（给报告者参考）
 
 - 认证：本地账号（argon2id）+ 服务端 Cookie 会话（`xingyu_session`：HttpOnly / Secure / SameSite=Lax / Path=/）；写方法校验 `X-CSRF-Token`，失败 403 `csrf_failed`。
-- 授权：24 权限码 / 5 角色种子；每请求从 DB 加载权限（即查即用）；RBAC + 数据范围 + PostgreSQL RLS（`ENABLE + FORCE`，事务内 `set_config('app.tenant_id', ..., true)`，无上下文拒绝）；跨租户 / 跨部门资源按 404 语义返回。
+- 授权：25 权限码 / 5 角色种子（含 `platform.model.manage` 仅 `platform_admin`）；每请求从 DB 加载权限（即查即用）；RBAC + 数据范围 + PostgreSQL RLS（`ENABLE + FORCE`，事务内 `set_config('app.tenant_id', ..., true)`，无上下文拒绝）；跨租户 / 跨部门资源按 404 语义返回。
 - 网关：先剥离客户端传入的 `X-Xingyu-*`、`Cookie`、`Authorization` 再签名转发；`X-Xingyu-Timestamp` ±60s；应用只接受有效签名请求（`/healthz` 除外）。
 - 生成代码：F20 基于基座模板 + 规约生成（零 LLM）；`artifact-validator` 校验路径 / 大小 / 依赖 / 禁 `eval` / `child_process`；先过 G3 人工 review 才进沙箱；沙箱 `--internal` 无外网、不映射端口、非 root、只读根 + tmpfs、`--cap-drop=ALL`、`no-new-privileges`、pids 限额、无秘密挂载、不挂 docker.sock，fail closed，跑完 `docker rm -f`。
 - 密钥：只经环境变量注入（`.env` 不提交，`.env.example` 只列变量名，gitleaks 扫描）；`GATEWAY_MASTER_SECRET` 仅 `api` 持有，逐应用派生 `appSecret` 注入应用容器；`LLM_API_KEY` 仅 `api` / `worker` 持有，不进沙箱与应用容器。

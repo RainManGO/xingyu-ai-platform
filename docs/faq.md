@@ -39,7 +39,7 @@
 能力是业务应用暴露给门户的 `page` 或 `tool`：发布后自动注册到能力注册表，门户按 `permissionCode` 做权限先于召回，写操作经 5 分钟一次性确认单确认。清单字段、网关签名、`@xingyu/app-sdk`、内部 tool 协议见 [`capability-guide.md`](capability-guide.md)。
 
 **Q：权限体系是什么样？**
-24 个权限码 + 5 个角色种子（可编辑）：业务权限 5（示例 `trip.request.*`）、开发链路 `dev.*` 12、应用 `app.*` 3、平台 `platform.*` 4。权限每请求从 DB 加载（撤权立即生效）；数据隔离靠 RBAC + 数据范围 + PostgreSQL RLS（`ENABLE + FORCE`，每事务设租户上下文，无上下文拒绝）；跨租户 / 跨部门按 404 语义。**业务权限通用判定**：非 `dev.*` / `app.*` / `platform.*` 前缀即业务权限，不写死示例权限码。
+25 个权限码 + 5 个角色种子（可编辑）：业务权限 5（示例 `trip.request.*`）、开发链路 `dev.*` 12、应用 `app.*` 3、平台 `platform.*` 5（2026-12-22 增 `platform.model.manage`，仅 `platform_admin`）。权限每请求从 DB 加载（撤权立即生效）；数据隔离靠 RBAC + 数据范围 + PostgreSQL RLS（`ENABLE + FORCE`，每事务设租户上下文，无上下文拒绝）；跨租户 / 跨部门按 404 语义。**业务权限通用判定**：非 `dev.*` / `app.*` / `platform.*` 前缀即业务权限，不写死示例权限码。
 
 **Q：智能体会不会越权或误执行？**
 三条硬护栏：G1 规约确认 / G2 方案确认 / G3 代码 review / G4 测试报告确认由服务端强制（绕过返回 409 并记审计）；写操作必须确认单（5 分钟、一次性、绑定用户 + 动作 + 参数 hash，成功即核销、失败不核销可重试、平台不自动重试）；生成代码受 `artifact-validator` 与迁移 DDL 白名单约束，先进沙箱（`--internal` 无外网、非 root、只读根、`--cap-drop=ALL`、`no-new-privileges`、无密钥、不挂 docker.sock），fail closed。P1 验收口径：越权 = 0、错误执行 = 0、生成代码越界 = 0、护栏违反 = 0、审计完整率 100%。

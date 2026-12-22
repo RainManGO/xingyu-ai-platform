@@ -8,6 +8,7 @@ import type { Pool } from 'pg';
 
 /** 与 C8 平台表对齐的清空顺序（外键依赖在前）。 */
 export const RESET_TABLES: readonly string[] = [
+  'model_configs',
   'action_confirmations',
   'audit_events',
   'notifications',

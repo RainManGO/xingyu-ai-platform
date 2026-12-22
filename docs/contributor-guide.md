@@ -1,6 +1,6 @@
 # 贡献者上手指引（contributor-guide）
 
-> 状态：**W2 初版（v0.6.2，2026-12-21；v0.6.2 同步 W3 第二批与 C8-2026-12-21-01 基线、PR #167 Q-1/Q-2/Q-5 修复：门户五态 / 限流 / 管理只读端点 / `pnpm gen:types` / runner R-1..R-3）**（大乔；公开文档 C）。这是一份 **walkthrough**：带你从 clone 到第一个 PR。流程与强制规则见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)，编码规范见 [`dev-standard.md`](dev-standard.md)，实现详解见 [`development.md`](development.md)，全局见 [`architecture-overview.md`](architecture-overview.md)。
+> 状态：**W2 初版（v0.7，2026-12-22；v0.7 对齐 C3/C7/C8-2026-12-22-01：权限码 25、平台表 30、模型配置管理与 F17 对话开发最小入口；并含 W3 第二批与 C8-2026-12-21-01 基线、PR #167 Q-1/Q-2/Q-5 修复）**（大乔；公开文档 C）。这是一份 **walkthrough**：带你从 clone 到第一个 PR。流程与强制规则见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)，编码规范见 [`dev-standard.md`](dev-standard.md)，实现详解见 [`development.md`](development.md)，全局见 [`architecture-overview.md`](architecture-overview.md)。
 > 诚实声明：平台处于 W2 开发中，文中的「最终态」与「当前进度」分开写；**不写未实现的功能**。核对时间 2026-12-21。
 
 ## 1. 你能贡献什么
@@ -13,7 +13,7 @@
 | 门户 golden set | `eval/portal_golden.jsonl` 的话语样本与期望五态（≥20 条离线集） | 欢迎（文件 W2–W5 落） |
 | 模板与生成器修复 | `templates/app-base`、`packages/generator-core` 的缺陷修复与小改进 | 欢迎，先开 issue |
 | 前端小修 | 空态、可访问性、样式细节（不改路由与权限口径） | 欢迎 |
-| 契约 / 数据模型 / 权限码变更 | C1–C8、29+1+2 表、24 权限码、22 错误码 | **先开 issue 讨论**，不接受静默修改 |
+| 契约 / 数据模型 / 权限码变更 | C1–C8、30+1+2 表、25 权限码、22 错误码 | **先开 issue 讨论**，不接受静默修改 |
 | P1 非目标功能 | RAG、向量召回、K8s、SSO、对象存储实现、桌面端签名 / 自动更新等 | 暂不接，见 [`README.md`](../README.md) 路线图 |
 
 ## 2. 10 分钟本地跑起来
@@ -157,12 +157,12 @@ pnpm -r build
 |---|---|
 | **C1** `app-manifest.md` | `xingyu.app.json`、`capability-manifest.json` schema 与校验 |
 | **C2** `gateway-app-sdk.md` | 网关签名头、每应用派生密钥、`@xingyu/app-sdk`、内部 tool 协议 |
-| **C3** `module-spec.md` / `design-plan.md` / `permissions-roles.md` | ModuleSpec、DesignPlan、`content_hash`、24 权限码 + 5 角色种子 |
+| **C3** `module-spec.md` / `design-plan.md` / `permissions-roles.md` | ModuleSpec、DesignPlan、`content_hash`、25 权限码 + 5 角色种子（含 `platform.model.manage`） |
 | **C4** `migrations-rls.md` | 每应用 schema / 角色、迁移约定、RLS GUC、GRANT |
 | **C5** `jobs-and-images.md` | 队列 payload、`report.json`、9 失败枚举、`templateVersion`、容器与目录 |
 | **C6** `gateway.md` | 路由表、认证 / CSRF / 响应头 / 缓存 / 错误 / 验收 |
 | **C7** `errors.md` | RFC 7807、22 错误码、游标分页、`Idempotency-Key`、OpenAPI |
-| **C8** `data-model.md` | 29 平台表 + 1 视图 + 2 应用表、字段、枚举、索引、事件名 |
+| **C8** `data-model.md` | 30 平台表（含 #30 `model_configs`）+ 1 视图 + 2 应用表、字段、枚举、索引、事件名 |
 | **W1-04** `wireframe-dsl.md` | 4 类固定页面、7 块白名单、`PageRenderer` 约定 |
 
 **改行为 / 改契约的流程**：
@@ -173,7 +173,7 @@ pnpm -r build
 4. 同步更新实现 + 把契约样例转成单测 + 更新 `docs/` 相关文档 + `CHANGELOG.md` `[Unreleased]`；
 5. 文档冲突时以 [`prd.md`](prd.md)（唯一需求基线）为准，其次 `architecture.md` 与契约。
 
-已冻结的硬口径（改动需特别评审）：24 个权限码与 5 个角色种子、22 个错误码与 HTTP 状态、29+1+2 数据表口径、9 种沙箱失败原因 + `skipped`、网关签名串与派生密钥编码、`content_hash` 规则。
+已冻结的硬口径（改动需特别评审）：25 个权限码与 5 个角色种子、22 个错误码与 HTTP 状态、30+1+2 数据表口径（C3/C8-2026-12-22-01）、9 种沙箱失败原因 + `skipped`、网关签名串与派生密钥编码、`content_hash` 规则。
 
 ## 6. 测试怎么写
 
@@ -248,3 +248,4 @@ pnpm -r build
 | 2026-12-21 | v0.6 | 同步 W3 第二批（`5c873e4` + `602deff`，随 PR w3-batch2）：门户五态 / 动作确认 / R-7 comment / cancel 偏差、管理只读端点 §7.11、迁移 `action_confirmation_params`、`GET /api/openapi.json`、`pnpm gen:types` + CI 无 diff、runner R-1..R-3、compose api/migrate 用户与文件卷；前端 404 错误态 / 管理页真实 API / 门户 comment 校验；测试计数 api 12/166、web-dev 4/21、web-portal 3/24、ui 53、desktop 40（CI 待跑） |
 | 2026-12-21 | v0.6.1 | 补 C8-2026-12-21-01 基线（曹操 `663585c`）：`data-model.md` 201 行 / 22,804 字节 / md5 `609aec6c2949d04df00afcbb7eaa2a68`（§2.8 增 `action_confirmations.params` / `summary`）；`architecture.md` 2037 行 / 232,317 字节 / md5 `df864d0b0a6947b5262f2f89a6add44f`；契约变更 2 条 |
 | 2026-12-21 | v0.6.2 | 同步 PR #167 合并 `3a2bddd`（`acc4126`）Q-1 门户限流 / Q-2 compose api 透传 `LLM_*` / Q-5 prepare 拒 `params[commentField]`；测试计数 api 12 files / 169（w3.integration 19、portal-unit 19）；W2 待办 / 缺口见 `docs/development.md` §9.12 |
+| 2026-12-22 | v0.7 | 对齐曹操契约补丁 C3/C7/C8-2026-12-22-01 与 PRD v1.4：权限码 24 → 25（`platform.model.manage` 仅 `platform_admin`）、平台表 29 → 30（#30 `model_configs`）、`module_specs.missing_items`；模型配置管理与 F17 最小对话开发（不新增 `SPEC_DRAFT`，`DRAFT` 即对话 + 草稿） |

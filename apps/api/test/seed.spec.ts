@@ -18,15 +18,15 @@ const manifest = JSON.parse(
 );
 
 describe('W1-22 种子目录与 C3 §3 / demo-data §2 对齐', () => {
-  it('24 权限码（业务 5 + 开发 12 + 应用 3 + 平台 4）且 code 唯一', () => {
-    expect(PERMISSIONS).toHaveLength(24);
+  it('25 权限码（业务 5 + 开发 12 + 应用 3 + 平台 5）且 code 唯一', () => {
+    expect(PERMISSIONS).toHaveLength(25);
     const codes = PERMISSIONS.map((p) => p.code);
-    expect(new Set(codes).size).toBe(24);
+    expect(new Set(codes).size).toBe(25);
     const count = (prefix: string) => codes.filter((c) => c.startsWith(prefix)).length;
     expect(count('trip.request.')).toBe(5);
     expect(count('dev.')).toBe(12);
     expect(count('app.')).toBe(3);
-    expect(count('platform.')).toBe(4);
+    expect(count('platform.')).toBe(5);
     expect(codes).toEqual(
       expect.arrayContaining([
         'trip.request.create',
@@ -53,6 +53,7 @@ describe('W1-22 种子目录与 C3 §3 / demo-data §2 对齐', () => {
         'platform.audit.read',
         'platform.identity.manage',
         'platform.todo.reassign',
+        'platform.model.manage',
       ]),
     );
   });
@@ -101,6 +102,7 @@ describe('W1-22 种子目录与 C3 §3 / demo-data §2 对齐', () => {
     const holders = (code: string) => ROLES.filter((r) => r.permissions.includes(code)).map((r) => r.key);
     expect(holders('trip.request.read_all')).toEqual(['platform_admin']);
     expect(holders('platform.todo.reassign')).toEqual(['platform_admin']);
+    expect(holders('platform.model.manage')).toEqual(['platform_admin']);
   });
 
   it('2 部门、3 演示账号，角色与部门归属正确', () => {

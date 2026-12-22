@@ -2,12 +2,12 @@
 
 | 项 | 内容 |
 |---|---|
-| 文档版本 | v1.0.1（W1-10 定稿冻结；契约变更 C7-2026-12-21-01，见 §16.5） |
-| 日期 | 2026-12-21 |
-| 状态 | **定稿冻结（W1-10 提前评审 2026-12-21 签字；签字记录见 `docs/architecture/W1-10-signoff.md`）**：以 `docs/prd.md` v1.3 为唯一需求基线，整合架构修订 v1.1（P1-M）、ADR-11、ADR-12 与 W1 契约 C1–C8 / W1-04；C1–C8 + W1-04 冻结，ADR-10 采纳、ADR-11 / ADR-12 确认；后续契约变更走变更记录并知会 PM |
+| 文档版本 | v1.0.2（W1-10 定稿冻结；契约变更 C7-2026-12-21-01、C3/C7/C8-2026-12-22-01（模型配置管理 + F17 对话开发最小入口），见 §16.5） |
+| 日期 | 2026-12-22 |
+| 状态 | **定稿冻结（W1-10 提前评审 2026-12-21 签字；签字记录见 `docs/architecture/W1-10-signoff.md`）**：以 `docs/prd.md` v1.4（v1.3 定稿 + 2026-12-22 E22–E23 增补）为唯一需求基线，整合架构修订 v1.1（P1-M）、ADR-11、ADR-12 与 W1 契约 C1–C8 / W1-04；C1–C8 + W1-04 冻结，ADR-10 采纳、ADR-11 / ADR-12 确认；后续契约变更走变更记录并知会 PM |
 | 主笔 / 维护 | 曹操（架构） |
 | 评审 / 相关人 | PM、大乔、小乔、后羿、鲁班、盾山、张良 |
-| 需求基线 | `docs/prd.md` v1.3（974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`）；变更须走 PR / 评审 |
+| 需求基线 | `docs/prd.md` v1.4（997 行 / 205,863 字节 / md5 `3de3635e237d52eb4f8f5774001f446e`；v1.3 定稿 + 2026-12-22 E22 模型配置管理 / E23 自然对话开发最小闭环入口增补）；变更须走 PR / 评审 |
 | 落库目标 | `docs/architecture.md`；契约目标目录 `docs/architecture/contracts/`；ADR 目标目录 `docs/architecture/adr/` |
 | 读者 | 新加入的开发 / 测试 / 设计 / 社区贡献者；评审人；运维与交付人员 |
 
@@ -53,7 +53,7 @@
 
 | 层级 | 文档 | 作用 | 优先级 |
 |---|---|---|---|
-| 1 | `docs/prd.md` v1.3 | 唯一需求基线（五段闭环、F0–F40、NFR1–NFR8、P1-M 范围、验收与异常边界） | 最高；需求冲突以 PRD 为准 |
+| 1 | `docs/prd.md` v1.4 | 唯一需求基线（五段闭环、F0–F40、NFR1–NFR8、P1-M 范围、验收与异常边界；v1.4 增补 E22–E23） | 最高；需求冲突以 PRD 为准 |
 | 2 | 本文档 | 系统架构、模块边界、部署、数据、安全、NFR 对照、追溯 | 架构冲突以本稿 + W1-10 签字为准 |
 | 3 | ADR-01…ADR-12（W1 起含 ADR-11 / ADR-12） | 关键决策的理由、代价、风险、退出路径 | 决策冲突以最新 ADR 为准 |
 | 4 | W1 契约 C1–C8 + W1-04 线框 DSL | 字段级 / 协议级 / 错误码 / 表结构 / 事件契约 | 实现细节以契约为准；契约变更需 W1-10 记录 |
@@ -70,10 +70,10 @@
 
 | 口径 | 值 | 说明 |
 |---|---|---|
-| 权限码 | **24 个**（业务 5 + 开发 12 + 应用 3 + 平台 4） | 名单见 §2.4 / C3 §3 |
+| 权限码 | **25 个**（业务 5 + 开发 12 + 应用 3 + 平台 5） | 名单见 §2.4 / C3 §3；`platform.model.manage` 为 2026-12-22 增（C3-2026-12-22-01） |
 | 角色种子 | **5 个**：`platform_admin`、`developer`、`requester`、`employee`、`approver` | C3 §3 |
 | 出差申请示例能力 | **7 个**：4 page + 3 tool | 示例应用（F2，P1 平台验收用例）经平台注册后的样子；见 §2.5 / C1 |
-| 平台表 | **29 张**新建 / 改造平台表（含 `idempotency_keys`） | C8 §1 |
+| 平台表 | **30 张**新建 / 改造平台表（含 `idempotency_keys`） | C8 §1；`model_configs` 为 2026-12-22 增（C8-2026-12-22-01） |
 | 视图 | **1 个**：`user_directory`（视图，非表） | C4 §5 |
 | 应用自有表 | **2 张**：`trip_requests`、`trip_request_events`（`app_trip_request` schema） | C4 / C8 |
 | 平台工期 | **6 周**（W1–W6），之后 P1.5 = W7–W8 | PRD §8.1 |
@@ -83,7 +83,7 @@
 | 范围 | **F33 通知、F39 待办留在 P1**；F8 门户反馈顺延 P1.5；P1-M 11 条降级见 §12.6 | PRD §8.1 |
 | 延迟项 | F8、导出、完整管理后台、行级评论 / 并排 diff、F33 偏好 UI、F39 改派 UI、F40 版本 / 配额 UI、完整 e2e 矩阵与覆盖率门槛、任意版本回滚 UI、`electronFuses`、签名 / 公证等 → P1.5（W7–W8）或 P2 / P3 | PRD §8.2；架构 v1.1 §13.4 |
 
-> 口径说明：F8 迭代归属为 P1.5（PRD §7.1）；桌面端 `electronFuses` 列 P1.5 加固项、图标未交付前先用 electron-builder 默认图标（PRD v1.3 §1 line 85 已同步；当前基线 974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`）；跨草稿 6 项口径已由 PM 于 2026-12-20 裁定统一（§16.4）。
+> 口径说明：F8 迭代归属为 P1.5（PRD §7.1）；桌面端 `electronFuses` 列 P1.5 加固项、图标未交付前先用 electron-builder 默认图标（PRD v1.3 §1 line 85 已同步；当前基线 v1.4：997 行 / 205,863 字节 / md5 `3de3635e237d52eb4f8f5774001f446e`）；跨草稿 6 项口径已由 PM 于 2026-12-20 裁定统一（§16.4）。
 
 ---
 
@@ -144,14 +144,14 @@ P1 前端 = **两个 Web 端 + 一个 Electron 桌面端**（ADR-11、ADR-12）�
 
 ### 2.4 角色、权限与数据范围
 
-**24 个权限码**（C3 §3，冻结口径）：
+**25 个权限码**（C3 §3，冻结口径；`platform.model.manage` 为 2026-12-22 增，C3-2026-12-22-01）：
 
 | 分组 | 数量 | 权限码 |
 |---|---|---|
 | 业务（示例应用：出差申请） | 5 | `trip.request.create`、`trip.request.cancel`、`trip.request.approve`、`trip.request.reject`、`trip.request.read_all` |
 | 开发链路 | 12 | `dev.request.create`、`dev.spec.edit`、`dev.spec.confirm`、`dev.plan.edit`、`dev.plan.comment`、`dev.plan.confirm`、`dev.code.generate`、`dev.code.edit`、`dev.code.review`、`dev.test.run`、`dev.test.confirm`、`dev.report.view` |
 | 应用 | 3 | `app.deploy`、`app.rollback`、`app.offline` |
-| 平台 | 4 | `platform.capability.write`、`platform.audit.read`、`platform.identity.manage`、`platform.todo.reassign` |
+| 平台 | 5 | `platform.capability.write`、`platform.audit.read`、`platform.identity.manage`、`platform.todo.reassign`、`platform.model.manage` |
 
 **5 个角色种子**（`roles` / `role_permissions` 种子，可编辑）：
 
@@ -165,6 +165,7 @@ P1 前端 = **两个 Web 端 + 一个 Electron 桌面端**（ADR-11、ADR-12）�
 
 - **兼岗（P1 允许）**：每次动作记录所任角色 `acting_role` 并写入审计 `params.actingRole`；改派待确认单留痕 `dev.confirmation.reassigned`；P2 收紧角色分离（方案确认人 ≠ 生成人、reviewer ≠ 生成人）。
 - **权限即查即用**：每请求从 DB 实时加载权限，不做长缓存；撤权立即生效。
+- **模型配置管理（2026-12-22 增，C3-2026-12-22-01）**：`platform.model.manage` 仅 `platform_admin` 持有（`platform.audit.read` 不满足）；管理租户级模型配置（§7.11 `/api/v1/admin/model-configs*`，C8 §2.9），供门户路由与 F17 对话共用的 resolver 读取；`model_configs` 不加入应用角色平台表白名单。
 - **数据范围（出差申请）**：申请人只看自己的；审批人看本部门 / 被指派待审批 + 自己已处理；管理员 `trip.request.read_all` 看全部。数据范围由应用 RLS 策略 + 服务端校验共同实现。**部门口径（P1 单部门模型）**：用户只有 `users.department_id`（主部门）；同一人跨部门兼职 P1 不支持，按当前（主）部门数据范围判断；多部门 P1.5 / P2。
 
 ### 2.5 示例业务：出差申请单（F2）与能力清单
@@ -470,8 +471,8 @@ flowchart LR
 | Compose 服务 | 镜像 / 入口 | 职责 | 网络 / 卷 / 特权 |
 |---|---|---|---|
 | `caddy` | 多阶段构建的 caddy 镜像，内含 `web-dev/dist`（`/srv/web-dev`）与 `web-portal/dist`（`/srv/web-portal`） | 宿主 `8080:80`（默认入口 `http://localhost:8080`）；HTTPS 可选（`443:443` + 证书 / 前置反代）；托管两个平台前端；反代 `/api/*`、`/app/*`、`/login*`、`/healthz`、`/readyz`；统一注入安全响应头（含 CSP 基线） | default；无特权 |
-| `api` | `xingyu/api`：`dist/main.js` | 平台 REST `/api/v1/*`；gateway 代理 `/app/:appKey/*`；OpenAPI（非生产）；会话 / CSRF；调用内部 tool | default + `xingyu-apps`；env：`DATABASE_URL`（`xingyu_app`）、`GATEWAY_MASTER_SECRET`、`SESSION_SECRET`、`LLM_*`、`FILE_DATA_DIR` 等；非 root |
-| `worker` | `xingyu/api`：`dist/worker.js` | `dev.plan.generate`、通知 / 待办 outbox 补偿、清理 / 对账、备份任务 | default；平台 DB（`xingyu_app`）；env 含 `LLM_*`；不挂 `docker.sock`；非 root |
+| `api` | `xingyu/api`：`dist/main.js` | 平台 REST `/api/v1/*`；gateway 代理 `/app/:appKey/*`；OpenAPI（非生产）；会话 / CSRF；调用内部 tool | default + `xingyu-apps`；env：`DATABASE_URL`（`xingyu_app`）、`GATEWAY_MASTER_SECRET`、`SESSION_SECRET`、`LLM_*`、`MODEL_CONFIG_SECRET`、`FILE_DATA_DIR` 等；非 root |
+| `worker` | `xingyu/api`：`dist/worker.js` | `dev.plan.generate`、通知 / 待办 outbox 补偿、清理 / 对账、备份任务 | default；平台 DB（`xingyu_app`）；env 含 `LLM_*`、`MODEL_CONFIG_SECRET`；不挂 `docker.sock`；非 root |
 | `migrate` | `xingyu/api`：`dist/migrate.js`，`restart: "no"` | 平台迁移（`prisma migrate deploy`）+ 角色 / 扩展初始化（`docker/init-db.sql`） | default；`MIGRATE_DATABASE_URL`；一次性运行；非 root |
 | `deploy-runner` | `xingyu/api`：`dist/runner.js`，`RUNNER_ROLE=deploy` | 消费 `app.deploy`：物化、离线构建、迁移前备份、应用迁移、启动 / 健康检查 / 切换、回滚、下线、清理 | `xingyu-apps` + default；挂 `/var/run/docker.sock` + `xingyu-data:/data`；持有 `MIGRATE_DATABASE_URL`；`GATEWAY_MASTER_SECRET` 不下发（仅 `api` 持有）；部署时把该应用的派生 `appSecret` 注入该应用容器 `GATEWAY_HMAC_SECRET`（具体传递方式以 C2 / 部署契约为准） |
 | `sandbox-runner` | `xingyu/api`：`dist/runner.js`，`RUNNER_ROLE=sandbox` | 消费 `dev.test.run`：一次性容器组、限额、超时、清理、报告解析与判定 | default；挂 `/var/run/docker.sock` + `xingyu-data:/data/sandbox`；平台 DB（`xingyu_app`）；不持有 LLM key；非 root |
@@ -581,7 +582,7 @@ base-uri 'self'; form-action 'self'
 **快速开始与 demo 重置：**
 
 - `scripts/quickstart.sh` 检查 Docker、Compose v2、内存、磁盘、端口；
-- README 10 分钟路径：`git clone` → `cp .env.example .env`（填 `LLM_BASE_URL` / `LLM_MODEL`，本地 DeepSeek 可留空走降级）→ `docker compose up -d` → 打开 `http://localhost:8080`（302 → `/login`）→ demo 账号登录；
+- README 10 分钟路径：`git clone` → `cp .env.example .env`（填 `LLM_BASE_URL` / `LLM_MODEL`，或登录后在开发端 `/dev/settings` 配置模型；本地 DeepSeek 可留空走降级）→ `docker compose up -d` → 打开 `http://localhost:8080`（302 → `/login`）→ demo 账号登录；
 - 重置：`docker compose run --rm api node dist/scripts/demo-reset.js`（或 `pnpm demo:reset`）。
 
 ---
@@ -667,13 +668,13 @@ GRANT SELECT ON public.user_directory TO xingyu_app_<key>;
 
 ### 6.4 数据模型总览
 
-**口径：29 张新建 / 改造平台表（含 `idempotency_keys`）+ 1 视图（`user_directory`）+ 2 张应用自有表（`trip_requests`、`trip_request_events`，在 `app_trip_request`）。既有未改核心表 `tenants`、`sessions` 不计入 29。**
+**口径：30 张新建 / 改造平台表（含 `idempotency_keys`）+ 1 视图（`user_directory`）+ 2 张应用自有表（`trip_requests`、`trip_request_events`，在 `app_trip_request`）。既有未改核心表 `tenants`、`sessions` 不计入 30。**（#30 `model_configs` 为 C8-2026-12-22-01 新增。）
 
 | # | 表 | 类别 / 说明 |
 |---|---|---|
 | 1 | `users` | 基座 / 身份；`+department_id`、`display_name`、`status` |
 | 2 | `departments` | 基座 / 身份；`id, tenant_id, name, parent_id` |
-| 3 | `permissions` | 基座 / 身份；`code, name, description`（种子落 24 权限码） |
+| 3 | `permissions` | 基座 / 身份；`code, name, description`（种子落 25 权限码） |
 | 4 | `roles` | 基座 / 身份；`key, name, tenant_id nullable`（种子落 5 角色） |
 | 5 | `role_permissions` | 基座 / 身份（种子） |
 | 6 | `user_roles` | 基座 / 身份 |
@@ -700,13 +701,14 @@ GRANT SELECT ON public.user_directory TO xingyu_app_<key>;
 | 27 | `todo_tasks` | 协作；待办（部分唯一 open） |
 | 28 | `file_objects` | 协作；统一文件库与附件（`storage_key` 服务端生成 uuid） |
 | 29 | `idempotency_keys` | 协作 / 幂等内部表；唯一 `(tenant_id, key)`，24h 过期清理 |
+| 30 | `model_configs` | AI 开发链路 / 模型配置；租户级 LLM 配置（默认 / 启用 / 密钥密文 / 掩码末四位 / 超时） |
 
 **关键表字段与约束（摘要，完整字段以 C8 §2 为准）：**
 
 | 表 | 关键字段 | 约束 / 说明 |
 |---|---|---|
 | `dev_sessions` | `id, tenant_id, title, state, created_by, spec_id, plan_id, code_version_id, test_run_id, deployment_id, created_at, updated_at` | 状态见 §8.1；`current_*` 指针只由状态机更新；索引 `(tenant_id, created_by, created_at desc)`、`(tenant_id, state)` |
-| `module_specs` | `id, tenant_id, session_id, version, content jsonb, status, content_hash, created_by, confirmed_by, confirmed_at, created_at` | `UNIQUE(session_id, version)`；`status ∈ draft / confirmed / superseded`；confirmed 后不可变 |
+| `module_specs` | `id, tenant_id, session_id, version, content jsonb, status, content_hash, missing_items jsonb default '[]', created_by, confirmed_by, confirmed_at, created_at` | `UNIQUE(session_id, version)`；`status ∈ draft / confirmed / superseded`；confirmed 后不可变；`missing_items` 非空禁止 G1（C8-2026-12-22-01；F17 每轮对话 / 手工编辑生成新 draft，旧 draft 置 superseded，`dev_sessions.spec_id` 指向最新） |
 | `design_plans` | `id, tenant_id, session_id, spec_id, spec_version, version, content jsonb, status, content_hash, missing_items jsonb, created_by, confirmed_by, confirmed_at, created_at` | `UNIQUE(session_id, version)`；`missing_items` 非空禁止 G2 |
 | `code_versions` | `id, tenant_id, session_id, plan_id, plan_version, version, template_version, source, parent_code_version_id, content_hash, diff_ref, artifacts jsonb, status, created_by, created_at` | `UNIQUE(session_id, version)`；`source ∈ generated / edited / regenerated`；`artifacts = {files:[{path,hash,size}], manifest, entry, migrations}` |
 | `code_version_files` | `id, code_version_id, path, content text, content_hash, size` | `UNIQUE(code_version_id, path)`；不可变；P1 文本文件；二进制不入生成器 |
@@ -723,6 +725,7 @@ GRANT SELECT ON public.user_directory TO xingyu_app_<key>;
 | `file_objects` | `id, tenant_id, storage_key, storage_backend, name, mime, size bigint, version, parent_file_id, ref_type, ref_id, uploaded_by, status, created_at, deleted_at` | `storage_backend = 'local'`；`storage_key` 服务端 uuid；`status ∈ active / archived`；索引 `(tenant_id, ref_type, ref_id)` |
 | `action_confirmations` | `id (= confirmationId), tenant_id, user_id, capability_key, params_hash, params jsonb default '{}', summary text default '', status (pending / used / expired), expires_at, created_at, used_at` | 一次性；校验 `user_id` / `capability_key` / `params_hash` / 状态 / 未过期；execute 从 `params` 读取调 tool（不接受客户端改参，`comment` 不入 `params` / `params_hash`，见 §8.4）；成功（200）后同事务置 `used`；失败不核销，可重试至过期；`params` / `summary` 为 C8-2026-12-21-01 增列 |
 | `idempotency_keys` | `id, tenant_id, key, request_hash, response_status, response_body, created_at, expires_at` | 唯一 `(tenant_id, key)`；`request_hash = sha256_hex(method + "\n" + path + "\n" + canonicalJson(body))`；同 key 不同体 → 409 `conflict`（C7 §2）；保存 24h |
+| `model_configs`（C8-2026-12-22-01） | `id, tenant_id, name, base_url, model, api_key_ciphertext, api_key_last4, timeout_ms, is_default, enabled, created_by, updated_by, created_at, updated_at` | 唯一 `(tenant_id, name)`；部分唯一索引 `(tenant_id) WHERE is_default = true`；`timeout_ms` 1000–60000 默认 30000；`base_url` 为 `http(s)://` OpenAI 兼容前缀；`api_key_ciphertext` AES-256-GCM 密文（密钥 env `MODEL_CONFIG_SECRET`，格式 `v1:<iv>:<tag>:<ct>`），**永不回显 / 入日志 / 入审计**；`api_key_last4` 仅掩码展示；`enabled=false` 或无默认时解析回落 env 再回落 null（§8.1） |
 
 **应用自有表（`app_trip_request` schema，由应用迁移创建）：**
 
@@ -815,7 +818,7 @@ erDiagram
 
 - **审计**：`audit_events` append-only；`xingyu_app` 与 `xingyu_app_<key>` 均只能 INSERT / SELECT + 序列 USAGE；同事务写入（`AuditService.record(tx, ...)` / SDK `auditRecord`）；字段约定 `actor_type='user'|'system'`、`resource_type`、脱敏 `params`、`before_data` / `after_data`、`reason`、`result`；扩展列串联开发链路（`session_id`、`spec_version`、`plan_version`、`code_version`、`test_run_id`、`deployment_id`）；管理端查询要求 `platform.audit.read`。
 - **埋点事件**：冻结清单见 C8 §5（开发链路 / 部署与能力 / 门户与动作 / 业务 / 协作 / `creator.generate`）；`dev.sandbox.failed` 必须带 `params.reason`（§8.3 九枚举）与 `params.stage`；兼岗动作写 `params.actingRole`；`portal.route` 的 utterance 只存哈希 / 长度。
-- **敏感数据**：不存门户输入原文与出差申请事由原文到分析表（哈希 / 长度）；对话原文脱敏保存，`DEV_MESSAGE_RETENTION_DAYS` 可配置保留期；审计参数脱敏；密钥不入库、不入仓库、不进日志。
+- **敏感数据**：不存门户输入原文与出差申请事由原文到分析表（哈希 / 长度）；对话原文脱敏保存，`DEV_MESSAGE_RETENTION_DAYS` 可配置保留期；审计参数脱敏；平台密钥不入库、不入仓库、不进日志（**唯一例外**：租户自配模型 API Key 以 AES-256-GCM 密文存 `model_configs.api_key_ciphertext`，C8-2026-12-22-01，见 §10.7）。
 - **P1 看数方式**：管理端查询 + 导出 CSV（不建分析表；看板 P2/P3）。
 
 ---
@@ -828,12 +831,12 @@ erDiagram
 |---|---|---|---|---|
 | 应用清单与能力清单 | C1（W1-01） | `xingyu.app.json`、`capability-manifest.json` schema 与校验 | `docs/architecture/contracts/app-manifest.md` | 曹操 + 后羿 |
 | 网关上下文与 SDK / 内部 tool | C2（W1-02） | 签名头、每应用派生密钥、`@xingyu/app-sdk`、内部 tool 协议 | `docs/architecture/contracts/gateway-app-sdk.md` | 曹操 + 后羿 |
-| 规约 / 方案 / 哈希 / 权限 | C3（W1-03） | ModuleSpec、DesignPlan、`content_hash`、24 权限码 + 5 角色种子 | `docs/architecture/contracts/module-spec.md`、`design-plan.md`、`permissions-roles.md` | 曹操（小乔 / 大乔 / 后羿 review） |
+| 规约 / 方案 / 哈希 / 权限 | C3（W1-03） | ModuleSpec、DesignPlan、`content_hash`、25 权限码 + 5 角色种子 | `docs/architecture/contracts/module-spec.md`、`design-plan.md`、`permissions-roles.md` | 曹操（小乔 / 大乔 / 后羿 review） |
 | 迁移与 RLS | C4（W1-05） | 每应用 schema / 角色、迁移约定、RLS GUC、GRANT | `docs/architecture/contracts/migrations-rls.md` | 曹操 + 后羿（盾山 review） |
 | 队列 / 报告 / 镜像 | C5（W1-06） | 队列 payload、`report.json`、9 失败枚举、`templateVersion`、容器与目录 | `docs/architecture/contracts/jobs-and-images.md` | 曹操 + 后羿（盾山 review） |
 | 网关路由 | C6（W1-07） | 路由表、认证 / CSRF / 头 / 缓存 / 错误 / 验收 | `docs/architecture/contracts/gateway.md` | 曹操 + 后羿 |
 | 错误格式 / 分页 / 幂等 | C7（W1-08） | RFC 7807、22 错误码、游标分页、`Idempotency-Key`、OpenAPI | `docs/architecture/contracts/errors.md` | 后羿 + 曹操 |
-| 数据模型 | C8（W1-09） | 29 表 + 1 视图 + 2 应用表、字段、枚举、索引、事件名 | `docs/architecture/contracts/data-model.md` | 曹操 + 后羿（盾山 review） |
+| 数据模型 | C8（W1-09） | 30 表 + 1 视图 + 2 应用表、字段、枚举、索引、事件名 | `docs/architecture/contracts/data-model.md` | 曹操 + 后羿（盾山 review） |
 | 线框 DSL | W1-04 | 4 类固定页面、7 块白名单、`PageRenderer` 约定 | `docs/architecture/contracts/wireframe-dsl.md` | 小乔 + 鲁班 + 曹操 |
 
 > 契约状态均为 **W1 已冻结（2026-12-21 W1-10 提前评审签字；C1–C8 + W1-04 冻结，ADR-10 采纳、ADR-11 / ADR-12 确认）**；本文档下一节给出摘要，字段级实现以各契约为准。
@@ -947,7 +950,7 @@ export function runMigrations(opts: { dir: string; migrateDatabaseUrl: string; a
 
 **`content_hash` 规则与固定测试向量见 §6.6；`templateVersion` 见 §3.3 / §7.6。**
 
-**权限码与角色种子**：见 §2.4（24 权限码、5 角色种子）。变更流程：新增权限码需改 `permissions` 种子 + C3 表 + PRD 同步；应用 `manifest.permissions` ⊆ 平台已注册权限码，否则部署失败。
+**权限码与角色种子**：见 §2.4（25 权限码、5 角色种子）。变更流程：新增权限码需改 `permissions` 种子 + C3 表 + PRD 同步；应用 `manifest.permissions` ⊆ 平台已注册权限码，否则部署失败。
 
 ### 7.5 C4：迁移约定、每应用隔离与 RLS
 
@@ -1076,21 +1079,22 @@ passed = exitCode === 0
 | `file_too_large` | 413 | 上传超单文件限额（默认 10MB）或网关总请求体限额（20MB） |
 | `quota_exceeded` | 422 | 租户文件配额（默认 1GB）或附件数量超限（单申请 ≤5） |
 | `rate_limited` | 429 | 登录 / LLM / 门户请求限流（起点值，env） |
-| `model_unavailable` | 503（仅非降级路径） | F17 抽取失败返回 503 可重试；F18 文本 / 门户选候选走降级不返回该错误 |
+| `model_unavailable` | 503（仅非降级路径） | 模型不可用 / LLM 调用失败（可重试）：F17 `POST /dev/sessions/:id/messages` 模型未配置（租户启用默认 DB 配置与 env 均无）/ 调用失败 / 超时 / 输出不合结构；`POST /admin/model-configs/:id/test` 连接测试失败；保存 `apiKey` 时 `MODEL_CONFIG_SECRET` 缺失 / 非法（fail closed）；F18 文本 / 门户选候选走降级不返回该错误 |
 | `internal_error` | 500 | 未预期异常（日志留 `requestId`，响应不露细节） |
 | `alias_conflict` | 422（部署阶段 `app_deployments.error_code`，非 API 直接返回） | 部署时能力别名与已发布能力冲突 → 部署 `failed` |
 
 **分页 / 幂等 / OpenAPI：**
 
 - **游标分页**：请求 `?limit=20&cursor=<opaque>`（`limit` 1–100，默认 20）；响应 `{ "items": [...], "nextCursor": "..." | null }`；禁止 offset 分页；默认排序 `created_at desc, id desc`；需要时 `?sort=field`（白名单字段）；`nextCursor` 为 `(created_at, id)` 的 base64url；
-- **幂等**：写接口支持 `Idempotency-Key` 头（必填用于：部署触发、回滚、确认门 confirm、门户 execute；文件上传可选）；服务端在 `idempotency_keys` 保存 `key → (status, response)` 24h；同 key 同 body 重放返回原响应；同 key 不同 body → 409 `conflict`；`request_hash = sha256_hex(method + "\n" + path + "\n" + canonicalJson(body))`；
+- **幂等**：写接口支持 `Idempotency-Key` 头（必填用于：部署触发、回滚、确认门 confirm（含 `POST /api/v1/dev/sessions/:id/spec/confirm`）、门户 execute；文件上传可选）；**不要求**：模型配置管理写接口（`/api/v1/admin/model-configs*`，以租户内 `name` 唯一 + 默认部分唯一索引防重）、`POST /api/v1/dev/sessions/:id/messages`、`PATCH /api/v1/dev/sessions/:id/spec`；服务端在 `idempotency_keys` 保存 `key → (status, response)` 24h；同 key 同 body 重放返回原响应；同 key 不同 body → 409 `conflict`；`request_hash = sha256_hex(method + "\n" + path + "\n" + canonicalJson(body))`；
+- **模型配置管理 + F17 错误语义（C7-2026-12-22-01，不新增错误码，仍 22 项）**：详见 C7 §3 两条「模型配置管理错误语义」「F17 对话开发错误语义」；`/api/v1/admin/model-configs*` 无 `platform.model.manage` → 403，不存在 / 跨租户 → 404，入参 → 422，重复 `name` / 并发默认 → 409 `conflict`，`/:id/test` 失败或 `MODEL_CONFIG_SECRET` 缺失写 `apiKey` → 503 `model_unavailable`，响应永不含 `apiKey` / 密文（仅 `hasApiKey` + `apiKeyLast4`）；F17 消息模型不可用 503 不落库，G1 缺项 409 `conflict`、`validateModuleSpec` 失败 422 `validation_failed`（均写 `dev.guard.violation`）；
 - **OpenAPI**：`GET /api/openapi.json`（仅 `NODE_ENV !== production` 或内网开关）；前端 `pnpm gen:types` 生成 `packages/api-types/openapi.d.ts`（两端共用）；CI 校验无 diff；`securitySchemes` 为 `cookieAuth`；
 - **请求约定**：`Content-Type: application/json; charset=utf-8`；时间 ISO-8601（UTC）；id 为 uuid；错误一律 RFC 7807；P1 API 前缀 `/api/v1`（应用内 API 为 `/app/<appKey>/api/*`）；
 - **前端错误处理**：两端各自薄封装解析 RFC7807；401 → 跳 `/login?next=<当前 URL>`，提示「登录状态已过期，请重新登录」；未完成表单不自动保存、不自动提交（回跳后重新填写 / 重新提交）；`GET /api/v1/me` 返回 `permissions` 供 D-C 显隐。
 
 ### 7.9 C8：数据模型、枚举与事件名
 
-见 §6.4（29 平台表字段与约束）、§6.6（约束）、§6.7（审计 / 事件名冻结清单）。实现必须满足 C8 §6 验收：空库迁移到 head 且幂等；29 表 + 1 视图存在；枚举值匹配；部分唯一索引与 `approved → rejected → approved` 序列；RLS 开启断言；`xingyu_app` 无 `audit_events` UPDATE / DELETE；`user_directory` 跨租户 0 行；`xingyu_app_trip_request` 仅访问本 schema + 白名单；`test_reports.content_hash` 与 `report.json` 字节一致；`acting_role` 写入并同步审计；`action_confirmations` 与 `idempotency_keys` 核销 / 冲突语义。
+见 §6.4（30 平台表字段与约束）、§6.6（约束）、§6.7（审计 / 事件名冻结清单）。实现必须满足 C8 §6 验收：空库迁移到 head 且幂等；30 表 + 1 视图存在；枚举值匹配；部分唯一索引与 `approved → rejected → approved` 序列；RLS 开启断言；`xingyu_app` 无 `audit_events` UPDATE / DELETE；`user_directory` 跨租户 0 行；`xingyu_app_trip_request` 仅访问本 schema + 白名单；`test_reports.content_hash` 与 `report.json` 字节一致；`acting_role` 写入并同步审计；`action_confirmations` 与 `idempotency_keys` 核销 / 冲突语义；`model_configs` 唯一 / 默认部分唯一 / `timeout_ms` CHECK / 密文加解密 / resolver 顺序 / 审计与响应不含 key（C8-2026-12-22-01）；`module_specs.missing_items` 与 G1 前必须为空。
 
 ### 7.10 W1-04：线框 DSL 与 `PageRenderer`
 
@@ -1130,15 +1134,34 @@ passed = exitCode === 0
 | 身份 | `POST /api/v1/auth/login`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/csrf`（既有路径以 `identity` 模块为准）、`GET /api/v1/me`；`GET/POST /api/v1/admin/departments`；用户列表带部门 | `/me` 返回 `permissions` 供两端显隐；管理接口需 `platform.identity.manage` |
 | 门户 | `POST /api/v1/portal/route`、`GET /api/v1/portal/menu`、`POST /api/v1/portal/feedback`（P1.5） | 五态含 denied / degraded；`route` 不写业务数据 |
 | 动作 | `POST /api/v1/portal/actions/prepare`、`POST /api/v1/portal/actions/execute`、`POST /api/v1/portal/actions/confirmations/:id/cancel` | 一次性确认；写操作同事务审计；跨进程 tool 走 §7.3 |
-| AI 开发 | `POST/GET /api/v1/dev/sessions`、`GET /api/v1/dev/sessions/:id`；`POST /dev/sessions/:id/messages`；`PATCH /dev/sessions/:id/spec`；`POST /dev/sessions/:id/spec/confirm`；`POST /dev/sessions/:id/plan/generate`、`POST /dev/sessions/:id/plan/confirm`、`POST /dev/sessions/:id/plan/reject`；`POST /dev/sessions/:id/code/generate`；`GET /code-versions/:id`、`GET /code-versions/:id/files`、`PUT /code-versions/:id/files`、`GET /code-versions/:id/diff?from=:parentId`、`GET /code-versions/:id/export`（可选）；`POST /code-versions/:id/reviews`；`POST /dev/sessions/:id/tests`、`GET /test-runs/:id`；`GET /test-reports/:id`、`POST /test-reports/:id/confirm`、`POST /test-reports/:id/export`（P1.5） | 权限见 §2.4；`GET /dev/sessions/:id` 返回 state、当前版本指针、允许动作、`canDeploy`（服务端仍强校验） |
+| AI 开发 | `POST/GET /api/v1/dev/sessions`、`GET /api/v1/dev/sessions/:id`；`GET /api/v1/dev/sessions/:id/messages`；`GET /api/v1/dev/sessions/:id/spec`（当前最新规约版本，无草稿 404）；`POST /api/v1/dev/sessions/:id/messages`（同步 LLM → assistant 回复 + ModuleSpec 草稿）；`PATCH /api/v1/dev/sessions/:id/spec`（人工编辑 / 新 draft 版本）；`POST /api/v1/dev/sessions/:id/spec/confirm`（G1，`Idempotency-Key` 必填）；`POST /dev/sessions/:id/plan/generate`、`POST /dev/sessions/:id/plan/confirm`、`POST /dev/sessions/:id/plan/reject`；`POST /dev/sessions/:id/code/generate`；`GET /code-versions/:id`、`GET /code-versions/:id/files`、`PUT /code-versions/:id/files`、`GET /code-versions/:id/diff?from=:parentId`、`GET /code-versions/:id/export`（可选）；`POST /code-versions/:id/reviews`；`POST /dev/sessions/:id/tests`、`GET /test-runs/:id`；`GET /test-reports/:id`、`POST /test-reports/:id/confirm`、`POST /test-reports/:id/export`（P1.5） | 权限见 §2.4；`GET /dev/sessions/:id` 返回 state、当前版本指针、允许动作、`canDeploy`（服务端仍强校验）；F17 最小对话开发 DTO / 降级见本表下「F17 最小对话开发」块与 §8.1 |
 | 应用 / 部署 | `GET /api/v1/apps`、`GET /api/v1/apps/:key`、`GET /api/v1/apps/:key/deployments`、`GET /api/v1/app-deployments/:id`（含日志）、`POST /api/v1/apps/:key/deployments { codeVersionId }`、`POST /api/v1/apps/:key/rollback { toDeploymentId? }`、`POST /api/v1/apps/:key/offline`、`GET /api/v1/apps/:key/manifest` | `app.deploy` / `app.rollback` / `app.offline`；部署 / 回滚写接口要求 `Idempotency-Key` |
 | 文件 | `POST /api/v1/files`（multipart）、`GET /api/v1/files?refType=&refId=&includeArchived=&cursor=`、`GET /api/v1/files/:id/download`、`PATCH /api/v1/files/:id { name }`、`POST /api/v1/files/:id/archive`、`DELETE /api/v1/files/:id`（软删） | 鉴权流式下载；`file.upload` / 对象访问权限；写审计 |
 | 通知 | `GET /api/v1/notifications?unreadOnly=&cursor=`、`POST /api/v1/notifications/:id/read`、`POST /api/v1/notifications/read-all`、`GET/PUT /api/v1/notifications/preferences` | 返回 `{ items, unreadCount, nextCursor }`；查询侧按权限与偏好过滤；无实时推送 |
 | 待办 | `GET /api/v1/todos?status=open|done|created&cursor=`、`POST /api/v1/todos/:id/reassign { toUserId }`、`GET /api/v1/todos/unread-count`（可选） | 改派需 `platform.todo.reassign`（P1-M 仅 API + 审计） |
-| 管理 | `GET /api/v1/admin/audit/events`、能力管理 API（`platform.capability.write`）、`GET /api/v1/admin/dev/sessions`、能力 / 应用 / 文件管理页所需只读接口 | `platform.audit.read` 等；F7 只读最小页 |
+| 管理 | `GET /api/v1/admin/audit/events`、能力管理 API（`platform.capability.write`）、`GET /api/v1/admin/dev/sessions`、`GET/POST /api/v1/admin/model-configs`、`PATCH/DELETE /api/v1/admin/model-configs/:id`、`POST /api/v1/admin/model-configs/:id/test`（`platform.model.manage`，仅 `platform_admin`）、能力 / 应用 / 文件管理页所需只读接口 | `platform.audit.read` / `platform.identity.manage` / `platform.capability.write` / `platform.model.manage` 等；F7 只读最小页；model-configs DTO 见本表下「模型配置管理」块 |
 | 统一 | 错误 RFC 7807；游标分页 `{ items, nextCursor }`；写接口支持 `Idempotency-Key`；OpenAPI `/api/openapi.json`（仅内网 / 开发） | 响应头 `X-Request-Id` |
 
 > 文档中的路径前缀 `/api/v1` 省略时同义；应用内 API 为 `/app/<appKey>/api/*`，不属平台 `/api/v1`。
+
+**模型配置管理（C3/C7/C8-2026-12-22-01；权限 `platform.model.manage`，仅 `platform_admin`；租户级；全部写方法走全局 CSRF，审计事件见 C8 §5）：**
+
+- `GET /api/v1/admin/model-configs?limit=&cursor=` → 游标分页 `{ items, nextCursor }`，默认排序 `created_at desc, id desc`。`ModelConfigDto`：`{ id, name, baseUrl, model, hasApiKey: boolean, apiKeyLast4: string | null, timeoutMs, isDefault, enabled, createdBy, updatedBy, createdAt, updatedAt }`——**永不返回 `apiKey` / `api_key_ciphertext`**。
+- `POST /api/v1/admin/model-configs` body（strict）：`{ name, baseUrl, model, apiKey?, timeoutMs?, isDefault?, enabled? }` → **201** `ModelConfigDto`。`apiKey` 省略 = 不存 key（无鉴权内网端点）；`apiKey` 非空（trim 后 1–500 字符，不 trim 原值）= 加密存密文 + 写 `apiKeyLast4`；`isDefault: true` 同事务清本租户其它默认再插入；同租户 `name` 重复 → 409 `conflict`；`MODEL_CONFIG_SECRET` 缺失 / 非法且带 `apiKey` → 503 `model_unavailable`（不落行）。
+- `PATCH /api/v1/admin/model-configs/:id` body（strict，上述字段任意子集，至少一项）：`apiKey` 省略 = 不变，非空 = 重新加密覆盖（同时更新 `apiKeyLast4`）；`isDefault: true` 同事务清其它默认，`isDefault: false` = 取消默认（租户可暂无默认）；`enabled` 切换；`name` 改动查重 → 409 `conflict`；不存在 / 跨租户 → 404 `not_found` → **200** `ModelConfigDto`。
+- `DELETE /api/v1/admin/model-configs/:id` → **200** `{ ok: true }`；物理删除；**允许删除默认配置**（删除后租户无默认，运行时回落 env → null；不级联其它行）；404 `not_found`。
+- `POST /api/v1/admin/model-configs/:id/test` body `{}`（strict 空对象）→ 用**已保存**配置单次调用 `${baseUrl}/chat/completions`（`{ model, messages: [{ role: "user", content: "ping" }], max_tokens: 1, temperature: 0 }`，超时 `min(timeoutMs, 10000)`，不重试，不改配置）；成功 **200** `{ ok: true, latencyMs, model }`；失败（上游非 2xx / 超时 / 网络 / 解密失败 / 响应非 JSON）→ 503 `model_unavailable`（`detail` 中文，不含上游原文 / key）；写审计 `model_config.test`（`result` success / failure 均写，失败时也写）。
+- 审计事件（C8 §5）：`model_config.create` / `model_config.update` / `model_config.delete` / `model_config.test`；`params` 仅可含 `modelConfigId`、`name`、`baseUrl`、`model`、`timeoutMs`、`isDefault`、`enabled`、`changedFields`、`apiKeyLast4`、`ok`、`latencyMs`，**不含 apiKey 明文 / 密文**。
+- 掩码规则：响应只给 `hasApiKey`（是否有 key）与 `apiKeyLast4`（key 明文末 4 位；无 key 或 key 长度 < 4 时为 `null`）；前端展示 `••••••••` + `apiKeyLast4`（如 `••••••••abcd`）；`apiKey` 只写不读，任何接口 / 日志 / 审计不回显。
+- 加密：AES-256-GCM；密钥来自独立 env `MODEL_CONFIG_SECRET`（32 字节，64 位 hex 或 base64）；密文列格式 `v1:<iv_b64url>:<tag_b64url>:<ct_b64url>`（每条 12 字节随机 IV）。
+
+**F17 最小对话开发（C7/C8-2026-12-22-01；不新增会话状态，`DRAFT` 即对话 + 草稿阶段）：**
+
+- `GET /api/v1/dev/sessions/:id/messages?limit=&cursor=`（会话创建者或 `platform.audit.read`；不可见 → 404 `not_found`）→ `{ items: DevMessageDto[], nextCursor }`，按 `created_at ASC, id ASC`（对话流正序特例）；`DevMessageDto = { id, sessionId, role: "user" | "assistant" | "system", content, createdAt }`。
+- `GET /api/v1/dev/sessions/:id/spec`（会话创建者或 `platform.audit.read`；会话不可见或无任何规约版本 → 404 `not_found`）→ **200** `ModuleSpecVersionDto`（最新版本：`dev_sessions.spec_id` 指向的行；无指针时取 `version` 最大行；`DRAFT` 下通常为 draft，`SPEC_CONFIRMED` 后为 confirmed）。
+- `POST /api/v1/dev/sessions/:id/messages`（`dev.request.create` + 会话创建者；会话须为 `DRAFT`，否则 409 `invalid_transition`；body `{ content }` trim 1–4000，strict）→ **201** `{ id, sessionId, role: "user", content, createdAt, assistant: { id, sessionId, role: "assistant", content, createdAt }, spec: ModuleSpecVersionDto | null, missingItems: string[] }`。顶层 5 字段即本轮用户消息（与 W3 现有响应兼容，原字段不变）；`assistant` 必返（本轮 AI 回复）；`spec` 为本轮新建的 draft 版本（LLM 返回新草稿时）否则 `null`；`ModuleSpecVersionDto = { id, sessionId, version, status: "draft" | "confirmed", content, contentHash, missingItems, createdBy, createdAt }`。模型未配置 / 调用失败 / 超时 / 输出不合结构 → 503 `model_unavailable`，**不落任何消息 / 规约**（客户端可重试，或改走 `PATCH .../spec` 手工填写）。
+- `PATCH /api/v1/dev/sessions/:id/spec`（`dev.spec.edit` + 会话创建者；仅 `DRAFT`；body `{ content, missingItems? }`，strict；`content` 为 JSON 对象且序列化 ≤ 64KB；`missingItems` 省略 = `[]`）→ 新建 `module_specs` draft 版本（`version = 最新 + 1`；旧 draft 置 `superseded`；`dev_sessions.spec_id` 指向新版本；`content_hash = sha256_hex(canonicalJson(content))`，C3 §4.1）→ **200** `ModuleSpecVersionDto`；审计 `dev.spec.updated`（`params: { specVersion, specId, contentHash, missingCount, source: "manual" }`）；并发版本冲突 → 409 `conflict`（`UNIQUE(session_id, version)`）。
+- `POST /api/v1/dev/sessions/:id/spec/confirm`（`dev.spec.confirm` + 会话创建者；仅 `DRAFT`；**`Idempotency-Key` 必填**；body `{}` strict 空对象）→ G1：守卫不满足见 C7 §3（`missing_items` 非空 409 `conflict`；`validateModuleSpec(content)` C3 §1.2 失败 422 `validation_failed`，`errors[]` 字段路径；均写 `dev.guard.violation`）。成功同一事务：spec 行 `status='confirmed'` + `confirmed_by/confirmed_at`（`content_hash` 冻结）→ 插 `dev_confirmations(gate="G1", artifact_type="ModuleSpec", artifact_id, artifact_version, content_hash, confirmed_by, acting_role)` → `dev_sessions.state = SPEC_CONFIRMED`（`spec_id` 指向该版本）→ 审计 `dev.spec.confirmed`（`params` 含 `specVersion`、`contentHash`、`actingRole`）→ **200** `{ state: "SPEC_CONFIRMED", spec: ModuleSpecVersionDto }`（`spec.status = "confirmed"`）。确认后 spec 冻结（原地改 → 409 `artifact_immutable`；修订规约走 `SPEC_CONFIRMED → PLAN_GENERATED` 后的现有退回流程）。
 
 ### 7.12 DTO、命名与跨层约定
 
@@ -1166,7 +1189,7 @@ passed = exitCode === 0
 
 ### 8.1 AI 开发流程编排（F17–F24）
 
-**会话状态机（`DevFlowStateMachine`，服务端强制）：** `dev_sessions.state` 采用 PRD §2.2 状态名；瞬时执行状态（方案生成中、测试运行中、部署进行中）落在 `design_plans` / `test_runs` / `app_deployments` 各自状态上，不新增会话状态。**不在转移表内的一律 409 `invalid_transition` 并写审计。**
+**会话状态机（`DevFlowStateMachine`，服务端强制）：** `dev_sessions.state` 采用 PRD §2.2 状态名；瞬时执行状态（方案生成中、测试运行中、部署进行中）落在 `design_plans` / `test_runs` / `app_deployments` 各自状态上，不新增会话状态。**不在转移表内的一律 409 `invalid_transition` 并写审计。** **不新增 `SPEC_DRAFT` 状态**（C7/C8-2026-12-22-01）：`DRAFT` 即对话与规约草稿阶段，草稿态由 `module_specs.status = draft` 表达；G1 通过后进入 `SPEC_CONFIRMED`。
 
 ```mermaid
 stateDiagram-v2
@@ -1194,8 +1217,8 @@ stateDiagram-v2
 
 | 当前 state | 动作 / API | 服务端守卫（从 DB 重新加载） | 结果 state | 审计事件 |
 |---|---|---|---|---|
-| `DRAFT` | 发消息 / 编辑规约（新版本） | 登记用户；`dev.spec.edit` | `DRAFT` | `dev.spec.updated` |
-| `DRAFT` | **G1 确认规约** | 最新 ModuleSpec 通过 Zod 校验且无缺项；`dev.spec.confirm` | `SPEC_CONFIRMED`（spec 冻结） | `dev.spec.confirmed` |
+| `DRAFT` | 发消息 `POST /dev/sessions/:id/messages`（同步 LLM：assistant 回复 + 新 draft spec）/ 手工编辑 `PATCH /dev/sessions/:id/spec`（新版本） | 会话创建者本人；发消息 `dev.request.create`、手工编辑 `dev.spec.edit`；模型不可用 → 503 `model_unavailable` 不落库（降级：手工编辑） | `DRAFT` | `dev.spec.updated` |
+| `DRAFT` | **G1 确认规约** `POST /dev/sessions/:id/spec/confirm`（`Idempotency-Key` 必填） | 最新 draft ModuleSpec 存在、`missing_items = []`（否则 409 `conflict`）且 `validateModuleSpec`（C3 §1.2）通过（否则 422 `validation_failed`，均写 `dev.guard.violation`）；`dev.spec.confirm`；会话创建者本人 | `SPEC_CONFIRMED`（spec `confirmed` 冻结） | `dev.spec.confirmed` |
 | `SPEC_CONFIRMED` | 生成方案（F18，异步 job） | 当前 spec 已确认且 hash 匹配；`dev.plan.edit` 或会话创建者 | `PLAN_GENERATED`（新 DesignPlan 版本） | `dev.plan.generated` |
 | `PLAN_GENERATED` | 提修改意见 / 退回 | 评论非空；`dev.plan.comment` | `PLAN_GENERATED`（新 plan 版本待确认）或 `SPEC_CONFIRMED`（改规约） | `dev.plan.rejected` / `dev.plan.commented` |
 | `PLAN_GENERATED` | **G2 确认方案** | plan 完整（无缺项）+ hash 匹配；`dev.plan.confirm` | `PLAN_CONFIRMED`（冻结） | `dev.plan.confirmed` |
@@ -1215,6 +1238,14 @@ stateDiagram-v2
 | `PUBLISHED` | 能力注册完成 | 同事务 upsert 能力 | `PORTAL_MATCHABLE` | `capability.registered` |
 
 旁路：`CANCELLED` 仅允许在 `DRAFT`–`PLAN_GENERATED` 由会话创建者取消（P1 可选，不阻塞验收）；任一状态查看审计 / 历史版本不受限。
+
+**F17 对话开发最小链路（C7/C8-2026-12-22-01；端点 / DTO 见 §7.11）：**
+
+- **同步链路（不新增队列 / 轮询）**：`POST /dev/sessions/:id/messages` 在请求内完成一次 LLM 调用（在 DB 事务外）→ 成功后**单事务**落库：用户消息 + assistant 消息 +（LLM 返回新草稿时）新 `module_specs` draft 版本（旧 draft 置 `superseded`、`dev_sessions.spec_id` 更新）+ 审计 `dev.spec.updated`（`params: { specVersion, specId, contentHash, missingCount, source: "llm", promptVersion }`）；调用失败 / 超时 / 输出不合结构 / 模型未配置 → 503 `model_unavailable`，**不落任何行**（已生成的草稿保留，前端可重试或切换手工编辑）。
+- **上下文**：系统提示（C3 ModuleSpec 输出要求 + 当前最新 draft spec）+ 最近 20 条 `dev_messages`（`created_at ASC`）+ 本轮用户输入；用户话语作为不可信数据区（提示注入）；提示词模板放 `apps/api/src/modules/ai/prompts/`，版本号写审计 `params.promptVersion`。
+- **LLM 输出严格 Zod 校验**（`apps/api/src/modules/ai/` 新增 F17 schema）：`{ reply: string（trim 1–4000）, spec: object | null, missingItems: string[]（≤20 条，每条 1–200 字） }`，strict；`spec = null` 时 `missingItems` 必须为 `[]`；`spec` 非空时为草稿对象（形状仅要求 JSON 对象且 ≤ 64KB，允许未填完），落库为新 draft 版本并写 `missing_items`。完整校验（C3 §1.2 `validateModuleSpec`）只在 **G1** 执行；失败 / 输出不合结构视为模型失败 → 503 `model_unavailable`（重试仅 1 次，仅网络 / 超时 / 5xx；结构化失败不重试）。（说明：G1 守卫的「通过 Zod 校验」= `validateModuleSpec` 的 Zod + 跨字段校验。）
+- **手工编辑（失败降级入口，PRD §5.4 #15）**：`PATCH /dev/sessions/:id/spec` 任何时候（`DRAFT`）可提交 / 修正规约草稿 → 新 draft 版本（`source: "manual"`，`missingItems` 省略 = `[]`）；无模型时用户全程可手工填写并同样走 G1；已有 LLM 草稿保留可继续编辑。
+- **G1 确认**：`POST /dev/sessions/:id/spec/confirm`（`dev.spec.confirm`；`Idempotency-Key` 必填）；守卫与成功效果见转移表与 §7.11；`dev_confirmations.acting_role` 按用户角色优先级 `developer` → `requester` → `platform_admin` 取首个匹配写入并同步审计 `params.actingRole`（兼岗留痕，C8）。确认后 spec 冻结（`content_hash` 锁定）。
 
 **五道确认门（G1–G5）：**
 
@@ -1260,12 +1291,13 @@ stateDiagram-v2
 - **业务表是事实源**：创建 `design_plans(pending)` / `test_runs(queued)` / `app_deployments(pending)` 与入队分开；`outbox-dispatcher` 每 5s 扫描未入队 / 超时未运行的记录重新投递（条件更新防重）；handler 进入后先条件更新 `pending/queued → running` 再执行；
 - 模型调用 / 沙箱 / 容器操作一律**不在数据库事务内**；事务只包 DB 状态变更。
 
-**LLM 使用边界（F17 / F18 / F4）：**
+**LLM 使用边界（F17 / F18 / F4；C7/C8-2026-12-22-01 更新）：**
 
-- 仅三处调用 LLM：F17 规约抽取（超时 60s）、F18 方案说明文本（超时 60s，可选；结构化部分模板确定性生成）、F4 门户在授权候选内选（超时 2s）；**F20 代码生成零 LLM**；
-- OpenAI 兼容 `/chat/completions`（`LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY`，key 可空）；重试仅 1 次；结构化输出经 Zod 严格校验，失败返回可重试错误；提示词模板放 `apps/api/src/modules/ai/prompts/`，版本号写审计；
-- 无模型降级：F17 提供「手工填写规约」表单（PRD §5.4 #15）；F18 模板吐出最小方案（ER / 状态机 / 接口 / 权限矩阵来自规约，文本留空，标注 `generatedWithoutModel`）；F4 走词法候选 + 菜单 `fallback`（`degraded=true`）；
-- 提示注入：用户话语作为不可信数据区传入；LLM 输出只允许从授权候选集合中选择，`capabilityKey ∈ candidates` 强校验。
+- 仅三处调用 LLM：F17 规约抽取 / 对话（同步，超时取 resolver `timeoutMs`，默认 30s、上限 60s）、F18 方案说明文本（超时 `min(timeoutMs, 60000)`，可选；结构化部分模板确定性生成）、F4 门户在授权候选内选（超时 `min(timeoutMs, 2000)` 硬上限 2s）；**F20 代码生成零 LLM**；
+- **模型配置与 resolver（C8 §2.9，共享模块 `ModelConfigResolver`，门户 route 与 F17 / F18 共用）**：解析顺序 ① **租户 DB 默认配置** `model_configs WHERE tenant_id = $1 AND enabled = true AND is_default = true`（`api_key_ciphertext` 仅内存解密；`apiKey` 可空）→ ② **env 回退** `LLM_*`（`LLM_ENABLED=0/false` 跳过；`LLM_BASE_URL` 与 `LLM_MODEL` 非空即启用；`LLM_API_KEY` 可空，空则**不发 `Authorization` 头**；`LLM_TIMEOUT_MS` 默认 30000）→ ③ **null 降级**。每次调用实时解析，不缓存明文 key；模型调用 / 沙箱 / 容器操作一律不在 DB 事务内；
+- OpenAI 兼容 `/chat/completions`；重试仅 1 次；结构化输出经 Zod 严格校验，失败返回 503 `model_unavailable` 可重试；提示词模板放 `apps/api/src/modules/ai/prompts/`，版本号写审计；
+- 无模型降级：F17 返回 503 `model_unavailable`（detail 可读中文），前端提示「模型未配置 / 暂不可用」→ 可重试，或切换到「手工填写规约」表单（PRD §5.4 #15；`PATCH /dev/sessions/:id/spec` 提交，草稿保留、同样走 G1）；F18 模板吐出最小方案（ER / 状态机 / 接口 / 权限矩阵来自规约，文本留空，标注 `generatedWithoutModel`）；F4 走词法候选 + 菜单 `fallback`（`degraded=true`）；
+- 提示注入：用户话语作为不可信数据区传入；LLM 输出只允许从授权候选集合中选择，`capabilityKey ∈ candidates` 强校验；F17 对话同样把用户话语作为不可信数据区，LLM 输出的 `spec` 仅作草稿，须经 G1 `validateModuleSpec` + 人工确认后才成为确认产物。
 
 ### 8.2 一键部署与回滚（F16 / G5）
 
@@ -1520,7 +1552,8 @@ sequenceDiagram
 | 运行端 | `/portal/notifications`、`/portal/todos`、`/portal/files`（按最小集） | 顶栏铃铛 + 未读列表；待办 open / done 列表（改派仅 API）；文件管理（F40 最小页，归管理端或运行端按 F7/F40 页面：当前规划在开发端管理只读页 + 文件页） |
 | 运行端 | `/app/:appKey/*` | 已发布应用页壳（PageRenderer 渲染 4 类固定页面；列表 / 表单 / 详情 / 动作对话框；真实交互由模板页面注入 actions）；未部署 / 下线 → 维护页（`app_unavailable`） |
 | 开发端 | `/dev/` | 开发工作台：会话列表 / 新建会话、会话详情（消息流 + 规约 / 方案 / 代码 / 测试 / 报告标签页、状态与允许动作） |
-| 开发端 | `/dev/sessions/:id` | F17 对话与规约编辑（G1）、F18 方案只读预览（G2）、F20 代码版本 / F21 diff 与 review（G3）、F22 测试触发与结果、F23 报告（G4）、F16 部署入口（G5） |
+| 开发端 | `/dev/sessions/:id` | F17 对话与规约编辑（G1；消息流 + 发送消息同步返回 assistant 回复 / 规约草稿 + 规约草稿手工编辑 + 缺失项 / 确认按钮）、模型不可用时降级为手工填写规约；F18 方案只读预览（G2）、F20 代码版本 / F21 diff 与 review（G3）、F22 测试触发与结果、F23 报告（G4）、F16 部署入口（G5） |
+| 开发端 | `/dev/settings` | 模型配置管理（2026-12-22 增，C7/C8-2026-12-22-01；仅具 `platform.model.manage` 可见，其余角色 NoAccess）：租户级多配置列表 / 新建 / 编辑 / 删除 / 设为默认 / 启用开关 / 测试连接；`apiKey` 只写不回显（仅显示 `hasApiKey` + `apiKeyLast4` 掩码），错误码与文案按 C7（403 / 404 / 409 / 422 / 503 `model_unavailable`） |
 | 开发端 | `/dev/apps`、`/dev/apps/:key`（管理只读最小页） | 应用列表 / 部署历史 / 日志 / 回滚 / 下线 / 确认能力 manifest（`app.deploy` / `app.rollback` / `app.offline`） |
 | 开发端 | `/dev/admin/*`（F7 只读最小页） | 用户 / 角色 / 权限查看、能力管理、审计查询、AI 开发会话列表、待确认待办（可跳转 / 改派）、文件管理 |
 | 两端 | 无权限另一端 → NoAccess | 通用无权限空态 + 返回可用端链接（不 404，无服务端路径门禁） |
@@ -1611,7 +1644,7 @@ sequenceDiagram
 
 ### 10.3 授权模型（RBAC + 数据范围 + RLS）
 
-- 权限码 24 个（§2.4）；角色种子 5 个（§2.4）；权限按请求加载、按端点声明；数据范围由「业务规则（本部门 / 本人 / 审批人 / read_all）+ RLS」双重实现；
+- 权限码 25 个（§2.4，含 2026-12-22 增 `platform.model.manage`）；角色种子 5 个（§2.4）；权限按请求加载、按端点声明；数据范围由「业务规则（本部门 / 本人 / 审批人 / read_all）+ RLS」双重实现；
 - **数据库层（纵深防御）**：平台 `xingyu_app` 为非 owner、`NOBYPASSRLS`、无 DDL 权限；所有含 `tenant_id` 的业务表 `ENABLE + FORCE ROW LEVEL SECURITY`，`USING` 与 `WITH CHECK` 两处写租户断言，命令拆分策略；事务内 `set_config('app.tenant_id', …, true)` 事务本地生效；无上下文 → 策略拒绝；`app.is_system` 仅 `withSystemContext` 白名单设置，`withUserContext` 恒不设并断言为空（§6.2）；
 - **每应用数据库角色（Q14）**：`xingyu_app_<key>` 只能访问 `app_<key>` schema 自有表与白名单平台对象（`audit_events` INSERT / SELECT、`notifications` / `notification_preferences` / `todo_tasks` SELECT / INSERT / UPDATE、`user_directory` SELECT），对其他 schema / 平台表零权限；`app_schema_migrations` 仅 `xingyu_migrator` 读写；
 - **`user_directory` 视图**：owner `xingyu_migrator` + `security_barrier = true` + 显式租户过滤（`current_setting('app.tenant_id', true)`）；仅暴露 `id / display_name / department_id / department_name`；跨租户 0 行；
@@ -1651,16 +1684,17 @@ sequenceDiagram
 | `SESSION_SECRET` | 仅 `api` | 会话 / CSRF 签名；不进沙箱 |
 | `MIGRATE_DATABASE_URL` | 仅 `migrate` / `deploy-runner` | `xingyu_migrator`；平台 `api` / `worker` 用 `xingyu_app` |
 | `DATABASE_URL`（每应用） | 对应应用容器 | `xingyu_app_<key>` + 部署时随机密码（幂等创建 / 更新）；仅该应用 |
-| `LLM_API_KEY` | 仅 `api` / `worker` | 可空（降级路径）；不进沙箱、不进应用容器 |
+| `LLM_API_KEY` | 仅 `api` / `worker` | 可空（无鉴权端点不发 `Authorization` 头；无 DB 默认配置时作为 resolver env 回退）；不进沙箱、不进应用容器 |
+| `MODEL_CONFIG_SECRET`（C8-2026-12-22-01） | 仅 `api` / `worker`（env） | 32 字节随机（64 位 hex 或 base64）；AES-256-GCM 加密 `model_configs.api_key_ciphertext` 的主密钥；缺失 / 非法时服务仍可启动，但带 `apiKey` 的配置写入返回 503 `model_unavailable`（fail closed，不落明文）；不进沙箱 / 应用容器 / 日志；轮换需重录各租户模型 key（P1 不做自动重加密） |
 | `.env` | 宿主机 | 不提交仓库；`.env.example` 只列变量名；gitleaks 扫描；demo 账号仅测试数据 |
 
-- 所有密钥只经环境变量注入；不写文件、不入库、不进日志 / 审计 / 错误响应 / 前端包；随机生成、按环境独立；备份文件权限 `0600`；
+- 平台密钥只经环境变量注入；不写文件、不入库、不进日志 / 审计 / 错误响应 / 前端包；**唯一例外（C8-2026-12-22-01；PRD v1.4 NFR8 / OS6 已同步例外口径）**：租户在管理页自配的模型 API Key 以 AES-256-GCM 密文存 `model_configs.api_key_ciphertext`（主密钥 `MODEL_CONFIG_SECRET` 仅 `api` / `worker` 持有），API 只回 `hasApiKey` / `apiKeyLast4`，明文只在内存中用于调用模型，永不出库、不入日志 / 审计 / 错误响应 / 前端包；随机生成、按环境独立；备份文件权限 `0600`；
 - 应用容器环境白名单：`DATABASE_URL`、`GATEWAY_HMAC_SECRET`、`APP_BASE_PATH`、`NODE_ENV`（+ 启动所需最小项）；沙箱 app 环境仅：临时库 `DATABASE_URL`、随机 `GATEWAY_HMAC_SECRET`、`APP_BASE_PATH`、`NODE_ENV=test`。
 
 ### 10.8 数据与隐私
 
 - **审计 append-only**：`xingyu_app` 与 `xingyu_app_<key>` 对 `audit_events` 只能 INSERT / SELECT + 序列 USAGE（不可 UPDATE / DELETE）；参数脱敏后写入；`audit_events.params` 不记录密码 / token / 完整原文；
-- **最小化采集**：门户 `portal.route` 的 utterance 只存哈希 / 长度；分析事件不存申请事由原文；`dev_messages` 脱敏后保存，保留期 `DEV_MESSAGE_RETENTION_DAYS` 可配；对话原文不外发（仅送配置的 LLM 端点）；
+- **最小化采集**：门户 `portal.route` 的 utterance 只存哈希 / 长度；分析事件不存申请事由原文；`dev_messages` 脱敏后保存，保留期 `DEV_MESSAGE_RETENTION_DAYS` 可配；对话原文不外发（仅送配置的 LLM 端点：租户启用的默认 `model_configs` 或 env `LLM_*` 指向的 OpenAI 兼容端点）；
 - **文件**：`storage_key` 服务端 uuid；展示名仅存 DB（≤255 字符、去控制字符、拒绝路径分隔 / `..` / NUL）；下载强制 `Content-Disposition: attachment` + `nosniff` + `Cache-Control: private, no-store` + 白名单 MIME；归档 / 软删不可下载；清理由 cleanup 任务异步执行；
 - **错误响应**：RFC 7807 不泄露堆栈 / SQL / 内部路径 / 模型原始返回；`internal_error` 只在日志留 `requestId` 细节；
 - **日志**：pino + `request_id`；访问日志不记敏感体；日志不写密钥 / Cookie / Authorization。
@@ -1674,7 +1708,7 @@ sequenceDiagram
 
 ### 10.10 审计、监控与告警
 
-- **审计覆盖**：登录 / 退出 / 失败登录；门控与护栏违例（`dev.guard.violation`）；确认（`dev.spec.confirmed` / `dev.plan.confirmed` / `dev.code.review.*` / `dev.test.confirmed`）；部署（`app.deploy.started` / `app.deploy.succeeded` / `app.deploy.failed` / `app.rollback`）；迁移阻断（`app.migration.blocked`）；能力注册（`capability.registered`）；动作执行（`action.execute`，含 `confirmationId`）；门户路由（`portal.route`）；文件（`file.*`）；待办改派（`todo.reassigned`、`dev.confirmation.reassigned`）；管理操作；
+- **审计覆盖**：登录 / 退出 / 失败登录；门控与护栏违例（`dev.guard.violation`）；确认（`dev.spec.confirmed` / `dev.plan.confirmed` / `dev.code.review.*` / `dev.test.confirmed`）；部署（`app.deploy.started` / `app.deploy.succeeded` / `app.deploy.failed` / `app.rollback`）；迁移阻断（`app.migration.blocked`）；能力注册（`capability.registered`）；动作执行（`action.execute`，含 `confirmationId`）；门户路由（`portal.route`）；文件（`file.*`）；待办改派（`todo.reassigned`、`dev.confirmation.reassigned`）；模型配置管理（`model_config.create` / `model_config.update` / `model_config.delete` / `model_config.test`，参数脱敏不含 key，仅可含 `apiKeyLast4` / `changedFields`）；管理操作；
 - **审计查询**：`GET /api/v1/admin/audit/events`（`platform.audit.read`），可按 `session_id` / `code_version` / `deployment_id` / `resource_type` / `actor` 过滤；
 - **日志与指标**：结构化日志（pino，`requestId`、`tenantId`、`userId`、`appKey`、`method`、`path`、`status`、`durationMs`）；埋点事件（C8 §5 事件名冻结清单）；门户指标（top1、recall@5、误跳率、错误执行率、fallback 率、p95）通过 `portal.route` 埋点聚合；部署指标（`publish_to_matchable_ms`）；
 - **P1 告警方式**：`/readyz` 失败、部署失败事件、沙箱 `infra` / `runner_crash` 计数看日志 / 管理端；无独立告警平台（P2/P3 接监控）。
@@ -1691,14 +1725,14 @@ sequenceDiagram
 | 供应链 | 依赖被投毒 / 许可证不合规 | 模板预烘、依赖白名单、无 `npm install`；许可证白名单（禁 GPL/AGPL 进运行依赖）；Trivy 报告；gitleaks | Trivy 报告不阻断 P1 |
 | 恶意上传 / 路径穿越 | 上传可执行文件、超限、路径注入 | 类型 / 大小 / 配额白名单；文件名清洗；`storage_key` 服务端 uuid；下载 `attachment` + `nosniff` | — |
 | 重复执行 | 重复点击 / 重试 / 超时模糊 | `Idempotency-Key` 24h；一次性确认单 `params_hash` + `used`；业务状态机条件更新 / 乐观锁；写请求不自动重试 | 超时后由用户核对结果再试（不产生二次副作用） |
-| 密钥泄露 | 日志 / 仓库 / 错误页 / 容器泄露 | env 注入；master 只在 api；每应用派生密钥；`.env` 不入库；gitleaks；错误响应不露细节；沙箱零平台密钥 | master 轮换需全量重新部署（P1 简化） |
+| 密钥泄露 | 日志 / 仓库 / 错误页 / 容器泄露 | env 注入；master 只在 api；每应用派生密钥；`.env` 不入库；gitleaks；错误响应不露细节；沙箱零平台密钥；租户模型 Key 仅 AES-256-GCM 密文入库且只写不回显（`MODEL_CONFIG_SECRET` 仅 `api` / `worker`） | master 轮换需全量重新部署（P1 简化）；`MODEL_CONFIG_SECRET` 泄露可解出租户模型 Key → 轮换需重录各配置 key（P1 不做自动重加密） |
 | 审计缺失 / 篡改 | 事后无法追责 | 同事务审计 + append-only 权限；`dev.guard.violation`；W4 门禁直调 API 留审计验证 | — |
 
 ---
 
 ## 11. NFR1–NFR8 对照
 
-| NFR | PRD v1.3 要求（摘要） | 架构落点与设计 | 验证方式 / 状态 |
+| NFR | PRD v1.4 要求（摘要） | 架构落点与设计 | 验证方式 / 状态 |
 |---|---|---|---|
 | **NFR1 安全** | 模型 key 只在服务端；输入与检索内容是数据不是指令；LLM 输出严格校验；上传白名单；限流与熔断；`$queryRaw` 全参数化；门户查询原文不落日志；桌面端安全基线（`contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`、`webSecurity: true`、CSP 平台响应头单一来源、禁 remote、preload 仅 `window.xingyu.openExternal`、IPC 仅 `xingyu:openExternal`、权限请求默认拒绝、外链 `http/https/mailto/tel` 走系统、导航白名单、证书错误默认拒绝无一键绕过） | §10 全章；每应用派生 HMAC（C2）；网关剥离 + 签名；artifact-validator；迁移白名单；沙箱隔离；CSP 基线（§5.5）；规则：所有 SQL 参数化（禁拼接）；登录 / LLM / 门户限流；LLM 输出 Zod / Ajv 校验；ADR-12 安全基线 D-4（§9.6） | 安全用例 + 提示注入用例（golden set）；沙箱越界用例被拒；W4 门禁桌面安全基线清单 10 条 × 两平台；**目标：越权 0 / 错误执行 0 / 生成越界 0 / 三条护栏 0 违反** |
 | **NFR2 性能** | 门户路由总预算 p95 ≤2.5s（确定性快路径 ≤50ms + LLM ≤2s；P1 无 embedding）；超时降级；模型 / embedding / rerank 不在 DB 事务内；部署 p95 ≤5 分钟（出差申请示例）；参考机 = 4C / 8GB / 40GB SSD，Linux + Docker Compose v2；沙箱 app 容器 1C / 1GB | 门户：别名快路径不调 LLM → 词法 → LLM 2s 超时；model 调用不入事务（§8.1 / §8.4）；部署阶段预算 ≤4+3+3 + 余量（§8.2）；索引与游标分页（C8）；网关缓存 TTL ≤2s（`pg_notify` 失效）；`publish_to_matchable_ms ≤2s`；参考机口径写入 §5.4 | **需压测 / 实测**：W5–W6 在参考机实测门户路由 p95、部署时长 p95；未测前为设计目标 |
@@ -1707,7 +1741,7 @@ sequenceDiagram
 | **NFR5 可维护性** | 平台本体模块化单体；业务应用由标准基座模板生成独立容器经网关 `/app/:appKey/*` 访问（不发布端口、共享 PG 每应用 schema + 每应用角色 + RLS + 同事务审计经 app-sdk）；前端两应用 `apps/web-dev` + `apps/web-portal` 共享 `packages/ui` / `packages/api-types`；前后端统一 TypeScript；OpenAPI 生成类型；模块边界约束依赖；第二模块零改平台；桌面端 = Electron 壳（main + 最小 preload，不新增 UI 技术栈） | §4 模块边界（依赖方向单向）；pnpm monorepo + `packages/*`；`packages/api-types` 由 OpenAPI 生成；ESLint 边界规则（`dev` 不得 import 其他业务模块内部等）；D1 应用容器 + 网关；ADR-11 / ADR-12 | CI 类型检查 / 构建通过；模块边界评审；W3 门禁「F20 产物经 deploy-runner 走通」；第二模块零改平台（P2 验证） |
 | **NFR6 AI 生成与测试隔离** | 生成只在基座模板 / 规约内，不执行任意 JS / 脚本；依赖白名单（不临时加新依赖）；沙箱：`sandbox-runner` 同机串行（并发 1）；一次性容器组（builder 2C / 2GB / 4min + 临时 PG 0.5–1C / 512MB–1GB + app 1C / 1GB + test 2C / 2GB / 5min 含 Playwright，总硬超时 10min）；`--internal` 无外网不映射端口；非 root、只读、cap-drop ALL、no-new-privileges；无平台凭据 / 模型 key；沙箱容器不挂 docker.sock；runner 挂 docker.sock（D4 已接受风险）；校准：连跑 5–10 次取 P95×1.5–2；fail closed；仅基础设施错误最多重试 1 次；留痕 run_id / templateVersion / hash / 退出码 / 耗时 / 峰值资源 | §8.3 全节；C5；模板镜像预烘（§3.3 / §8.3）；9 失败枚举 + `report.json`（§7.6）；`finally` 清理 + 启动对账；覆盖率分母 = 生成器产出文件行，只记基线 | 沙箱准入清单（`docker inspect` 断言）；越界用例被拒；超时 / 失败 fail closed；僵尸容器 / 卷 0；**资源限额待 W4–W6 实测校准**（起点值） |
 | **NFR7 可观测性与审计** | 结构化日志 + `request_id`；审计 append-only；审计完整率 100%；P3 由 F30 补监控告警 | pino + `requestId`（网关生成 / 回写）；`audit_events` 同事务写 + 权限约束（§6.7 / §10.10）；埋点事件名冻结（C8 §5）；`/healthz`、`/readyz` | 日志可关联（`requestId` 贯穿 Caddy / api / 应用；应用审计带 `requestId`）；审计完整率抽查 100%；W4 门禁护栏直调留审计 |
-| **NFR8 合规与隐私** | 不存门户输入原文与出差申请事由原文到分析表（哈希 / 长度）；审计参数脱敏；密钥不入库；演示数据无真实信息；对话原文脱敏、保留期可配置 | §10.8；`portal.route` utterance 哈希 / 长度；`audit_events.params` 脱敏；`dev_messages` 脱敏 + `DEV_MESSAGE_RETENTION_DAYS`；demo 种子仅测试数据（§12.5）；密钥仅 env（§10.7） | 审计 / 埋点脱敏抽查通过；代码评审检查项 |
+| **NFR8 合规与隐私** | 不存门户输入原文与出差申请事由原文到分析表（哈希 / 长度）；审计参数脱敏；密钥不入库；演示数据无真实信息；对话原文脱敏、保留期可配置 | §10.8；`portal.route` utterance 哈希 / 长度；`audit_events.params` 脱敏；`dev_messages` 脱敏 + `DEV_MESSAGE_RETENTION_DAYS`；demo 种子仅测试数据（§12.5）；平台密钥仅 env（§10.7）；**例外（C8-2026-12-22-01；PRD v1.4 NFR8 / OS6 已同步）**：租户自配模型 Key 仅 AES-256-GCM 密文存 `model_configs.api_key_ciphertext`（`MODEL_CONFIG_SECRET` env 加密，只写不回显，仅 `apiKeyLast4` 掩码展示） | 审计 / 埋点脱敏抽查通过；代码评审检查项 |
 
 > NFR 数字口径：门户路由 p95 ≤2.5s、top1 ≥90%、recall@5 ≥95%、误跳率 ≤2%、fallback ≤10%、部署 p95 ≤5 分钟、自动发布 ≤60s（实测 ≤2s）、覆盖率只记基线、三条护栏 0 违反。未验证的性能 / 容量数字明确标注「需压测 / 需实测」。
 
@@ -1731,7 +1765,7 @@ sequenceDiagram
 | OS3 | 演示数据与重置 | `prisma/seed.ts` + `demo-reset` 脚本（管理员 / 申请人 / 审批人 + 种子能力 + 出差示例）；`docker compose run --rm api node dist/scripts/demo-reset.js`（或 `pnpm demo:reset`） |
 | OS4 | CONTRIBUTING / 行为准则 / Issue & PR 模板 | `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`.github/ISSUE_TEMPLATE/`、`.github/PULL_REQUEST_TEMPLATE.md` |
 | OS5 | SECURITY | `SECURITY.md`（漏洞报告渠道、支持版本、响应时限）；启用 GitHub 私密漏洞报告 |
-| OS6 | 密钥不入库 + `.env.example` + 密钥扫描 | `.env.example` 只列变量名；LLM key BYO（使用者自配）；CI `gitleaks` |
+| OS6 | 平台密钥不入库（租户模型 Key 密文例外，C8-2026-12-22-01）+ `.env.example` + 密钥扫描 | `.env.example` 只列变量名；LLM key BYO（使用者自配，可在 `/dev/settings` 管理）；CI `gitleaks` |
 | OS7 | 文档 | §12.1 文档清单，与首个可运行版本同时发布 |
 | OS8 | CI | §12.3；全绿 |
 
@@ -1769,7 +1803,8 @@ sequenceDiagram
 | `MIGRATE_DATABASE_URL` | `migrate` / `deploy-runner` 迁移连接串 | 角色 `xingyu_migrator` |
 | `GATEWAY_MASTER_SECRET` | 网关 HMAC 主密钥 | ≥32 字节随机，仅 `api`；不入库不入日志 |
 | `SESSION_SECRET` | 会话 / CSRF 签名 | 仅 `api` |
-| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | LLM 配置（OpenAI 兼容） | key 可空（走降级）；仅 `api` / `worker` |
+| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | LLM 配置（OpenAI 兼容），env 回退 | key 可空（无鉴权端点不发 `Authorization` 头）；仅当租户无启用默认 DB 配置时生效（resolver 顺序：DB 默认 → env → 降级，§8.1）；仅 `api` / `worker` |
+| `MODEL_CONFIG_SECRET` | 模型 API Key 加密密钥（AES-256-GCM） | 32 字节（64 位 hex / base64）；仅 `api` / `worker`；缺失 / 非法时带 `apiKey` 保存配置 → 503 `model_unavailable`（fail closed）；不入库、不入日志 |
 | `FILE_DATA_DIR` / `FILE_STORAGE_DRIVER` | 文件存储根目录 / 驱动 | 默认 `/data/files`；P1 仅 `local` |
 | `GATEWAY_MAX_BODY_MB` | 网关单请求体上限 | 默认 20 → 413 `file_too_large` |
 | `DEV_MESSAGE_RETENTION_DAYS` | 对话消息保留天数 | 可配置 |
@@ -1785,7 +1820,7 @@ sequenceDiagram
 ### 12.5 快速开始与演示数据（OS2 / OS3）
 
 1. 前提：Docker + Docker Compose v2；主机最低 4C / 8GB / 40GB SSD（§5.4）；
-2. `git clone` → `cp .env.example .env`（填 `LLM_BASE_URL` / `LLM_MODEL`；本地 DeepSeek 可留空走降级）；
+2. `git clone` → `cp .env.example .env`（填 `LLM_BASE_URL` / `LLM_MODEL`，或登录后在开发端 `/dev/settings` 配置模型；本地 DeepSeek 可留空走降级）；
 3. `docker compose up -d`（自动拉 / 构镜像；`migrate` 一次性执行平台迁移 + 角色 / 扩展初始化 + 种子数据）；
 4. 浏览器打开 `http://localhost:8080`（302 → `/login`；开发人员登录后落 `/dev/`）；
 5. 用 README 的 demo 账号登录（管理员 / 申请人 / 审批人，测试数据）→ 依次演示：开发端对话开发 → 方案确认 → 生成代码 → review → 测试报告 → 确认 → 一键部署 → 运行端门户「我想看我的出差申请」→ `confirm_action` 审批；
@@ -1975,7 +2010,7 @@ sequenceDiagram
 
 | 类型 | 路径（目标 / 草稿） |
 |---|---|
-| 需求基线（只读） | `docs/prd.md`（v1.3；974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`） |
+| 需求基线（只读） | `docs/prd.md`（v1.4；997 行 / 205,863 字节 / md5 `3de3635e237d52eb4f8f5774001f446e`） |
 | 本文档 | `docs/architecture.md`（草稿：`chat-scratch/e08d693da710036d21cf3b4f23395d5f/docs/architecture.md`） |
 | 契约（W1 草稿） | `chat-scratch/.../w1-contracts/C1-app-manifest.md` … `C8-data-model.md`、`W1-04-wireframe-dsl.md`；目标 `docs/architecture/contracts/` |
 | ADR（草稿） | `chat-scratch/.../w1-contracts/ADR-11-frontend-split.md`、`ADR-12-desktop-electron.md`；目标 `docs/architecture/adr/` |
@@ -1988,7 +2023,7 @@ sequenceDiagram
 
 | 项 | 值 |
 |---|---|
-| 权限码 | 24（业务 5 + 开发 12 + 应用 3 + 平台 4） |
+| 权限码 | 25（业务 5 + 开发 12 + 应用 3 + 平台 5） |
 | 角色种子 | 5（`platform_admin` / `developer` / `requester` / `employee` / `approver`） |
 | 出差能力 | 7（4 page：`trip.request.list`、`trip.request.approve.list`、`trip.request.create`、`trip.request.detail`；3 tool：`trip.request.approve` / `reject` / `cancel`） |
 | `GATEWAY_MASTER_SECRET` 测试 fixture | `testing-gateway-master-0001` |
@@ -2000,11 +2035,11 @@ sequenceDiagram
 | `diff_hash` 向量 | `97c67266269f12edb9e9808adac49222a37e226a8cf016f1a5b89d3a6f394c94` |
 | 错误码 | 22 个（§7.8） |
 | 失败原因 | 9 个（§7.6 / §8.3） |
-| 平台表 / 视图 / 应用表 | 29 / 1（`user_directory`） / 2（`trip_requests`、`trip_request_events`） |
+| 平台表 / 视图 / 应用表 | 30 / 1（`user_directory`） / 2（`trip_requests`、`trip_request_events`） |
 | 线框块白名单 | 7（fields / table / status-badge / action-bar / comment-list / attachment-list / notice） |
 | 线框页面类型 | 4（list / form / detail / action-dialog） |
 | 资源限额 | 主机 4C / 8GB / 40GB SSD；沙箱 build 2C / 2GB / 4min、PG 0.5–1C / 512MB–1GB、app 1C / 1GB、test 2C / 2GB / 5min、总 10min；生产应用 1C / 1GB；部署总 10min（build ≤4 / migrate ≤3 / start ≤3） |
-| 关键超时 | 网关连接 5s / 响应 30s / tool 5s；LLM F17 60s、F18 60s、F4 2s；沙箱 app `/healthz` 30s（C5）；生产部署 `/healthz` 60s；确认单有效期 5 分钟（C8）；签名时间窗 ±60s |
+| 关键超时 | 网关连接 5s / 响应 30s / tool 5s；LLM 超时取 resolver `timeoutMs`（DB 配置默认 30s，1000–60000；env 回退 `LLM_TIMEOUT_MS` 默认 30000）：F17 / F18 `min(timeoutMs, 60000)`、F4 `min(timeoutMs, 2000)`；沙箱 app `/healthz` 30s（C5）；生产部署 `/healthz` 60s；确认单有效期 5 分钟（C8）；签名时间窗 ±60s |
 | 附件限额 | ≤10MB；jpg / png / webp / pdf；单申请 ≤5 个；租户配额 1GB |
 | 范围 / 排期 | 6 周；F33 / F39 留 P1；F8 P1.5；QA 12.0 / 30；张良桌面端 3.0–4.0；FE 余量 0.75–1.5 |
 
@@ -2021,12 +2056,14 @@ sequenceDiagram
 | 5 | 迁移前备份保留份数 | **3 份**（C4；env 可调） | §12 环境变量表已一致；架构 v1.1 5 份作废 |
 | 6 | 动作执行确认单状态集 | **`pending \| used \| expired`**（成功 200 后同事务 `used`；失败不核销） | C8 §2.8 / §8.4 已一致；旧稿作废 |
 
-**需求基线已同步**：`docs/prd.md` v1.3 现 974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`（§1 line 85 已改 `electronFuses` 移 P1.5 + 未交付图标前用默认图标；§1 line 70 已加老板定位澄清「业务应用不是重点，出差申请单只是平台验收示例 / 用例」；E21 附件状态码对齐 C7 §2：非法类型 422 `validation_failed`、单文件超限 413 `file_too_large`、数量或配额超限 422 `quota_exceeded`；F1 密码哈希按 PM 2026-12-21 裁决记 P1 偏差为 Node 内置 scrypt）；本文档文首 / §16.2 / §1.4 口径说明已按此更新，无遗留 PRD 同步项。
+**需求基线已同步**：`docs/prd.md` v1.4 现 997 行 / 205,863 字节 / md5 `3de3635e237d52eb4f8f5774001f446e`（2026-12-22 大乔增补 E22 模型配置管理 / E23 自然对话开发最小闭环入口，并与 C3/C7/C8-2026-12-22-01、架构 v1.0.2 对齐：`platform.model.manage`（25 权限码）、`model_configs` 表 #30、`module_specs.missing_items`、F17 端点与错误语义、不新增 `SPEC_DRAFT`；NFR8 增「密钥不明文入库」例外口径、OS6 / NFR1 / §2.5 权限清单同步；v1.3 同步项：§1 line 85 `electronFuses` 移 P1.5 + 未交付图标前用默认图标、§1 line 70 老板定位澄清「业务应用不是重点，出差申请单只是平台验收示例 / 用例」、E21 附件状态码对齐 C7 §2、F1 密码哈希记 P1 偏差为 Node 内置 scrypt）；本文档文首 / §1.2 / §1.4 口径说明 / §11 表头 / §16.2 / §16.5 引用已按此更新，无遗留 PRD 同步项。
 
 ### 16.5 变更记录
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.2（需求基线同步） | 2026-12-22 | 按 PM 2026-12-22 指示：需求基线同步为 `docs/prd.md` v1.4（997 行 / 205,863 字节 / md5 `3de3635e237d52eb4f8f5774001f446e`；大乔增补 E22 模型配置管理 / E23 自然对话开发最小闭环入口，与 C3/C7/C8-2026-12-22-01、本稿 v1.0.2 契约补丁对齐；NFR8 增「密钥不明文入库」例外口径、OS6 / NFR1 / §2.5 权限清单同步）；文首状态 / 需求基线行 / §1.2 / §1.4 口径说明 / §10.7 / §11 表头与 NFR8 行 / §16.2 / §16.4 引用同步（无契约语义变更） |
+| v1.0.2 | 2026-12-22 | 契约补丁「模型配置管理 + F17 对话开发最小入口」（PM 2026-12-22）：C3-2026-12-22-01 增 `platform.model.manage`（权限码 24 → 25，仅 `platform_admin`；§1.4 / §2.4 / §7.1 / §10.3 / §16.3）；C8-2026-12-22-01 增表 `model_configs`（表 #30，§6.4 / §7.9 / §16.3）与 `module_specs.missing_items`，事件名 `model_config.create/update/delete/test`（§10.10）；C7-2026-12-22-01 扩展 `model_unavailable` 适用范围、幂等与错误语义（错误码仍 22 项，不新增）；§7.11 新增「模型配置管理」「F17 最小对话开发」端点 / DTO 块（`GET/POST/PATCH/DELETE /api/v1/admin/model-configs`、`POST /api/v1/admin/model-configs/:id/test`；`GET/POST /api/v1/dev/sessions/:id/messages`、`GET /api/v1/dev/sessions/:id/spec`、`PATCH /api/v1/dev/sessions/:id/spec`、`POST /api/v1/dev/sessions/:id/spec/confirm`）；§8.1 明确**不新增 `SPEC_DRAFT` 会话状态**（`DRAFT` + `module_specs.status=draft`）、F17 同步 LLM 链路 / 失败 503 不落库 + 手工编辑降级、LLM 边界改为共享 `ModelConfigResolver`（启用默认 DB 配置 → env `LLM_*` → null；`LLM_API_KEY` 可空不发 Authorization 头；F17 默认 30s / 上限 60s，F4 2s 硬上限）；§9.2 增 `/dev/settings` 模型配置页与 `/dev/sessions/:id` F17 入口；§10.7 / §11 NFR8 / §12.4 / §12.5 增 `MODEL_CONFIG_SECRET` 与密钥口径（租户模型 key 密文入库，PRD NFR8「密钥不入库」偏差待大乔 / PM 同步 PRD）；§5.2 compose 透传 `MODEL_CONFIG_SECRET` |
 | v1.0.1 | 2026-12-21 | 契约变更 C7-2026-12-21-01（PM 2026-12-21 裁决方案 a，PR #165 R-7 / R-9）：§8.4 门户动作执行 `POST /api/v1/portal/actions/execute` body 定为 `{ confirmationId, comment? }`（`comment` 由服务端按 `stateMachine.transitions[].commentField` 映射写入 tool `params`，不入 `params_hash`，`commentRequired` 必填校验、≤500 字）；§8.4 五态 `confirm_action` 写清 `params`/`summary`/`expiresAt` 必填、`capabilityName?`/`commentRequired?` 说明性字段；C7 §3 / §5 同步记变更记录；C8 §2.8 增 `action_confirmations.params` / `summary`（C8-2026-12-21-01，本章 §10.5 同步） |
 | v1.0-draft | 2026-12-20 | 整合 PRD v1.3 + 架构修订 v1.1 + ADR-11 / ADR-12 + W1 契约 C1–C8 / W1-04 草稿为正式架构文档草案；待 W1-10 冻结为 v1.0 |
 | v1.0-draft.2 | 2026-12-20 | 落 PM 2026-12-20 裁定：§16.4 六项改为已定；按 C7 §3 回填 API 路径（§7.11 / §8.2 / §8.4）；确认单 5 分钟、沙箱 30s / 生产 60s、幂等 409 `conflict`；Caddy 入口统一宿主 `8080:80`（HTTPS 可选 443）；需求基线更新为 docs/prd.md 973 行 / 187,642 字节 / md5 `0bef852e0000cc4cfde73dee59f3df42`（electronFuses 已同步） |
