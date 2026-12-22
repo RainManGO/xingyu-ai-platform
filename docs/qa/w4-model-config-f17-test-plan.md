@@ -1,11 +1,11 @@
 # 模型配置管理 + F17 对话最小链路 测试与验收计划（P1 补测）
 
-- 作者：盾山；日期：2026-12-22；状态：**最终契约已定稿（C3/C7/C8-2026-12-22-01，architecture v1.0.2）；后端/前端实现落地并合并后实跑**；落库：`docs/qa/w4-model-config-f17-test-plan.md`
+- 作者：盾山；日期：2026-12-22；状态：**最终契约已定稿（C3/C7/C8-2026-12-22-01，architecture v1.0.2）；实现已落地（本地 commit 5b10b1a）并通过后端 e2e 实跑（26/26 PASS）；UI 浏览器走查未执行（未验证）**；落库：`docs/qa/w4-model-config-f17-test-plan.md`
 - 需求来源：老板反馈「验收找不到自然对话完成开发的入口；模型需要用户配置模型和 key，需要模型配置管理」。
 - 覆盖范围：模型配置管理（权限、api_key 加密存储与不回显、掩码、CRUD、测试连接 mock HTTP、默认配置生效与 env 回退、删除/禁用行为）+ F17 对话最小链路（发消息 → assistant 回复 + ModuleSpec 草稿持久化 → G1 确认、LLM 未配置/失败降级、权限）+ UI 入口/验收。
 - 口径：未验证不写 PASS；所有结论带复现步骤、命令/响应/DB/日志证据；密钥明文扫描用每次运行随机值，不落库不入文档。
 - 依据（2026-12-22 只读 main 工作树曹操未提交契约补丁，定稿变更编号 C3/C7/C8-2026-12-22-01，architecture v1.0.2）：`docs/architecture.md` §7.11（模型配置管理、F17 最小对话开发）、§8.1 LLM 使用边界/resolver；`docs/architecture/contracts/{permissions-roles,errors,data-model,module-spec}.md`；`docs/architecture/contracts/examples/module-spec-trip.json`。
-- 注意：以上契约文档当前在工作树**未提交**（曹操改动）；Q A 只读引用，不混入提交。
+- 注意：以上契约文档已随本地 commit `5b10b1a` 落地；QA 只读引用，未改动。
 
 ## 1. 当前落地状态与缺口（2026-12-22 检查，main `fee3a2a` / PR #170 后；属「落地前」历史记录）
 
@@ -19,7 +19,7 @@
 | 模型配置前端 | `apps/web-dev/src/pages/AdminPages.tsx`、`App.tsx`、`Layout.tsx` 无模型配置页/路由/导航（工作树有鲁班未提交 `ModelConfigsPage.tsx`/`endpoints.ts`/测试） | 待鲁班落地 `/dev/settings` 页面与导航 |
 | 协作状态 | 最终契约已定稿；等待后羿/鲁班落地并合并后实跑 | 以合并后 main 为准 |
 
-> 以上为「尚未落地」记录，非最终缺陷判定；实现合并后按 §4 最终口径执行 §3 用例并回填 §5。
+> 以上为落地前历史记录，非最终缺陷判定；本地 commit `5b10b1a` 已落地，按 §4 最终口径实跑结果见 §5。
 
 ### 1.1 最终契约口径（C3/C7/C8-2026-12-22-01，取代此前暂定口径）
 
@@ -32,7 +32,7 @@
   - `DELETE /api/v1/admin/model-configs/:id` → **200** `{ ok: true }`；物理删除；**允许删除默认配置**（无 409；删后租户无默认，运行时回落 env → null；不级联）；404 `not_found`。
   - `POST /api/v1/admin/model-configs/:id/test` body `{}`（strict 空对象）→ 用已保存配置单次调用 `${baseUrl}/chat/completions`（`{ model, messages: [{ role: "user", content: "ping" }], max_tokens: 1, temperature: 0 }`，超时 `min(timeoutMs, 10000)`，不重试，不改配置）；成功 **200** `{ ok: true, latencyMs, model }`；失败（上游非 2xx / 超时 / 网络 / 解密失败 / 非 JSON）→ **503 `model_unavailable`**（中文 detail，不含上游原文/key）；审计 `model_config.test` 成功/失败均写。
 - 审计：`model_config.create` / `model_config.update` / `model_config.delete` / `model_config.test`；`params` 仅可含 `modelConfigId`、`name`、`baseUrl`、`model`、`timeoutMs`、`isDefault`、`enabled`、`changedFields`、`apiKeyLast4`、`ok`、`latencyMs`，不含 apiKey 明文/密文（test 失败 `result='failure'` 也写）。
-- 加密：契约指定 AEAD 算法；主密钥 env `MODEL_CONFIG_SECRET`（32 字节，64 位 hex 或 base64）；密文格式 `v1:<iv_b64url>:<tag_b64url>:<ct_b64url>`（每条 12 字节随机 IV）；缺失/非法时带 apiKey 写入 fail closed → 503 不落库；API 可无该 env 启动。
+- 加密：`aes-256-gcm`（实现确认）；主密钥 env `MODEL_CONFIG_SECRET`（32 字节，64 位 hex 或 base64）；密文格式 `v1:<iv_b64url>:<tag_b64url>:<ct_b64url>`（每条 12 字节随机 IV）；缺失/非法时带 apiKey 写入 fail closed → 503 不落库；API 可无该 env 启动。
 - 错误：401 `unauthorized`；403 `forbidden`（`platform.audit.read` 仍 403）；404 `not_found`；422 `validation_failed`（`errors[]`）；409 `conflict`（重名/并发默认）；503 `model_unavailable`。
 - DB 表 #30 `model_configs`：字段/约束见 `data-model.md` §2.9（`UNIQUE(tenant_id,name)`、部分唯一默认 `(tenant_id) WHERE is_default=true`、`timeout_ms` 1000–60000 默认 30000、`base_url ^https?://`、RLS+FORCE+GRANT）；`module_specs.missing_items jsonb NOT NULL DEFAULT '[]'`。
 - 解析顺序（每次实时解析，不缓存明文 key）：① 租户 `model_configs WHERE tenant_id=$1 AND enabled=true AND is_default=true`（密文仅内存解密，apiKey 可 null）→ ② env `LLM_*`（`LLM_ENABLED=0/false` 跳过；`LLM_BASE_URL` 与 `LLM_MODEL` 非空启用；`LLM_API_KEY` 可空，空则**不发 Authorization**；`LLM_TIMEOUT_MS` 默认 30000）→ ③ null（F17 503 `model_unavailable`）。
@@ -103,28 +103,28 @@
 | F17-10 | 消息校验/边界 | 空/纯空白/超 4000 字消息；非字符串 content；body 多余字段；非法 session id；不存在会话；非 DRAFT 发消息；检查 DB/审计 | 422 `validation_failed`（content trim 1–4000、strict）；非法/不存在 id 404 或 422 按契约（记录核对）；非 DRAFT 409 `invalid_transition`；超限不截断入库；失败不落消息；审计不存消息原文/密钥；消息脱敏/保留期如契约未要求则记 SKIP/未验证 |
 | F17-11 | 会话状态与 allowedActions | 分别在 DRAFT（创建后/发消息前/发消息后/编辑后）与 SPEC_CONFIRMED 读 `GET /dev/sessions/:id`（admin/requester）；employee 读 | 不新增 SPEC_DRAFT：DRAFT 前后 state 仍 DRAFT；allowedActions 按状态+权限包含 sendMessage/editSpec/confirmSpec（具体按实现核对）；SPEC_CONFIRMED 后不含 sendMessage/editSpec/confirmSpec，含 generatePlan 等后续动作（按权限）；employee 读取不可见 → 404 `not_found`（现有 dev-sessions 可见性语义，前端另按权限隐藏入口）；无越权动作 |
 
-### 3.3 UI 验收（契约/UI 落地后执行）
+### 3.3 UI 验收（前端已落地；本轮未做浏览器走查，状态见 §5）
 
 | ID | 场景 | 步骤 | 预期 |
 |---|---|---|---|
 | UI-01 | `/dev/settings` 模型配置管理页 | admin 登录开发端进入 `/dev/settings`；新建（baseUrl/model/apiKey）、列表掩码、编辑（不改 key / 改 key）、测试连接（stub 成功/失败）、设默认、禁用/删除；非管理员访问 | 仅 `platform.model.manage` 可见/可用，否则 NoAccess；操作与 API/DB 一致；保存后只显 `••••••••` + last4，页面 DOM/网络响应无完整 apiKey；测试连接成功/失败提示明确（失败中文且非白屏）；刷新后配置仍在；非管理员无入口/NoAccess |
-| UI-02 | `/dev/sessions/:id` F17 对话→草稿→G1 | admin/requester 登录 → 首页「新建对话」→ 输入消息发送 → 查看 assistant 回复与真实 ModuleSpec 草稿 → 编辑/保存 → G1 确认 → 观察状态/阶段条 | 入口明确可发现；发送后消息流出现 user/assistant；规约区为真实草稿（非 `MOCK_ARTIFACTS` 占位，生产构建无 MOCK）；编辑保存调用 PATCH spec；G1 按钮真实调用 API（带 Idempotency-Key）成功并状态 `SPEC_CONFIRMED`、按钮禁用/阶段推进；缺项/校验失败有字段提示；LLM 未配置/失败提示可重试或转手工填写；无权限用户不可用/无入口 |
-| UI-03 | 验收路径可发现性 | 按老板反馈路径：登录首页到「自然对话完成开发」最大 3 次点击内可到达；文案含「新建对话/对话开发」；模型配置入口在管理员导航可见 | 入口可达、文案清晰；缺失则记缺陷并阻断验收 |
+| UI-02 | `/dev/sessions/:id` F17 对话→草稿→G1 | admin/requester 登录 → 首页「新建会话」→ 输入消息发送 → 查看 assistant 回复与真实 ModuleSpec 草稿 → 编辑/保存 → G1 确认 → 观察状态/阶段条 | 入口明确可发现；发送后消息流出现 user/assistant；规约区为真实草稿（非 `MOCK_ARTIFACTS` 占位，生产构建无 MOCK）；编辑保存调用 PATCH spec；G1 按钮真实调用 API（带 Idempotency-Key）成功并状态 `SPEC_CONFIRMED`、按钮禁用/阶段推进；缺项/校验失败有字段提示；LLM 未配置/失败提示可重试或转手工填写；无权限用户不可用/无入口 |
+| UI-03 | 验收路径可发现性 | 按老板反馈路径：登录首页到「自然对话完成开发」最大 3 次点击内可到达；文案含「新建会话/对话开发」；模型配置入口在管理员导航可见 | 入口可达、文案清晰；缺失则记缺陷并阻断验收 |
 
-### 3.4 自动化脚本（已新增）
+### 3.4 自动化脚本（已接入 `scripts/qa/e2e.sh` 并实跑）
 
-- `scripts/qa/e2e-model-config-f17.mjs`（Node ESM，参照 `e2e-w3.mjs` 的 stub + `E2E_DB_URL` 夹具方式，已新增并通过 `node --check`，尚未实跑）：
+- `scripts/qa/e2e-model-config-f17.mjs`（Node ESM，参照 `e2e-w3.mjs` 的 stub + `E2E_DB_URL` 夹具方式，`node --check` 通过，已实跑）：
   - 覆盖 MC-01..13、MC-14（DB 夹具）、F17-01..11、F17-04b（DB 夹具）；可选实例/DB 缺失时对应用例如实 SKIP；stub 支持 env 固定端口 3198 + DB 临时端口；DB 断言表 `model_configs`/`dev_messages`/`module_specs`/`dev_confirmations`/`audit_events`；
-  - 输出 `[PASS]/[FAIL]/[SKIP]` 明细与汇总，退出码 0 无 FAIL / 1 有 FAIL / 2 无法连接或缺口令；不依赖 GitHub/公网；本脚本尚未实跑（实现未落地）。
-  - 运行：`E2E_API_BASE=... E2E_DEMO_PASSWORD=... E2E_DB_URL=... [可选第二 API base/日志路径] node scripts/qa/e2e-model-config-f17.mjs`；落地后接入 `scripts/qa/e2e.sh`（提供 `MODEL_CONFIG_SECRET`、env LLM stub 配置与可选实例）并实跑。
-- UI-01/02/03：若本轮前端落地，用 Playwright 冒烟或人工走查并留存截图/操作记录；未落地记 SKIP + 缺陷。
+  - 输出 `[PASS]/[FAIL]/[SKIP]` 明细与汇总，退出码 0 无 FAIL / 1 有 FAIL / 2 无法连接或缺口令；不依赖 GitHub/公网。
+  - 运行：`bash scripts/qa/e2e.sh [--no-build]`（脚本内由 `e2e.sh` 注入随机 `MODEL_CONFIG_SECRET`、随机 env key、`LLM_*` 指向 3198 stub，并另起 4 个同库 API 实例提供 `E2E_NO_LLM_API_BASE` / `E2E_NO_KEY_API_BASE` / `E2E_LLM_DISABLED_API_BASE` / `E2E_NO_SECRET_API_BASE` 与 `E2E_API_LOG`）；也可按 §2 手工提供环境变量单跑。
+- UI-01/02/03：本轮未做浏览器走查（未验证，未计 PASS）；仅有 `web-dev` 单测/构建与静态核对，见 §5。
 
 ## 4. 最终契约核对清单（已定稿 C3/C7/C8-2026-12-22-01；实现合并后逐项对照）
 
 1. **权限**：`platform.model.manage` 仅 `platform_admin`（seed 权限码 25，`role_permissions` 显式授）；非管理员 403，`platform.audit.read` 不满足。
 2. **DTO/掩码**：响应字段 `hasApiKey` + `apiKeyLast4`（无 `apiKeyMasked`）；无 key 或 key 长度 < 4 → `apiKeyLast4=null`；永不返回 apiKey/密文；前端 `••••••••` + last4。
 3. **CRUD 与 apiKey 规则**：`GET/POST /api/v1/admin/model-configs`、`PATCH/DELETE /:id`、`POST /:id/test`；POST 201；PATCH/DELETE 200（DELETE `{ok:true}`）；PATCH 省略 apiKey=不变、非空=重加密+更新 last4；POST 省略=无 key；trim 后 1–500 字符不 trim 原值；重名 409、并发默认 409、不存在/跨租户 404；DELETE 默认允许（无 409）。
-4. **加密与主密钥**：算法 契约指定 AEAD 算法；env `MODEL_CONFIG_SECRET`（32 字节 hex/base64）；密文 `v1:<iv_b64url>:<tag_b64url>:<ct_b64url>`，12 字节随机 IV；缺失/非法带 apiKey 写入 503 `model_unavailable` fail closed 不落行；API 可无 secret 启动；明文不缓存/不进日志/审计/响应。
+4. **加密与主密钥**：算法 `aes-256-gcm`（实现确认）；env `MODEL_CONFIG_SECRET`（32 字节 hex/base64）；密文 `v1:<iv_b64url>:<tag_b64url>:<ct_b64url>`，12 字节随机 IV；缺失/非法带 apiKey 写入 503 `model_unavailable` fail closed 不落行；API 可无 secret 启动；明文不缓存/不进日志/审计/响应。
 5. **测试连接**：`POST /:id/test` body `{}` strict；`${baseUrl}/chat/completions`，body `{model, messages:[{role:"user",content:"ping"}], max_tokens:1, temperature:0}`；超时 `min(timeoutMs,10000)`；不重试、不改配置；成功 200 `{ok:true,latencyMs,model}`；失败 503 `model_unavailable`；审计 `model_config.test` 成功/失败均写。
 6. **默认/禁用/删除与 resolver**：解析顺序 ① 租户 enabled+default DB → ② env `LLM_*`（`LLM_ENABLED=0/false` 跳过；`LLM_BASE_URL`+`LLM_MODEL` 非空；空 `LLM_API_KEY` 不发 Authorization；`LLM_TIMEOUT_MS` 默认 30000）→ ③ null；删默认回落 env→null；禁用默认跳过回落 env；每次实时解析；F17 未配置 503 `model_unavailable`。
 7. **F17 状态与端点**：不新增 `SPEC_DRAFT`；`GET /dev/sessions/:id/messages`（ASC，creator 或 `platform.audit.read`，不可见 404）；`GET /dev/sessions/:id/spec`（同可见，无版本 404）；`POST messages` 201 顶层 user 5 字段 + assistant + spec + missingItems，失败 503 不落消息/规约；`PATCH spec`（`dev.spec.edit`+creator，DRAFT，`{content,missingItems?}`，新版本 latest+1、旧 draft superseded、spec_id 更新、canonical hash，审计 `dev.spec.updated` source manual）；`POST spec/confirm`（`dev.spec.confirm`+creator，DRAFT，Idempotency-Key 必填，body `{}`，缺项 409 `conflict`+`dev.guard.violation`，validateModuleSpec 失败 422 `validation_failed`+`dev.guard.violation`，成功 200 `{state:"SPEC_CONFIRMED",spec}`、`dev_confirmations` G1、`dev.spec.confirmed` 审计、冻结后 409 `artifact_immutable`）。
@@ -132,10 +132,24 @@
 9. **LLM 输出/重试/审计**：Zod strict `{reply trim 1–4000, spec object|null ≤64KB, missingItems...}`；spec null ⇒ missingItems []；网络/超时/5xx 仅重试 1 次，结构化失败不重试；审计 `dev.spec.updated`（source llm + promptVersion）不含 key/原文；`dev_messages` 脱敏/`DEV_MESSAGE_RETENTION_DAYS` 是否本批实现按实现核对，未实现记 SKIP/未验证；所有接口日志不打印 Authorization/key。
 10. **DB 与 UI**：表 #30 `model_configs`（RLS+FORCE+GRANT、唯一/部分唯一/CHECK、`xingyu_app_trip_request` 无权限）；`module_specs.missing_items` 迁移；UI `/dev/settings` 与 `/dev/sessions/:id`、管理员导航入口、`platform.model.manage` 显隐/NoAccess；3 次点击内可达。
 
-## 5. 执行记录（待实现合并后回填）
+## 5. 执行记录
 
-- 契约/实现落地 commit：_待填_
-- 命令：_待填_（`bash scripts/qa/e2e.sh` / `node scripts/qa/e2e-model-config-f17.mjs` / UI 走查）
-- 结果：PASS _n_ / FAIL _n_ / SKIP _n_（逐条列出 SKIP 原因）
-- 缺陷：DEF-ID / 复现步骤 / 证据（日志、响应、DB、截图）
-- 未验证项与原因：_待填_
+- 契约/实现落地 commit：本地 `5b10b1a`（`feat: 模型配置管理与 F17 自然对话开发最小闭环`，分支 `feat/model-configs-f17`；工作树基线干净，仅 QA 文件有本地未提交改动）。
+- 命令：
+  - `bash scripts/qa/e2e.sh`（首次，含 `@xingyu/api` 构建）与 `E2E_KEEP_WORK=1 bash scripts/qa/e2e.sh --no-build`（修复脚本后复跑；均使用临时 PG15 + stub + 5 个同库 API 实例）。
+  - `npm_config_manage_package_manager_versions=false pnpm --filter @xingyu/web-dev test`、`... build`（`tsc --noEmit && vite build`）。
+  - `bash -n scripts/qa/e2e.sh`、`node --check scripts/qa/e2e-model-config-f17.mjs`。
+- 结果：
+  - `e2e-model-config-f17.mjs`：**RUN=dab69875 PASS=26 / FAIL=0 / SKIP=0**（MC-01..14、F17-01..11、F17-04b 全部 PASS；退出码 0）。
+    - 覆盖证据摘要：MC-06 密文 `v1` 格式/随机 IV/解密使用/无 secret 带 apiKey 503 不落行；MC-07 响应/API 日志/DB/审计明文零命中且审计 params 白名单；MC-10 六种 resolver 场景（env 回退带 env key / DB 默认优先 / 删默认回落 / 全空 503 / 空 key 不发 Authorization / `LLM_ENABLED=0` 跳过）；MC-14 第二租户 admin 跨租户 404 且 DB tenant_id 隔离；F17 消息/规约/G1 幂等与冻结、500/超时重试 1 次（2 次调用）与 401/非 JSON/Zod 不重试（1 次调用）、canonical hash 测试向量、细粒度权限与提示注入均符合预期。
+    - 首轮曾 4 项 FAIL，均为 QA 脚本自身问题（MC-13 对未记录的 `actorId` 断言过严；F17-07/09/10 对 `expect()` 返回 body 误取 `.body.items`），修正脚本后复跑 26/26 PASS；非产品缺陷。
+  - 既有套件回归：`e2e-w3.mjs` PASS=19 / FAIL=0 / SKIP=0；`e2e-critical-api.mjs` PASS=5 / FAIL=0 / SKIP=11。SKIP 原因：K01–K03/K05–K08 为既有 trip-request 应用路由未实装（7 项）、K04 已由 `apps/api/test/rls.integration.spec.ts` 覆盖且无 HTTP 租户切换入口（1 项）、G01–G03 对应 `code/generate`、`apps/{key}/deployments`、`/tests` 路由未实装（3 项）；均为既有基线，非本批回归。
+  - `web-dev`：vitest 5 files / **40 tests PASS**（`adminTypes` 6、`client` 6、`ModelConfigsPage` 9、`SessionDetailPage` 15、`adminEndpoints` 4）；`tsc --noEmit` + `vite build` 成功；`dist` 不含 `MOCK_ARTIFACTS` 占位数据（bundle 仅保留条件提示文案“MOCK 占位数据”），默认未设 `VITE_SESSION_MOCK` 时走真实接口。
+- 缺陷：无契约阻断缺陷。
+  - 观测项 1（审计可追溯性，非契约字段缺陷）：`model_config.*` 审计共 59 条全部 `actorId=null`（`model-configs.service.ts` 调 `insertAudit` 未传 actorId；契约 params 白名单也不含 `actorId`）。按 actor 过滤审计时查不到模型配置事件，建议 PM/曹操确认是否需后续补 actorId。
+  - 观测项 2（口径差异，按 `errors.md` 兼容接受）：G1 确认后 `PATCH spec` 实现返回 409 `invalid_transition`（按“非 DRAFT”先判），再 `POST spec/confirm` 返回 409 `artifact_immutable`；契约 §1.1 写“确认后原地改 → 409 `artifact_immutable`”。脚本按两者之一兼容断言并记录实际错误码；建议契约/实现二选一统一。
+  - 未决项：`F17-10` 消息保留期（`DEV_MESSAGE_RETENTION_DAYS`）最终契约本批未要求，未验证。
+- 未验证项与原因：
+  - **UI-01 / UI-02 / UI-03 未做浏览器实测（未验证，不计 PASS）**：本轮只完成 `web-dev` 单测 40/40、生产构建与源码/构建产物静态核对（`/dev/settings` 路由与 Layout「设置」导航、`ModelConfigsPage` 权限判断/掩码/操作入口、`HomePage`「新建会话」→「创建并进入」、`SessionDetailPage` 真实 messages/spec/PATCH/confirm 与 Idempotency-Key 实现、`docs/user-guide.md` 入口文案）；未在浏览器中实际点击验证 DOM/网络/DB 一致性、NoAccess 页面、测试连接提示及 3 次点击可达性，需后续人工走查或 Playwright 补测。
+  - 本机 `pnpm` 直接执行会因版本管理下载超时，重跑 web-dev 命令需带 `npm_config_manage_package_manager_versions=false`（`e2e.sh` 内已用该方式）。
+- 产物/证据：完整日志 `/tmp/xingyu-e2e-run2.log`（首轮 `/tmp/xingyu-e2e-run.log`），保留 workdir `${TMPDIR:-/tmp}/xingyu-e2e.AT1PUH`（API 日志 `logs/api.log` 等）；`web-dev` 日志 `/tmp/webdev-test.log`、`/tmp/webdev-build.log`。

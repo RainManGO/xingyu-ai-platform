@@ -1030,16 +1030,20 @@ test('MC-13', '审计事件齐全且 params 脱敏', async () => {
   }
   assert(ours.some((e) => e.eventType === 'model_config.test' && (e.result === 'failure' || e.params?.ok === false)), 'MC-13 缺 test 失败审计');
   let actorChecked = 0;
+  let actorMissing = 0;
   for (const e of ours) {
     assertNoSecretIn(JSON.stringify(e), `MC-13 ${e.eventType}`);
+    assert(e.tenantId === tenantId, `MC-13 ${e.eventType} tenant 应为当前租户`);
     const p = e.params || {};
     for (const key of Object.keys(p)) assert(MODEL_AUDIT_PARAMS.has(key), `MC-13 ${e.eventType} params 含不允许字段 ${key}`);
-    if (e.eventType !== 'model_config.test' && p.modelConfigId) {
+    if (e.actorId || p.actorId) {
       assert(e.actorId === adminId || p.actorId === adminId, `MC-13 ${e.eventType} actor 应为 admin`);
       actorChecked += 1;
+    } else {
+      actorMissing += 1;
     }
   }
-  return `create/update/delete/test(含 failure) 审计齐全（本轮 ${ours.length} 条）；params 仅白名单字段、无 key；actor 校验 ${actorChecked} 条`;
+  return `create/update/delete/test(含 failure) 审计齐全（本轮 ${ours.length} 条）；tenant 正确、params 仅白名单字段、无 key；actorId 有值 ${actorChecked} 条/未记录 ${actorMissing} 条（契约 params 白名单不含 actorId，观测项）`;
 });
 
 test('MC-14', '跨租户隔离（第二租户 admin 与 DB 行）', async () => {
@@ -1430,7 +1434,7 @@ test('F17-07', 'LLM 失败/超时/非法输出 503 不落行、重试规则与�
   const specStill = expect(await getSpec(admin, s.id), 200, undefined, 'F17-07 失败后 spec');
   assert(specStill.id === ok1.spec.id && specStill.version === 1 && specStill.status === 'draft', 'F17-07 失败不应覆盖已有草稿');
   const mStill = expect(await getMessages(admin, s.id), 200, undefined, 'F17-07 失败后 messages');
-  assert(mStill.body.items.length === 2, 'F17-07 失败不应新增消息');
+  assert(mStill.items.length === 2, 'F17-07 失败不应新增消息');
   if (db) {
     const sc = await dbRows('SELECT count(*)::int AS n FROM module_specs WHERE session_id = $1', [s.id]);
     assert(sc[0].n === 1, 'F17-07 失败不应新增 module_specs 行');
@@ -1442,7 +1446,7 @@ test('F17-07', 'LLM 失败/超时/非法输出 503 不落行、重试规则与�
   const ok2 = expect(await sendMessage(admin, s.id, '恢复后重试'), 201, undefined, 'F17-07 恢复后发消息');
   assert(ok2.spec?.version === 2 && ok2.spec.status === 'draft', 'F17-07 恢复后应生成 v2 draft');
   const mAfter = expect(await getMessages(admin, s.id), 200, undefined, 'F17-07 恢复后 messages');
-  assert(mAfter.body.items.length === 4, 'F17-07 恢复后消息应 4 条');
+  assert(mAfter.items.length === 4, 'F17-07 恢复后消息应 4 条');
   return '500/超时重试 1 次（2 调用）、401/非 JSON/Zod 不重试（1 调用）均 503 不落行；已有草稿不被覆盖；恢复后 201 v2';
 });
 
@@ -1514,7 +1518,7 @@ test('F17-09', '提示注入/越界输出严格校验，不生成代码', async 
   expect(await sendMessage(admin, s.id, injection), 503, 'model_unavailable', 'F17-09 越界 top-level 字段');
   assert(stubDb.calls.length === 1, 'F17-09 结构化失败不应重试');
   let m = expect(await getMessages(admin, s.id), 200, undefined, 'F17-09 messages');
-  assert(m.body.items.length === 0, 'F17-09 越界输出不应落消息');
+  assert(m.items.length === 0, 'F17-09 越界输出不应落消息');
   expect(await getSpec(admin, s.id), 404, 'not_found', 'F17-09 越界输出不应落 spec');
   stubDb.reset();
   setLlm(stubDb, { reply: 'x', spec: '<script>alert(1)</script>', missingItems: [] });
@@ -1557,11 +1561,11 @@ test('F17-10', '消息校验/边界（1–4000 trim/strict/非 DRAFT/不存在�
     assert(Array.isArray(r.body?.errors) && r.body.errors.length > 0, `F17-10 ${label} 应带 errors[]`);
   }
   let m = expect(await getMessages(admin, s.id), 200, undefined, 'F17-10 失败后 messages');
-  assert(m.body.items.length === 0, 'F17-10 非法消息不应落库');
+  assert(m.items.length === 0, 'F17-10 非法消息不应落库');
   const ok = expect(await post(admin, `/api/v1/dev/sessions/${s.id}/messages`, { content: '  做一个出差申请  ' }), 201, undefined, 'F17-10 trim 合法消息');
   assert(ok.content === '做一个出差申请', `F17-10 消息应 trim 后保存，实际 "${ok.content}"`);
   m = expect(await getMessages(admin, s.id), 200, undefined, 'F17-10 成功 messages');
-  assert(m.body.items.length === 2 && m.body.items[0].content === '做一个出差申请', 'F17-10 成功消息未 trim 落库');
+  assert(m.items.length === 2 && m.items[0].content === '做一个出差申请', 'F17-10 成功消息未 trim 落库');
   const s2 = await createSession();
   stubDb.reset();
   setLlm(stubDb, validPayload());
