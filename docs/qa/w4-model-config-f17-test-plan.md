@@ -1,6 +1,6 @@
 # 模型配置管理 + F17 对话最小链路 测试与验收计划（P1 补测）
 
-- 作者：盾山；日期：2026-12-22；状态：**最终契约已定稿（C3/C7/C8-2026-12-22-01，architecture v1.0.2）；实现已落地（本地 commit 5b10b1a）并通过后端 e2e 实跑（26/26 PASS）；UI 浏览器走查未执行（未验证）**；落库：`docs/qa/w4-model-config-f17-test-plan.md`
+- 作者：盾山；日期：2026-12-22；状态：**最终契约已定稿（C3/C7/C8-2026-12-22-01，architecture v1.0.2）；实现已落地（5b10b1a，PR #171 合并；PM 通知 46d52a6，本地网络未能 fetch 该提交）；后端 e2e 26/26 PASS；UI-01..03 本机 headless Chrome 实测 29/29 PASS（覆盖限制见 §5）**；落库：`docs/qa/w4-model-config-f17-test-plan.md`
 - 需求来源：老板反馈「验收找不到自然对话完成开发的入口；模型需要用户配置模型和 key，需要模型配置管理」。
 - 覆盖范围：模型配置管理（权限、api_key 加密存储与不回显、掩码、CRUD、测试连接 mock HTTP、默认配置生效与 env 回退、删除/禁用行为）+ F17 对话最小链路（发消息 → assistant 回复 + ModuleSpec 草稿持久化 → G1 确认、LLM 未配置/失败降级、权限）+ UI 入口/验收。
 - 口径：未验证不写 PASS；所有结论带复现步骤、命令/响应/DB/日志证据；密钥明文扫描用每次运行随机值，不落库不入文档。
@@ -103,7 +103,7 @@
 | F17-10 | 消息校验/边界 | 空/纯空白/超 4000 字消息；非字符串 content；body 多余字段；非法 session id；不存在会话；非 DRAFT 发消息；检查 DB/审计 | 422 `validation_failed`（content trim 1–4000、strict）；非法/不存在 id 404 或 422 按契约（记录核对）；非 DRAFT 409 `invalid_transition`；超限不截断入库；失败不落消息；审计不存消息原文/密钥；消息脱敏/保留期如契约未要求则记 SKIP/未验证 |
 | F17-11 | 会话状态与 allowedActions | 分别在 DRAFT（创建后/发消息前/发消息后/编辑后）与 SPEC_CONFIRMED 读 `GET /dev/sessions/:id`（admin/requester）；employee 读 | 不新增 SPEC_DRAFT：DRAFT 前后 state 仍 DRAFT；allowedActions 按状态+权限包含 sendMessage/editSpec/confirmSpec（具体按实现核对）；SPEC_CONFIRMED 后不含 sendMessage/editSpec/confirmSpec，含 generatePlan 等后续动作（按权限）；employee 读取不可见 → 404 `not_found`（现有 dev-sessions 可见性语义，前端另按权限隐藏入口）；无越权动作 |
 
-### 3.3 UI 验收（前端已落地；本轮未做浏览器走查，状态见 §5）
+### 3.3 UI 验收（已在本机 headless Chrome 实测，见 §5）
 
 | ID | 场景 | 步骤 | 预期 |
 |---|---|---|---|
@@ -117,7 +117,7 @@
   - 覆盖 MC-01..13、MC-14（DB 夹具）、F17-01..11、F17-04b（DB 夹具）；可选实例/DB 缺失时对应用例如实 SKIP；stub 支持 env 固定端口 3198 + DB 临时端口；DB 断言表 `model_configs`/`dev_messages`/`module_specs`/`dev_confirmations`/`audit_events`；
   - 输出 `[PASS]/[FAIL]/[SKIP]` 明细与汇总，退出码 0 无 FAIL / 1 有 FAIL / 2 无法连接或缺口令；不依赖 GitHub/公网。
   - 运行：`bash scripts/qa/e2e.sh [--no-build]`（脚本内由 `e2e.sh` 注入随机 `MODEL_CONFIG_SECRET`、随机 env key、`LLM_*` 指向 3198 stub，并另起 4 个同库 API 实例提供 `E2E_NO_LLM_API_BASE` / `E2E_NO_KEY_API_BASE` / `E2E_LLM_DISABLED_API_BASE` / `E2E_NO_SECRET_API_BASE` 与 `E2E_API_LOG`）；也可按 §2 手工提供环境变量单跑。
-- UI-01/02/03：本轮未做浏览器走查（未验证，未计 PASS）；仅有 `web-dev` 单测/构建与静态核对，见 §5。
+- UI-01/02/03：已在本机 headless Chrome（CDP）对运行中的开发端 `/dev` 实测，29 项检查全部 PASS；结果、证据与未覆盖限制见 §5。
 
 ## 4. 最终契约核对清单（已定稿 C3/C7/C8-2026-12-22-01；实现合并后逐项对照）
 
@@ -149,7 +149,17 @@
   - 观测项 1（审计可追溯性，非契约字段缺陷）：`model_config.*` 审计共 59 条全部 `actorId=null`（`model-configs.service.ts` 调 `insertAudit` 未传 actorId；契约 params 白名单也不含 `actorId`）。按 actor 过滤审计时查不到模型配置事件，建议 PM/曹操确认是否需后续补 actorId。
   - 观测项 2（口径差异，按 `errors.md` 兼容接受）：G1 确认后 `PATCH spec` 实现返回 409 `invalid_transition`（按“非 DRAFT”先判），再 `POST spec/confirm` 返回 409 `artifact_immutable`；契约 §1.1 写“确认后原地改 → 409 `artifact_immutable`”。脚本按两者之一兼容断言并记录实际错误码；建议契约/实现二选一统一。
   - 未决项：`F17-10` 消息保留期（`DEV_MESSAGE_RETENTION_DAYS`）最终契约本批未要求，未验证。
+- UI 浏览器实测（2026-12-22，合并后本地环境）：
+  - 环境：`http://localhost:8080`（本地静态服务 `/dev` 前端 + `/api` 代理到 3000）；API 进程工作树 `d135719`（`5b10b1a` + QA 提交，产品代码与 `5b10b1a` 一致；本机 `git fetch` 因平台网络代理不可达未能拉取 merge commit `46d52a6`）；本机 `/Applications/Google Chrome.app` headless new + CDP，独立临时 `--user-data-dir`（已清理，无残留 Chrome）；账号 `admin@example.local` 与 `employee@example.local`；脚本内启动本地 OpenAI 兼容 stub（每次运行随机生成 apiKey，不写入文档/报告），测试后通过界面删除模型配置；本地临时库留下 2 条 UI 验证会话（非生产）。
+  - 命令/证据：临时 CDP 脚本 `/tmp/xingyu-ui-acceptance.mjs`，日志 `/tmp/xingyu-ui-acceptance.log`；结构化报告 `.../chat-scratch/.../acceptance/ui-acceptance-report.json`；截图 `.../acceptance/ui-01-settings.png`、`.../acceptance/ui-02-session-confirmed.png`、`.../acceptance/ui-01-employee-noaccess.png`。
+  - 结果：**UI-01 PASS / UI-02 PASS / UI-03 PASS；29 checks PASS / 0 FAIL / 0 SKIP（退出码 0）**。
+    - UI-01：`/dev/settings` 标题「模型配置」；新增配置（名称/模型/Base URL/随机 apiKey）保存后列表显示 `••••••••`+last4，DOM 与捕获的 API 响应均无明文、仅 `hasApiKey`/`apiKeyLast4`（无 `apiKeyMasked`）；测试连接成功（stub 收到 `ping`/`max_tokens:1`，页面提示 `连接成功（14ms · ui-stub-model）`）与失败（stub 500 → 中文错误提示「智能服务暂不可用，请稍后重试（请检查 Base URL、模型标识是否正确，或更新 API Key 后重试）」不白屏）；编辑不改 key 时掩码不变且测试连接仍用原 key，改 key 后仅显示新 last4、出站改用新 key、DOM 无新明文；设为默认、停用/启用、刷新持久化均通过；确认删除后列表移除且刷新后不存在；全部捕获的 API 响应体不含明文 apiKey、浏览器 API 请求无手工 Authorization；非管理员 `employee` 登录落地 `/portal/`，直接访问 `/dev/settings` 被开发端权限守卫拦截，显示 NoAccess「无访问权限 / 当前账号没有开发工作台权限。」+「返回门户」。
+    - UI-02：首页新建 DRAFT 会话无 MOCK 占位/「演示数据」；发送「做一个出差申请模块」后消息区出现 user/assistant 与真实 ModuleSpec 草稿 `v1 · draft`；stub 收到默认配置 `model=ui-stub-model-v2`、新 key 与用户内容；点「编辑草稿」修改 JSON 并保存 → PATCH spec 返回 v2 draft，页面显示 `v2 · draft`；点「G1 确认规约」发出的请求带非空 `Idempotency-Key`，响应 `state=SPEC_CONFIRMED`、`spec.status=confirmed`；页面头部 `SPEC_CONFIRMED`、`v2 · confirmed`、冻结提示「规约已确认并冻结，下一步：生成技术方案」、发送区「当前状态不可发送消息（仅 DRAFT 可对话）」、无可用 G1 按钮；刷新后状态保持；删除模型配置后再新建会话发送，出现「模型未配置或暂不可用，可重试，或在下方手工填写规约」且输入内容保留。
+    - UI-03：admin 登录默认落地 `/dev/`；首页右上「新建会话」→「创建并进入」**2 次点击**到达 `/dev/sessions/:id`；管理员导航「设置」链接指向 `/dev/settings`；入口文案与 `docs/user-guide.md`「新建会话」「设置（模型配置）」一致。
 - 未验证项与原因：
-  - **UI-01 / UI-02 / UI-03 未做浏览器实测（未验证，不计 PASS）**：本轮只完成 `web-dev` 单测 40/40、生产构建与源码/构建产物静态核对（`/dev/settings` 路由与 Layout「设置」导航、`ModelConfigsPage` 权限判断/掩码/操作入口、`HomePage`「新建会话」→「创建并进入」、`SessionDetailPage` 真实 messages/spec/PATCH/confirm 与 Idempotency-Key 实现、`docs/user-guide.md` 入口文案）；未在浏览器中实际点击验证 DOM/网络/DB 一致性、NoAccess 页面、测试连接提示及 3 次点击可达性，需后续人工走查或 Playwright 补测。
+  - `platform.model.manage` 缺失但具备 `dev.*` 权限的用户（developer/requester）在 `/dev/settings` 页面内的 `NoAccess「无权限查看」` 分支未做浏览器实测（demo 用户无 developer/requester 账号；该分支由 `ModelConfigsPage.test.ts` 9 tests 覆盖，API 403 由 e2e MC-02 覆盖）；本次浏览器验证的非管理员是 `employee`，在开发端守卫层被拒。
+  - G1 缺项/校验失败在页面上的字段提示未在浏览器触发（仅测 happy path；API 层 F17-03/F17-08 与 `SessionDetailPage.test.ts` 已覆盖）；测试连接的超时/非 JSON 场景未在浏览器逐一触发（e2e MC-08 已覆盖）。
+  - UI 仅在本地 headless Chrome（1440×1200 桌面视口）验证，未做移动端/多浏览器走查。
+  - `F17-10` 消息保留期（`DEV_MESSAGE_RETENTION_DAYS`）最终契约本批未要求，未验证。
   - 本机 `pnpm` 直接执行会因版本管理下载超时，重跑 web-dev 命令需带 `npm_config_manage_package_manager_versions=false`（`e2e.sh` 内已用该方式）。
-- 产物/证据：完整日志 `/tmp/xingyu-e2e-run2.log`（首轮 `/tmp/xingyu-e2e-run.log`），保留 workdir `${TMPDIR:-/tmp}/xingyu-e2e.AT1PUH`（API 日志 `logs/api.log` 等）；`web-dev` 日志 `/tmp/webdev-test.log`、`/tmp/webdev-build.log`。
+- 产物/证据：完整日志 `/tmp/xingyu-e2e-run2.log`（首轮 `/tmp/xingyu-e2e-run.log`），保留 workdir `${TMPDIR:-/tmp}/xingyu-e2e.AT1PUH`（API 日志 `logs/api.log` 等）；`web-dev` 日志 `/tmp/webdev-test.log`、`/tmp/webdev-build.log`；UI 日志 `/tmp/xingyu-ui-acceptance.log`、报告与截图见上。
