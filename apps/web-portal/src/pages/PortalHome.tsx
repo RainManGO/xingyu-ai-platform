@@ -84,6 +84,10 @@ export function PortalHome() {
   const [menu, setMenu] = React.useState<PortalMenuItem[]>(mock ? MOCK_MENU : []);
   const [commandOpen, setCommandOpen] = React.useState(false);
   const routeAbortRef = React.useRef<AbortController | null>(null);
+  const confirmOpen = result?.type === 'confirm_action' && !!result.confirmation;
+  const confirmOpenRef = React.useRef(false);
+  confirmOpenRef.current = confirmOpen;
+  const confirmJustClosedRef = React.useRef(false);
 
   // 授权菜单兜底（真实接口失败不阻塞命令框）。
   React.useEffect(() => {
@@ -108,6 +112,9 @@ export function PortalHome() {
         return;
       }
       if (e.key === 'Escape') {
+        // 弹窗打开或刚由弹窗关闭（同一次 Esc 冒泡到 window）时不处理全局 Esc，
+        // 由 Radix Dialog 关闭并把焦点归还搜索框；避免 blur 抢走焦点。
+        if (confirmOpenRef.current || confirmJustClosedRef.current) return;
         // Esc 取消正在理解的路由请求（保留确认弹窗，避免误触取消副作用）。
         routeAbortRef.current?.abort();
         routeAbortRef.current = null;
@@ -165,6 +172,8 @@ export function PortalHome() {
   }
 
   function closeConfirm() {
+    confirmJustClosedRef.current = true;
+    window.setTimeout(() => { confirmJustClosedRef.current = false; }, 0);
     setResult(null);
   }
 
@@ -274,6 +283,7 @@ export function PortalHome() {
         <ConfirmDialog
           confirmation={result.confirmation}
           mock={mock}
+          inputRef={inputRef}
           onCancel={closeConfirm}
           onSuccess={() => {
             setResult(null);
@@ -326,11 +336,13 @@ function MenuSection({ menu }: { menu: PortalMenuItem[] }) {
 function ConfirmDialog({
   confirmation,
   mock,
+  inputRef,
   onCancel,
   onSuccess,
 }: {
   confirmation: PortalConfirmation;
   mock: boolean;
+  inputRef: React.RefObject<HTMLInputElement>;
   onCancel: () => void;
   onSuccess: () => void;
 }) {
@@ -354,6 +366,16 @@ function ConfirmDialog({
 
   const expired = remaining <= 0;
 
+  function focusSearchInput() {
+    const el = inputRef.current;
+    if (el?.isConnected) el.focus();
+  }
+
+  function scheduleFocusReturn() {
+    // 取消/成功会直接卸载弹窗，Radix 的 onCloseAutoFocus 不触发；关闭后异步归还焦点。
+    window.setTimeout(focusSearchInput, 0);
+  }
+
   function cancel() {
     if (!mock) {
       // 取消无副作用：只让确认单失效，失败也不阻塞关闭。
@@ -362,6 +384,7 @@ function ConfirmDialog({
       }).catch(() => undefined);
     }
     onCancel();
+    scheduleFocusReturn();
   }
 
   // Esc/遮罩关闭由 Radix Dialog 的 onOpenChange 统一处理（见下）。
@@ -393,6 +416,7 @@ function ConfirmDialog({
         }, { idempotencyKey: idempotencyKeyRef.current });
       }
       onSuccess();
+      scheduleFocusReturn();
     } catch (err) {
       // 失败不核销确认单：保持弹窗打开可重试（同 Idempotency-Key）；429 也只在失败后解锁按钮，不长时间锁死。
       setError(executeErrorOf(err));
@@ -405,7 +429,13 @@ function ConfirmDialog({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !submitting) cancel(); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent
+        className="max-w-md"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          focusSearchInput();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>确认执行</DialogTitle>
           <DialogDescription>

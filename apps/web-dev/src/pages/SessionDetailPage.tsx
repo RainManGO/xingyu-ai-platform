@@ -146,6 +146,7 @@ export function SessionDetailPage() {
   const [specErrors, setSpecErrors] = React.useState<string[]>([]);
   const [confirming, setConfirming] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const confirmTriggerRef = React.useRef<HTMLButtonElement | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
   // 同一轮确认失败重试复用同一 key（服务端同 key 重放原响应，不同 body 409）。
   const [confirmKey, setConfirmKey] = React.useState<string | null>(null);
@@ -460,7 +461,7 @@ export function SessionDetailPage() {
             )}
             <div className="flex flex-wrap gap-2">
               {canEditSpec && <Button size="sm" variant="outline" onClick={() => { setSpecDraft(JSON.stringify(spec.content, null, 2)); setSpecErrors([]); setSpecEditing(true); }}>编辑草稿</Button>}
-              {canConfirmSpec && <Button size="sm" onClick={() => setConfirmOpen(true)} disabled={confirming || hasMissingItems} title={hasMissingItems ? '请先补全缺失项' : undefined}>{confirming ? '确认中…' : 'G1 确认规约'}</Button>}
+              {canConfirmSpec && <Button size="sm" onClick={(e) => { confirmTriggerRef.current = e.currentTarget; setConfirmOpen(true); }} disabled={confirming || hasMissingItems} title={hasMissingItems ? '请先补全缺失项' : undefined}>{confirming ? '确认中…' : 'G1 确认规约'}</Button>}
               {spec.status === 'confirmed' && <Badge tone="success">规约已确认并冻结，下一步：生成技术方案</Badge>}
             </div>
           </div>
@@ -483,7 +484,13 @@ export function SessionDetailPage() {
       </Card>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            const el = confirmTriggerRef.current;
+            if (el?.isConnected) el.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>确认规约（G1）</AlertDialogTitle>
             <AlertDialogDescription>

@@ -1,7 +1,20 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import * as React from 'react';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelConfig } from '@xingyu/api-types';
-import { displayKey, formErrorOf, normalizeBaseUrl, validateInput } from './ModelConfigsPage';
-import { ApiError } from '../api/client';
+import { ModelConfigsPage, displayKey, formErrorOf, normalizeBaseUrl, validateInput } from './ModelConfigsPage';
+import { ApiError, apiFetch } from '../api/client';
+
+vi.mock('../auth', () => {
+  const permissions = ['platform.model.manage'];
+  return { useAuth: () => ({ me: null, permissions, loading: false, reload: () => {} }) };
+});
+vi.mock('../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/client')>();
+  return { ...actual, apiFetch: vi.fn() };
+});
 
 const valid = { name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4' };
 
@@ -75,5 +88,91 @@ describe('写请求错误映射', () => {
     expect(formErrorOf(new ApiError('not_found', 'raw', undefined, undefined, 404))).toContain('不存在');
     const e503 = new ApiError('model_unavailable', '缺少 MODEL_CONFIG_SECRET', undefined, undefined, 503);
     expect(formErrorOf(e503)).toContain('MODEL_CONFIG_SECRET');
+  });
+});
+
+const mounted: Array<{ root: Root; container: HTMLElement }> = [];
+
+function mount(node: React.ReactElement): { container: HTMLElement } {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  act(() => {
+    root.render(node);
+  });
+  mounted.push({ root, container });
+  return { container };
+}
+
+function click(el: Element): void {
+  act(() => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
+}
+
+function keyDown(el: EventTarget, key: string): void {
+  act(() => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  });
+}
+
+const flush = async (ms = 0) => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+};
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.setPointerCapture = () => {};
+  Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.scrollIntoView = () => {};
+  vi.mocked(apiFetch).mockReset();
+});
+
+afterEach(() => {
+  for (const { root, container } of mounted.splice(0)) {
+    act(() => root.unmount());
+    container.remove();
+  }
+  document.body.innerHTML = '';
+  vi.unstubAllGlobals();
+});
+
+describe('删除确认弹窗关闭后焦点归还触发的行删除按钮', () => {
+  async function openDeleteDialog(): Promise<HTMLButtonElement> {
+    vi.mocked(apiFetch).mockResolvedValue({ items: [base], nextCursor: null } as never);
+    mount(React.createElement(ModelConfigsPage));
+    await flush();
+    await flush();
+    const deleteBtn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === '删除');
+    expect(deleteBtn).toBeTruthy();
+    click(deleteBtn as HTMLButtonElement);
+    await flush();
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+    return deleteBtn as HTMLButtonElement;
+  }
+
+  it('取消关闭后焦点回到该行删除按钮', async () => {
+    const deleteBtn = await openDeleteDialog();
+    const dialog = document.querySelector('[role="alertdialog"]');
+    const cancel = Array.from(dialog?.querySelectorAll('button') ?? []).find((b) => b.textContent?.includes('取消'));
+    expect(cancel).toBeTruthy();
+    click(cancel as HTMLButtonElement);
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.activeElement).toBe(deleteBtn);
+  });
+
+  it('Esc 关闭后焦点回到该行删除按钮', async () => {
+    const deleteBtn = await openDeleteDialog();
+    keyDown(document.activeElement ?? document.body, 'Escape');
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.activeElement).toBe(deleteBtn);
   });
 });

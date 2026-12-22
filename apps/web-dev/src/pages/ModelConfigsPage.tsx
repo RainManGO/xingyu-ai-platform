@@ -61,6 +61,7 @@ export function ModelConfigsPage() {
   const [cursor, setCursor] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<ModelConfig | 'new' | null>(null);
   const [deleting, setDeleting] = React.useState<ModelConfig | null>(null);
+  const deleteTriggerRef = React.useRef<HTMLButtonElement | null>(null);
 
   const load = React.useCallback(async (nextCursor?: string) => {
     const qs = nextCursor ? `?cursor=${encodeURIComponent(nextCursor)}` : '';
@@ -157,7 +158,7 @@ export function ModelConfigsPage() {
                   <Button variant="outline" size="sm" onClick={() => void patch(row, { enabled: !row.enabled })}>{row.enabled ? '停用' : '启用'}</Button>
                   <Button variant="outline" size="sm" onClick={() => void patch(row, { isDefault: false })}>取消默认</Button>
                   <TestConnectionButton cfg={row} onError={setError} />
-                  <Button variant="destructive" size="sm" onClick={() => setDeleting(row)}>删除</Button>
+                  <Button variant="destructive" size="sm" onClick={(e) => { deleteTriggerRef.current = e.currentTarget; setDeleting(row); }}>删除</Button>
                 </span>
               ) },
             ]}
@@ -170,7 +171,13 @@ export function ModelConfigsPage() {
       </Card>
 
       <AlertDialog open={!!deleting} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            const el = deleteTriggerRef.current;
+            if (el?.isConnected) el.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>删除模型配置「{deleting?.name}」</AlertDialogTitle>
             <AlertDialogDescription>

@@ -196,6 +196,9 @@ importers:
       eslint-plugin-react-hooks:
         specifier: ^4.6.2
         version: 4.6.2(eslint@8.57.1)
+      jsdom:
+        specifier: ^31.3.0
+        version: 31.3.0
       postcss:
         specifier: ^8.4.47
         version: 8.5.35
