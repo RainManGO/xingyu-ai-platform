@@ -1,6 +1,6 @@
 # 架构总览导读（architecture-overview）
 
-> 状态：**W2 初版（v0.6.2，2026-12-21；v0.6.2 同步 W3 第二批与 C8-2026-12-21-01 基线、PR #167 Q-1/Q-2/Q-5 修复：门户五态 / 限流、管理只读端点、OpenAPI、runner R-1..R-3）**（大乔；公开文档 B）。面向新读者 / 评审 / 贡献者：**一页看懂全局 + 按图索骥**；不替代 `docs/architecture.md`（唯一架构基线，v1.0.1，2026-12-21 定稿冻结 + 契约变更 C7-2026-12-21-01、C8-2026-12-21-01）与 `docs/architecture/adr/ADR-01..12`。本文与基线不一致时以 `architecture.md` 与契约为准并反馈 PM。
+> 状态：**W2 初版（v0.7，2026-12-22；v0.7 对齐曹操契约补丁 C3/C7/C8-2026-12-22-01 与 PRD v1.4：权限码 25（`platform.model.manage`）、平台表 30（`model_configs`）、`module_specs.missing_items`、模型配置管理与 F17 对话开发最小入口）**（大乔；公开文档 B）。面向新读者 / 评审 / 贡献者：**一页看懂全局 + 按图索骥**；不替代 `docs/architecture.md`（唯一架构基线，v1.0.2，2026-12-22 契约补丁，工作树 + 契约变更 C7-2026-12-21-01、C8-2026-12-21-01、C3/C7/C8-2026-12-22-01）与 `docs/architecture/adr/ADR-01..12`。本文与基线不一致时以 `architecture.md` 与契约为准并反馈 PM。
 > 术语表不单列，并入本文 §2 核心概念速查。
 
 ## 1. 一页图：五段闭环 → 七个 Compose 服务
@@ -35,7 +35,7 @@
 caddy ── 静态托管 ──► web-dev（/dev/*） · web-portal（/portal/*、/login*）
   │       反代：/api/*、/app/:appKey/*、/login*、/healthz、/readyz、/ → 302 /login
   │
-  ├─ /api/v1/* ──► api ──► postgres（public：29 平台表 + pg-boss 队列）
+  ├─ /api/v1/* ──► api ──► postgres（public：30 平台表 + pg-boss 队列）
   │                 │
   │                 ├─ /app/:appKey/*（内置网关，签名头）──► 业务应用容器 ──► postgres（app_<key> schema）
   │                 │
@@ -139,11 +139,11 @@ signature = hex(lower_hex_hmac_sha256(key = appSecret（64 字节 ASCII，不 he
 
 | 分类 | 数量 | 说明 |
 |---|---|---|
-| 平台表 | **29** | `public` schema：租户、用户、部门、角色权限、能力注册表、开发会话 / 版本链、应用 / 部署、通知 / 待办、文件元数据、审计、幂等等 |
+| 平台表 | **30** | `public` schema：租户、用户、部门、角色权限、能力注册表、开发会话 / 版本链、应用 / 部署、通知 / 待办、文件元数据、审计、幂等、模型配置 `model_configs`（C8-2026-12-22-01）等 |
 | 平台视图 | **1** | `user_directory` |
 | 应用自有表 | **2** | 出差申请示例：`trip_requests`、`trip_request_events`（schema `app_trip_request`） |
 
-> 既有的 `tenants` / `sessions` 不计入 29 张表口径。
+> 既有的 `tenants` / `sessions` 不计入 30 张表口径（原 29 张 + C8-2026-12-22-01 新增 #30 `model_configs`）。
 
 ### 4.2 数据库角色与每应用隔离
 
@@ -190,7 +190,7 @@ ModuleSpec ──G1──► DesignPlan ──G2──► CodeVersion ──G3�
 | G4 | 确认测试报告 | `dev.test.confirm` | 报告为当前代码版本、未过期 | 未过 G3 测试 → `guard_code_not_reviewed`；报告过期 → `stale_report` |
 | G5 | 一键部署 | `app.deploy` | 报告已确认 | 未确认报告 → `guard_test_not_confirmed`；哈希不符 → `hash_mismatch`；改冻结产物 → `artifact_immutable`；越界 → `artifact_out_of_scope` |
 
-另：`dev.plan.comment`、`dev.plan.edit`、`dev.code.generate`、`dev.code.edit`、`dev.test.run`、`dev.report.view` 等按 24 权限码细分；审计记录所任角色 `acting_role`。
+另：`dev.plan.comment`、`dev.plan.edit`、`dev.code.generate`、`dev.code.edit`、`dev.test.run`、`dev.report.view` 等按 25 权限码细分（C3-2026-12-22-01 增 `platform.model.manage`，仅 `platform_admin`）；审计记录所任角色 `acting_role`。
 
 ### 5.3 部署、回滚、下线（ADR-02）
 
@@ -207,7 +207,7 @@ ModuleSpec ──G1──► DesignPlan ──G2──► CodeVersion ──G3�
 
 ## 6. 推荐阅读顺序
 
-先读 [`prd.md`](prd.md)（唯一需求基线，v1.3）定「做什么」，再按主题跳读：
+先读 [`prd.md`](prd.md)（唯一需求基线，v1.4）定「做什么」，再按主题跳读：
 
 | 你想了解 | `architecture.md` | 契约（`architecture/contracts/`） | `development.md` | ADR |
 |---|---|---|---|---|
@@ -263,3 +263,4 @@ ModuleSpec ──G1──► DesignPlan ──G2──► CodeVersion ──G3�
 | 2026-12-21 | v0.6 | 同步 W3 第二批（`5c873e4` + `602deff`）：门户五态 / 动作确认 / R-7 comment / cancel 偏差、管理只读端点 §7.11、迁移 `action_confirmation_params`、`GET /api/openapi.json` + `pnpm gen:types`、outbox 防重投、runner R-1..R-3、compose api/migrate 用户与文件卷；修正 §1.2 门户「后端未实现」旧表述；测试计数（CI 待跑） |
 | 2026-12-21 | v0.6.1 | 补 C8-2026-12-21-01 基线（曹操 `663585c`）：`data-model.md` §2.8 `action_confirmations` 增 `params` / `summary`；`architecture.md` 2037 行 / 232,317 字节 / md5 `df864d0b0a6947b5262f2f89a6add44f`，data-model 201 行 / 22,804 字节 / md5 `609aec6c2949d04df00afcbb7eaa2a68`；契约变更 2 条 |
 | 2026-12-21 | v0.6.2 | 同步 PR #167 合并 `3a2bddd`（`acc4126`）Q-1 门户限流 / Q-2 compose api 透传 `LLM_*` / Q-5 prepare 拒 `params[commentField]`；测试计数 api 12 / 169；W2 待办 / 缺口见 development §9.12 |
+| 2026-12-22 | v0.7 | 对齐曹操契约补丁 C3/C7/C8-2026-12-22-01 与 PRD v1.4（E22–E23）：权限码 24 → 25（新增 `platform.model.manage`，仅 `platform_admin`）、平台表 29 → 30（#30 `model_configs`）、`module_specs.missing_items`；架构基线 v1.0.2（工作树，2073 行 / 251,927 字节 / md5 `5bf27682…`）；PRD v1.4（997 行 / 205,863 字节 / md5 `3de3635e…`） |

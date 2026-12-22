@@ -62,6 +62,7 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-}
+      MODEL_CONFIG_SECRET: ${MODEL_CONFIG_SECRET:-}
       PORTAL_RATE_LIMIT_PER_MIN: ${PORTAL_RATE_LIMIT_PER_MIN:-}
       PORTAL_ACTION_RATE_LIMIT_PER_MIN: ${PORTAL_ACTION_RATE_LIMIT_PER_MIN:-}
     volumes:
@@ -94,6 +95,7 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-}
+      MODEL_CONFIG_SECRET: ${MODEL_CONFIG_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy

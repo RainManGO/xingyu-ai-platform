@@ -332,10 +332,10 @@ describe('artifact-validator', () => {
       expect((err as ArtifactValidationError).status).toBe(422);
     }
   });
-  it('R-01：seed PERMISSIONS 24 码作为 P1 已注册集合放行基线产物；空注册表 fail closed', async () => {
+  it('R-01：seed PERMISSIONS 25 码作为 P1 已注册集合放行基线产物；空注册表 fail closed', async () => {
     const { files, options } = await baseline();
     const registered = PERMISSIONS.map((p) => p.code);
-    expect(registered).toHaveLength(24);
+    expect(registered).toHaveLength(25);
     expect(validateArtifact(files, { ...options, allowedPermissions: registered })).toEqual({ ok: true, issues: [] });
     expect(validateArtifact(files, { ...options, allowedPermissions: [] }).ok).toBe(false);
   });

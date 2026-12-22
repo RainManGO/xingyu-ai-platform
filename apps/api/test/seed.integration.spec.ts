@@ -87,7 +87,7 @@ describePg('W1-22 种子 / demo:reset 幂等（真实 Postgres）', () => {
       tenants: 1,
       departments: 2,
       users: 3,
-      permissions: 24,
+      permissions: 25,
       roles: 5,
       capabilities: 7,
       capabilityVersions: 7,

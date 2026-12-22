@@ -1,10 +1,12 @@
-# 星宇 AI 开发平台 · 详细需求说明书 v1.3
+# 星宇 AI 开发平台 · 详细需求说明书 v1.4
 
-- 日期：2026-12-20
-- 版本：v1.3（草案；在 v1.2 基础上并入 E18–E21：P1 Electron 桌面端（新增张良）、FE 余量口径修正 0.75–1.5、根路由 `/` → 302 `/login`、附件超限状态码对齐 C7 §2（E21：单文件超限 413 `file_too_large` / 数量与配额超限 422 `quota_exceeded`）；E1–E17 见 v1.2；v1.1 留档见 xingyu-prd-v1.1.md）
-- 状态：**v1.3 定稿（2026-12-21 W1-10 提前评审签字；C1–C8 / W1-04 冻结，ADR-10 采纳）**
+- 日期：2026-12-20（v1.3）；2026-12-22（v1.4 增补）
+- 版本：v1.4（增补稿；在 v1.3 定稿基础上仅追加 E22–E23：模型配置管理、自然对话开发最小闭环入口，来源 2026-12-22 老板验收反馈；E1–E21 见 v1.3，v1.1 留档见 xingyu-prd-v1.1.md）
+- 状态：**v1.4 增补（基于 2026-12-21 v1.3 定稿；仅追加 E22–E23，其余冻结口径不变；模型配置的字段 / 接口 / 存储 / 加密与 env 优先级以曹操契约为准）**
 - 读者：老板、星宇开发平台团队（PM、大乔、小乔、曹操、后羿、鲁班、盾山、张良）、后续参与排期的开发 / 测试 / 设计 / 社区贡献者
 - 输入：老板 2026-12-20 答复（试点：先内部自测、数据库按本地数据库来；D3 主机按架构师方案、D5 旧仓库清除重 0 开始、D7 人力按正常来）；曹操《架构修订 v1.1（冻结版 · 按现有团队最小范围 P1-M）》（D1–D7；§13.4 P1-M 最小闭环 / 11 条降级 / P1.5 / 再砍清单 A–E / W3–W4 门禁；部署 / 沙箱 / 生成器 / 数据模型细化）；曹操《W1 契约冻结清单与 Issue 拆解（冻结版 · P1-M）》§3.1 W1 最小集 issue 表 + 6 周人力 / 工作量；PM 2026-12-20 确认（D1 / D2 / D4 / D6 等）；老板 2026-12-20 v1.0 答复与追加；老板 2026-12-20 v0.4 / v0.3 定调；大乔《用户需求与市场方向评审》（2026-12-17）；曹操《MVP 技术落地方案（TypeScript 开工版）》（2026-12-20）；已确认技术栈（React+TS+Vite+Tailwind+shadcn；NestJS+Fastify+PostgreSQL+Prisma+pg-boss；不用 Supabase）
+
+- 增补输入（v1.4，2026-12-22）：老板验收反馈——找不到「自然对话完成开发」的入口；模型需要用户配置模型和 key，需要模型配置管理（BYO key；先给 P1-M 最小范围，不扩多模块）。
 
 **老板原话（v1.1 新增，2026-12-20）**
 
@@ -34,6 +36,11 @@
 4. **桌面端（Electron，E18）**：老板 2026-12-20「P1 要有桌面端，Electron 技术栈的」→ §1 端规划改为「两个 Web 端 + 一个 Electron 桌面端（P1 内部测试包，加载平台同域 Web 两端，不做 Flutter / 原生重写；桌面端不做独立账号 / 权限 / 接口）」；桌面端开发 owner = 张良（AI 应用开发，Electron 工程师；2026-12-20 老板定新增张良负责桌面端，新增人力）；同步 §5.3 桌面端验收、F4 / F7 / F9 / NFR1 / NFR4 / NFR5 / §5.5 / §8.1 工时与 W1–W4 排期、W4 门禁、团队 / 参会人 / 确认人、§14 术语（桌面端（Electron））；见 ADR-12。
 5. **根路由修订（E20，C6 最小修订）**：`/` → 302 `/portal/` 改为 `/` → 302 `/login`（Web 登录页调 `/me` 按 D-A 落地；未登录访问任一端仍 302 `/login`，登录后按 `next` / 权限落地；权限判断只在 Web）；涉及 §1 端规划（端表 / 登录落地 D-A / 托管）、§5.3 端拆分验收、F9、§14 运行端（ADR-12 D-1）。
 6. **附件超限状态码对齐 C7 §2（E21，PM 2026-12-20 裁定；开发详细文档核对 DG-04）**：§5.3 附件验收（「非法类型 / 超限 → 422」）与 §5.4 第 24 条（「非法类型 / 超出大小上限 → 422」）改为与 C7 §2 / 架构 §7.8 一致——**非法类型 → 422 `validation_failed`；单文件超限（>10MB，网关请求体 >20MB）→ 413 `file_too_large`；附件数量（单申请 ≤5）或租户配额（1GB）超限 → 422 `quota_exceeded`**；涉及 §5.3 附件（F32）验收、§5.4 第 24 条。开发详细文档 §9.4 F01 期望同步改（「非法 / 超限 → 422」按本条拆为 422 / 413 / 422）。
+
+**v1.3 → v1.4 增补点（大乔，2026-12-22；E22–E23，仅模型配置管理与自然对话开发入口）**
+
+1. **E22 模型配置管理（P1-M 最小范围；配合曹操契约）**：平台管理员（仅 `platform_admin`；权限码 `platform.model.manage`）在开发端设置页管理 OpenAI 兼容模型配置——新增 / 编辑 / 启用停用 / 删除，维护名称、`base_url` / `model` / API key（可省略，无鉴权内网端点；BYO key）、`timeoutMs`（1000–60000，默认 30000），支持「测试连接」（用已保存配置，超时上限 10s、不重试）「设为默认」（每租户至多 1 个）；平台不内置、不代购、仓库与 demo 种子不含任何真实 key。API key 只写不读：响应仅返 `hasApiKey` + `apiKeyLast4`（末 4 位掩码），页面 / 接口 / 日志 / 审计不回显明文；服务端 **AES-256-GCM 加密存储**（`MODEL_CONFIG_SECRET` 仅 api/worker 持有；缺失 / 非法且带 key 写入 → 503 `model_unavailable` fail closed，不得明文落库）。模型解析顺序：租户启用且默认的 DB 配置 → env `LLM_*` → 无（`null`）；删除 / 停用默认后回落；未配置 / 测试失败 / 模型不可用时给出明确提示并保留降级路径（门户菜单 / 确定性命令；F17 可重试或人工填写 F0 规约；F20 零 LLM 不受影响）。P1-M 只验收 1 个生效的默认配置；字段 / 接口 / 存储 / 加密与 env 优先级以曹操契约 C3/C7/C8-2026-12-22-01（架构 v1.0.2）为准。同步 §1 端规划、§5.1、§5.2、§5.3（验收）、§5.4（异常）、§5.5、§6.2、§7.1（F7 / F17 / OS6 / NFR1）、§7.3、§8.1、§10、§12、§13。
+2. **E23 自然对话开发最小闭环入口（P1-M 最小范围）**：开发端首屏「会话工作台」必须显眼提供「新建会话」入口（空态同样可直接开始）；点击「新建会话」（可填可选会话标题 →「创建并进入」）创建 `DRAFT` 会话并进入 `/dev/sessions/:id`，对话输入框首屏可见（Enter 发送 / Shift+Enter 换行，仅 DRAFT 可对话）。最小闭环：**新建会话 → 输入自然语言需求 → AI 追问澄清 → 生成 / 更新 ModuleSpec 草稿（可「编辑草稿」→「保存草稿」）→「G1 确认规约」→ F18 生成方案 → 查看只读方案 → 确认方案（G2）**；不新增会话状态（`DRAFT` 即对话 + 草稿，`module_specs.status=draft` 表达草稿）；G1 前 `missing_items` 非空禁止确认（409 `conflict`）；对话在模型未配置 / 失败时 503 `model_unavailable`、本轮不落消息 / 规约（已有草稿与输入保留，可重试或手工编辑规约）。同步 §1 端规划、§5.1、§5.3（验收）、§5.4、§6.2、§6.4、§7.1（F17）、§8.1。不新增模块 / 功能编号，不扩多模块（仍只做出差申请单纵切）；不改变 F20–F24 与现有确认门口径。**对齐契约**：C3/C7/C8-2026-12-22-01、架构 v1.0.2（2026-12-22）——`platform.model.manage`、表 #30 `model_configs`、`module_specs.missing_items`、F17 消息 / 规约端点与错误语义；不新增 `SPEC_DRAFT` 会话状态（`DRAFT` 即对话 + 草稿）。
 
 **历史修订**：v1.0 定稿（场景改出差申请单、MIT、使用方 review、F32 / F33 / F39 / F40 进 P1）见 `xingyu-prd-v1.0.md` 存档；v0.4 及以前见 `xingyu-prd-v0.4.md`。本稿不重复，相关已定结论均已并入正文与 §12。
 
@@ -74,7 +81,7 @@
 
   | 端 | 面向角色 | 入口与首屏 | 包含 | P1 范围 |
   |---|---|---|---|---|
-  | **开发端** `apps/web-dev` | 需求方 / 业务客户；开发者 / 工程师；平台管理员 | `/dev/*`；首屏 = 会话工作台（dev_session 列表 + 新建对话；按 G1→G2→G3→G4→部署阶段导航） | 开发智能体工作台：F17 对话开发、F18 方案（只读）、F20 生成、F21 文件级 review / 单文件手改、F22 / F23 测试报告与 G1–G4 确认、部署（一键 / 回滚 / 日志）入口、待办 / 通知最小集；管理后台只读最小页（F7：应用 / 部署日志、能力列表、审计查询、开发会话列表、待确认改派） | P1-M 全量（含 11 条降级） |
+  | **开发端** `apps/web-dev` | 需求方 / 业务客户；开发者 / 工程师；平台管理员 | `/dev/*`；首屏 = 会话工作台（dev_session 列表 + **首屏显眼「新建会话」入口**；空态同样可直接开始；按 G1→G2→G3→G4→部署阶段导航） | 开发智能体工作台：F17 对话开发（**新建会话 → 输入需求 → AI 追问澄清 → ModuleSpec 草稿 → G1；E23**）、F18 方案（只读）、F20 生成、F21 文件级 review / 单文件手改、F22 / F23 测试报告与 G1–G4 确认、部署（一键 / 回滚 / 日志）入口、待办 / 通知最小集；管理后台只读最小页（F7：应用 / 部署日志、能力列表、审计查询、开发会话列表、待确认改派）；**开发端设置页：模型配置管理（仅平台管理员；E22：OpenAI 兼容 base_url / model / API key、测试连接、默认配置；BYO key；key 仅掩码显示、加密存储）** | P1-M 全量（含 11 条降级）+ E22 / E23 最小增补 |
   | **运行端** `apps/web-portal` | 业务使用者（申请人 / 审批人）；门户使用者 | `/portal/*` 与 `/login*`；首屏 = 门户命令框（⌘K / 点击）+ 下方授权菜单兜底；`/` → 302 `/login` | 超级门户（F4 / F5：⌘K 命令框、菜单兜底、五态含 denied、confirm_action 确认弹窗）+ 已发布业务应用入口（经网关 `/app/:appKey/*`，应用页壳归运行端，复用 W1-04 同一线框渲染器，线框 DSL 4 类页面不变） | P1-M 全量（含 11 条降级） |
   | **桌面端** `apps/desktop`（Electron） | 内部测试用户（团队；P1 内部测试包；macOS + Windows） | 桌面应用启动 → 加载平台根 `/`（`/` → 302 `/login`，Web 登录页调 `/me` 按 D-A 落地：`dev.*` → 开发端 `/dev/`；仅业务权限 → 运行端 `/portal/`；兼岗默认开发端可切换）；壳不做权限判断；不做深链 / 上次端记忆 | Electron 壳（P1 最小范围，按 ADR-12）：`apps/desktop` 独立入口（electron-vite 或 tsc 编 main + 最小 preload，不内置 renderer / Web 代码、不把 Web 静态产物打进桌面包、不 fork / 不复制 Web 代码）；electron-builder 打包（macOS dmg + zip（arm64 + x64）、Windows nsis（x64），未签名 / 不公证）；平台地址 `XINGYU_PLATFORM_URL` env 注入（默认 `http://localhost:8080`，仅单一平台 origin，存 `userData/config.json`）+ 首次 / 连接失败地址页；同一 Cookie 会话（登录 / 登出走 Web `/logout`、两端切换完全同 Web）；窗口 1200×800 / 最小 1024×720（可最大化、记住尺寸位置）；外链与非本域链接系统浏览器打开（`xingyu:openExternal`，含 mailto / tel）；导航白名单；断网 / 5xx / 超时原生错误页 + 重试；证书错误默认拒绝并提示（无一键绕过）；安全基线（contextIsolation / nodeIntegration=false / sandbox / CSP / IPC 白名单仅 `xingyu:openExternal`）；P1 不做自动更新 / 签名 / 托盘 / 原生通知 / 菜单 / 深链；Linux 桌面不做；后端 / 网关 / Caddy 静态托管 / compose 零改动 | P1 内部测试包（最小范围；W4 末交付可安装包；验收见 §5.3「桌面端（Electron，P1 内部测试包）」） |
 
@@ -154,9 +161,9 @@ stateDiagram-v2
 |---|---|---|
 | 需求方 / 业务客户 | `dev.request.create`、`dev.spec.edit`、`dev.spec.confirm`、`dev.plan.comment`、`dev.plan.confirm`、`dev.report.view` | 发起对话、修改 / 确认规约、确认方案、查看测试报告 |
 | 开发者 / 工程师（使用方） | `dev.request.create`、`dev.spec.edit`、`dev.spec.confirm`、`dev.plan.edit`、`dev.plan.comment`、`dev.plan.confirm`、`dev.code.generate`、`dev.code.edit`、`dev.code.review`、`dev.test.run`、`dev.test.confirm`、`dev.report.view`、`app.deploy`、`app.rollback` | 补充规约、编辑方案、生成代码、手改、**对使用方生成的代码做 review、确认测试报告**、触发测试、部署 / 回滚 |
-| 平台管理员（使用方） | 全部 `platform.*`（`platform.capability.write`、`platform.audit.read`、`platform.identity.manage`、`platform.todo.reassign`）+ `app.*`（`app.deploy`、`app.rollback`、`app.offline`）+ `dev.*` + `trip.request.*`（含 `trip.request.read_all`） | 上线确认、部署 / 回滚、管能力 / 角色 / 审计、待办改派 |
+| 平台管理员（使用方） | 全部 `platform.*`（`platform.capability.write`、`platform.audit.read`、`platform.identity.manage`、`platform.todo.reassign`、`platform.model.manage`）+ `app.*`（`app.deploy`、`app.rollback`、`app.offline`）+ `dev.*` + `trip.request.*`（含 `trip.request.read_all`） | 上线确认、部署 / 回滚、管能力 / 角色 / 审计、待办改派 |
 
-> 权限码与角色种子以架构契约 W1-03（C3 §3）为准：P1 共 24 个权限码（业务 5 + 开发 12 + 应用 3 + 平台 4），5 个角色种子（platform_admin / developer / requester / employee / approver）。
+> 权限码与角色种子以架构契约 W1-03（C3 §3）为准：P1 共 25 个权限码（业务 5 + 开发 12 + 应用 3 + 平台 5；2026-12-22 C3-2026-12-22-01 增 `platform.model.manage`，仅 `platform_admin` 持有，`platform.audit.read` 不满足，用于模型配置管理 E22），5 个角色种子（platform_admin / developer / requester / employee / approver）。
 
 > **P1 角色兼任（已定 PM 2026-12-20）**：允许同一人身兼多角色（如开发者兼 reviewer / 确认人），但每次动作记录所任角色并写审计；管理员可改派待确认单（如确认人失权 / 离职）并留痕（`dev.confirmation.reassigned`）；P2 收紧角色分离（方案确认人 ≠ 生成人、reviewer ≠ 生成人）。
 
@@ -201,8 +208,9 @@ stateDiagram-v2
 
 ### 5.1 端到端流程
 
-1. **需求方**在平台 AI 对话里说：「我们要做一个出差申请单，员工能提交出差申请、看审批进度；部门负责人审批通过或驳回并填写审批意见。」
-2. **F17 AI 对话开发** 追问澄清（字段、角色、状态、权限点）→ 产出 **ModuleSpec 草稿** → 需求方修改并确认（**G1**）。
+0. **平台管理员（首次）**在开发端设置页配置 OpenAI 兼容模型（`base_url` / `model` / API key，`timeoutMs` 可选默认 30000）：保存后点「测试连接」（用已保存配置）通过并设为默认（**BYO key**；E22；权限 `platform.model.manage`；AES-256-GCM 加密存储、仅掩码显示；解析顺序 租户启用默认配置 → env `LLM_*` → 无；字段 / 接口 / 存储以曹操契约 C3/C7/C8-2026-12-22-01 为准）。未配置模型时 F17 明确提示；可人工填写 F0 规约继续，门户菜单 / 确定性命令不依赖模型。
+1. **需求方**在开发端会话工作台首屏点「新建会话」（**入口显眼可见；E23**）→ 在对话输入框说：「我们要做一个出差申请单，员工能提交出差申请、看审批进度；部门负责人审批通过或驳回并填写审批意见。」
+2. **F17 AI 对话开发** 追问澄清（字段、角色、状态、权限点）→ 产出 / 更新 **ModuleSpec 草稿**（可人工修改）→ 需求方确认（**G1**）。
 3. **F18 设计图与方案生成**：ER 图、页面线框、状态机图、接口与权限方案 → 需求方查看、提意见、确认（**G2**，版本冻结）。
 4. **F20 基于基座生成代码**：Prisma 模型 + RLS 策略、Nest 模块 / 接口、React 页面（列表 / 新建 / 详情 / 审批）、权限用例、能力清单草稿、应用清单 manifest。
 5. **F21 代码人工 review**：使用方开发者看 diff 并评论（**P1-M：文件级评论**）、通过或驳回（**G3**）——驳回则重新生成或手改（P1-M：单文件文本手改）→ 新 CodeVersion。
@@ -215,7 +223,7 @@ stateDiagram-v2
 
 - **申请人**（普通员工）：提交出差申请 → 只看自己的出差申请与进度；可撤回待审批（PENDING → WITHDRAWN）；可上传附件（行程单 / 证明文件，F32 / F40）；对门户说「我想看我的出差申请」。种子角色：employee（`trip.request.create`、`trip.request.cancel`）。
 - **审批人**（部门负责人 / 指定审批人）：查看本部门 / 被指派的待审批队列 → 通过（→APPROVED，审批意见可选填）或驳回（→REJECTED，审批意见**必填**）；待审批项进入「我的待办」（F39）；对门户说「通过一下这张出差申请」→ 确认后执行。种子角色：approver（employee 全部 + `trip.request.approve`、`trip.request.reject`）。
-- **平台管理员**：看全部（`trip.request.read_all`）、查审计、管能力与角色、部署 / 升级 / 回滚应用；可改派待办（留痕）；可改派待确认单。种子角色：platform_admin。
+- **平台管理员**：看全部（`trip.request.read_all`）、查审计、管能力与角色、部署 / 升级 / 回滚应用；可改派待办（留痕）；可改派待确认单；**在开发端设置页管理模型配置（E22，仅平台管理员，`platform.model.manage`）**。种子角色：platform_admin。
 - 出差申请单字段：**事由 / 标题、目的地、开始日期、结束日期、预计费用（元）、申请人、审批人、审批意见、状态、version**。
 - 状态机：`PENDING` → `APPROVED` / `REJECTED`；`PENDING` → `WITHDRAWN`（申请人撤回）；审批 / 撤回用条件更新 + 乐观锁（`version`）；非法流转 409 / 422；并发审批 / 审批与撤回并发只有一个成功。
 - 权限点：`trip.request.create` / `cancel` / `approve` / `reject` / `read_all`。数据范围：申请人只看自己的；审批人看本部门 / 被指派待审批 + 自己已处理；管理员 `read_all`。
@@ -226,6 +234,8 @@ stateDiagram-v2
 ### 5.3 验收点（P1 必须可测）
 
 **AI 开发全流程**
+- **自然对话开发最小闭环入口（E23）**：开发端首屏（`/dev/` 会话工作台）显眼可见「新建会话」按钮（空态也有引导，不需要进二级菜单 / 后台页）；点击「新建会话」（可选填会话标题 →「创建并进入」）进入 `/dev/sessions/:id`，首屏即可输入自然语言需求。一次最小闭环可走通：**新建会话 → 输入需求（例：出差申请需求原文）→ AI 追问澄清 → 生成 / 更新 ModuleSpec 草稿（可「编辑草稿」→「保存草稿」、可继续对话修改）→「G1 确认规约」（`SPEC_CONFIRMED`；`missing_items` 非空时不可确认并列出缺项，服务端 409 `conflict`）→ 生成方案（F18）→ 查看只读方案 → 确认方案（G2，`PLAN_CONFIRMED`）**；G1 / G2 确认入口在对应阶段清晰可见；每一步有状态变化与审计记录；未配置模型 / 模型失败时页面明确提示原因与下一步（503 `model_unavailable` 本轮不落消息 / 规约，已有草稿与输入保留），可重试或人工编辑规约 / 填写 F0 规约继续。
+- **模型配置管理（E22）**：仅平台管理员（`platform_admin`）可操作开发端导航「设置」→「模型配置」（其他角色入口不可见或显示无权限 NoAccess；管理接口 403）；管理员可新增 / 编辑 / 启用停用 / 删除 OpenAI 兼容模型配置（名称、`base_url` / `model` / API key（可省略，无鉴权内网端点；BYO key）、`timeoutMs`（1000–60000，默认 30000）），对已保存配置执行「测试连接」（成功 / 失败有明确结果与排查提示，不返回明文 key、上游原文或堆栈），保存并设为默认（同一时间至多 1 个默认配置；允许删除默认配置，删除后回落 env / 未配置提示）；支持 BYO key（平台不内置、不代购任何 key，仓库与 demo 种子不含真实 key）；API key 只写不读，响应仅返回 `hasApiKey` + `apiKeyLast4`（末 4 位掩码，如 `••••••••abcd`；列表 / 详情 / 接口响应不回显明文；编辑时留空 = 不修改、换 key 时重新输入），支持启用 / 停用配置，服务端 AES-256-GCM 加密存储（`MODEL_CONFIG_SECRET` 仅 api/worker 持有；不得明文落库；缺失 / 非法时带 key 写入 503 `model_unavailable` 不落行），日志与审计不含明文 key；新增 / 修改 / 删除 / 测试连接写审计 `model_config.create/update/delete/test`（含 who / when / 改了什么 / 成功失败，不含 key）；模型解析顺序：租户启用默认配置 → env `LLM_*` → 无；未配置默认模型或测试失败 / 模型不可用时，F17 / 门户遵循降级：给出明确提示、保留草稿、可重试 / 人工填写 F0；门户菜单与确定性命令、F20 零 LLM 不受影响。
 - 全链路：从「发起对话」到「一键部署成功」到「门户可匹配」，在一个环境里走通，无手改数据库 / 注册表；每步有审计事件与版本绑定（spec → plan → code → test → report → deployment）。
 - 规约：F17 产出的 ModuleSpec 与 F0 规约格式一致；可人工修改、确认后冻结；F20 只读取已确认版本。
 - 设计图与方案：F18 输出 ER / 页面线框 / 状态机图 / 接口清单 / 权限矩阵；声明式渲染（Mermaid + 声明式 JSON schema 线框 + 4 类固定页面 list / form / detail / action，线框 DSL 由小乔 + 鲁班 + 曹操在 W1 定稿，D6 ④）；**P1-M：模板确定性输出、不做方案在线编辑、线框只读 3 类固定页面；导出顺延 P1.5**（D6 ③ 的 Markdown + HTML 导出格式不变）；有版本；确认后冻结。
@@ -306,6 +316,9 @@ stateDiagram-v2
 25. 通知 / 待办不泄露：无权限用户不收无权事项的通知 / 待办；事项完成后自动移出待办进已办；重复触发不重复发（幂等）；改派后原处理人待办移除、新处理人新增并留痕；部署失败生成的 deploy_failure 待办在下次部署 / 回滚成功后自动完成（D6 ⑥）。
 26. 文件重名 / 重传 / 归档：同名上传不覆盖原文件（重命名或新文件）；重传生成新版本（**P1-M：版本链 UI 顺延 P1.5，最小集仅归档**）；已归档文件不可下载、不可再作为附件挂接；配额用尽时上传被拒并提示。
 27. 部署 / 迁移（架构 v1.1）：迁移含非加法（破坏性）变更 → 部署前拒绝并提示（只许加法迁移）；并发部署互斥失效 → 409；回滚新建 `mode=rollback` 记录复用旧制品；部署失败状态 `failed`、旧版继续服务；`deploy-runner` / `sandbox-runner` 自身挂 docker.sock 为 P1 已接受风险（D4）。
+28. **未配置 / 无效模型配置（E22）**：无默认模型配置（DB 无启用默认且 env `LLM_*` 未配置）、模型未启用、测试连接失败或 key 失效 → F17 / 依赖模型的入口给出明确提示（管理员可去设置页配置；可重试；已有草稿保留；可人工填写 F0 规约 / 手工编辑规约继续），不 500、不丢会话；F17 发消息 503 `model_unavailable` 时本轮不落消息 / 规约；保存 `apiKey` 时 `MODEL_CONFIG_SECRET` 缺失 / 非法 → 503 `model_unavailable` 不落行；门户降级为词法 / 菜单；F20 代码生成零 LLM 不受影响。
+29. **模型配置越权 / 密钥泄露（E22）**：非平台管理员访问设置页 / 管理接口 → 入口不可见或 NoAccess + 管理接口 403（`platform.audit.read` 不满足）；保存 / 测试连接 / 查询配置的响应仅返回掩码（`hasApiKey` + `apiKeyLast4` 末 4 位，不回显完整 key / 密文）；日志、审计、前端包、仓库无明文 key；数据库中 key 为 AES-256-GCM 密文存储（非明文）；测试连接用已保存配置且失败也写审计 `model_config.test`，不泄露外部模型原始敏感返回 / key / 堆栈；审计 `model_config.*` 的 `params` 不含明文 / 密文。
+30. **自然对话入口与缺项（E23）**：新建会话入口首屏可见；对话缺必填项 / `missing_items` 非空时 ModuleSpec 草稿可保存但 G1 确认被禁用 / 服务端 409 `conflict` 拒绝并列出缺项（写 `dev.guard.violation`）；schema 不合法 422 `validation_failed`；G1 未确认不可进入 F18；G2 缺项（如权限矩阵）不可确认并列出缺项——沿用既有确认门护栏；模型失败 / 未配置时 503 不落新行，已有草稿保留、可手工编辑 `PATCH spec` 新 draft 版本。
 
 ### 5.5 首期边界（P1）
 
@@ -317,6 +330,8 @@ stateDiagram-v2
 - 部署前预览环境与预览中 AI 对话调整不进 P1 验收（P2 的 F37 / F38）。
 - 主机按 D3 已定：主机最低 4C / 8GB / 40GB SSD，沙箱 app 容器 1C / 1GB，NFR2 参考机 = 4C / 8GB / 40GB SSD，Linux + Docker Compose v2；仓库按 D5 从零开始（旧代码不保留，个人 GitHub 组织、MIT、一直公开）；人力按 D7 现有团队（后羿 / 鲁班 / 盾山 / 小乔 / 曹操各 1 + 新增张良负责桌面端，2026-12-20 老板定），范围按最小闭环降级清单收敛（§8.1）。
 - P1-M 最小闭环、11 条降级清单、P1.5（W7–W8）、W3 / W4 门禁与再砍清单 A–E 见 §8.1（以曹操冻结版架构 v1.1 §13.4 为准）。
+- **模型配置管理（P1-M 增补，E22）**：仅支持 OpenAI 兼容接口；由平台管理员在开发端设置页维护 `base_url` / `model` / API key，测试连接、设默认；BYO key（不内置 key、不提供模型托管 / 购买 / 计费）；P1-M 只验收 1 个生效的默认配置；不做多模型路由 / 自动 fallback 链、用量统计 / 配额 / 账单、非 OpenAI 协议、普通成员个人 key 管理；具体字段 / 接口 / 存储 / 加密与现有 `LLM_*` env 的优先级以曹操契约为准。
+- **自然对话开发入口（P1-M 增补，E23）**：仍只做出差申请单一条纵切的最小闭环（新建会话 → 输入需求 → AI 追问 → ModuleSpec 草稿 → G1 → F18 → G2）；不扩展为多模块生成 / 多轮方案版本对比 / 方案在线编辑 / 预览中对话调整（仍按 §8.1 / §7.3）。
 
 ## 6. AI 开发全流程详细规格（F17–F24，五段中的 ②）
 
@@ -337,12 +352,13 @@ stateDiagram-v2
 
 | 要素 | 内容 |
 |---|---|
+| 入口（E23） | 开发端 `/dev/` 会话工作台首屏显眼「新建会话」按钮（空态同样可直接开始）→ 可填可选「会话标题」→「创建并进入」→ `DRAFT` 会话 `/dev/sessions/:id`；对话输入框首屏可见（「发送」/ Enter 发送；仅 DRAFT 可对话）；不要求先进二级菜单 / 后台页 |
 | 输入 | 需求方自然语言需求（首句话 + 多轮回答）；可选：参考模板 / 已有模块；P2 可引用语义元数据 |
-| 输出 | ① 结构化 **ModuleSpec 草稿**：字段 / 类型 / 必填 / 校验、角色与权限点、状态机、页面清单、接口清单草稿——格式与 F0 规约完全一致（可直接被 F0 / F20 消费）；② 对话摘要 + 待澄清问题清单；③ 未决项标记（缺字段类型、拿不准的权限） |
-| 谁操作 | 需求方 / 业务客户（主）；开发者可补充技术约束或直接编辑草稿；LLM 只做规约抽取 / 澄清（架构 v1.1） |
+| 输出 | ① 结构化 **ModuleSpec 草稿**：字段 / 类型 / 必填 / 校验、角色与权限点、状态机、页面清单、接口清单草稿——格式与 F0 规约完全一致（可直接被 F0 / F20 消费）；② 对话摘要 + 待澄清问题清单；③ 未决项标记（缺字段类型、拿不准的权限）。每轮追问 / 回答后更新草稿并展示待澄清问题；草稿可直接「编辑草稿」→「保存草稿」 |
+| 谁操作 | 需求方 / 业务客户（主）；开发者可补充技术约束或直接编辑草稿；平台管理员（demo 兼岗）；LLM 只做规约抽取 / 澄清（架构 v1.1） |
 | 确认门 / 退回路径 | 多轮澄清直到草稿完整；需求方可直接修改草稿字段；**G1 规约确认**（需求方点确认）后进入 F18；退回 = 继续对话 / 修改草稿，草稿版本继续演进 |
 | 留痕（审计） | 每轮对话与每次草稿编辑保存版本（`dev.spec.updated`）；确认写 `dev.spec.confirmed`（who、when、spec_version、hash）；对话原文脱敏、保留期可配置 |
-| 失败 / 重试 | 模型超时 / 失败可重试，或改走人工填写 F0 规约；用户中途放弃 → 草稿保留可继续 |
+| 失败 / 重试 | 模型超时 / 失败可重试，或改走人工填写 F0 规约；用户中途放弃 → 草稿保留可继续；**未配置模型 / 模型未启用（E22 / E23）：页面明确提示（管理员可前往开发端设置页配置 / 重试），草稿保留，不 500、不丢会话** |
 | 版本 | ModuleSpec v1..n；每次修改生成新版本；确认版本冻结；F18 / F20 只能读取已确认版本 |
 
 ### 6.3 S2 · F18 设计图与方案生成
@@ -361,6 +377,7 @@ stateDiagram-v2
 
 | 要素 | 内容 |
 |---|---|
+| 入口（E23） | 方案页 `PLAN_GENERATED` 状态清晰展示「确认方案（G2）」主按钮与缺项提示；确认成功进入 `PLAN_CONFIRMED` 并解锁「生成代码」 |
 | 输入 | DesignPlan 版本、已确认的 ModuleSpec 版本、确认人（需求方 / 业务客户） |
 | 输出 | 确认记录（确认人、时间、plan_version、content_hash）+ 冻结的 DesignPlan；状态 `PLAN_CONFIRMED` |
 | 谁操作 | 需求方 / 业务客户（主确认人，需 `dev.plan.confirm` 权限）；确认时展示版本号与摘要 |
@@ -464,7 +481,7 @@ stateDiagram-v2
 | 基座 | F1 | 租户与身份权限 | P1 | 多租户（首期单租户部署，字段与 RLS 先留好）；用户 / 角色 / 权限 / 会话；本地账号密码会话（scrypt（P1 偏差记录：PRD 原写 argon2id，因 lockfile 冻结以 Node 内置 scrypt 实现，前缀 scrypt$ 支持后续平滑迁移；W3 评估 argon2id）），OIDC / IdP 后置 P3；登录 / 退出 / `/me`；Cookie `HttpOnly/Secure/SameSite=Lax` + CSRF；服务端权威鉴权；RLS（`xingyu_app` 非表 owner，事务内 `set_config`）；新增开发链路角色与权限点（§2.5） | 撤销权限后缓存刷新即拒绝；越权测试通过；跨租户查询 0 行 |
 | 基座 | F3 | 能力注册表 | P1 | `page`/`tool` 两类能力；key / 名称 / 描述 / 示例 / 输入输出 schema / 权限码 / 绑定 / 版本；发布 / 下线；别名（确定性快路径）；能力管理 API（admin）；**应用部署成功并发布后其能力自动写入本表**（手工登记仅作补充 / 种子）；**出差申请不得为门户开特例** | 每个能力仅一个 published；未发布 / 无权限能力不可见不可执行；第二个模块走同一套表即可被门户识别 |
 | 基座 | F6 | 审计 | P1 | append-only `audit_events`；记录 actor、request_id、event_type、capability、脱敏参数、before / after、结果；应用角色只 INSERT / SELECT；管理端查询（`platform.audit.read`）；**覆盖 AI 开发链路全部确认 / 驳回 / 部署事件（绑定版本与 hash）** | 每次写操作 / 动作 / 路由 / 部署 / 确认可追溯；审计完整率 100% |
-| 基座 | F7 | 管理后台 | P1 | **归属开发端**（§1 端规划，`/dev/*`；桌面端 Electron 壳同用开发端入口）；**P1-M：只读最小页**——应用 / 部署日志、能力列表、审计查询、开发会话列表、AI 开发流程列表与待确认待办、**待确认单改派（留痕）**；编辑 / 复杂筛选 / 完整管理页顺延 P1.5 | 只读页按 `/me.permissions` 控制显隐，服务端仍兜底；无权限访问管理接口 403；应用 / 部署日志、能力列表、审计查询、开发会话列表可查 |
+| 基座 | F7 | 管理后台 | P1 | **归属开发端**（§1 端规划，`/dev/*`；桌面端 Electron 壳同用开发端入口）；**P1-M：只读最小页**——应用 / 部署日志、能力列表、审计查询、开发会话列表、AI 开发流程列表与待确认待办、**待确认单改派（留痕）**；编辑 / 复杂筛选 / 完整管理页顺延 P1.5；**E22 增补：开发端设置页模型配置管理（仅平台管理员，权限 `platform.model.manage`；唯一编辑例外）——OpenAI 兼容 `baseUrl` / `model` / API key（可省略，无鉴权内网端点）/ `timeoutMs`（1000–60000，默认 30000）、新增 / 编辑 / 启用停用 / 删除、对已保存配置测试连接、默认配置（至多 1 个，可删除默认并回落 env）；BYO key；API key 只写不读（响应仅 `hasApiKey` + `apiKeyLast4`）、AES-256-GCM 密文存储（`MODEL_CONFIG_SECRET`；缺失 / 非法 503 不落行）、日志 / 审计无 key；新增 / 修改 / 删除 / 测试写审计 `model_config.create/update/delete/test`（不含 key）；非平台管理员不可操作（入口不可见或 NoAccess；接口 403）；字段 / 接口 / 存储以曹操契约 C3/C7/C8-2026-12-22-01 为准** | 只读页按 `/me.permissions` 控制显隐，服务端仍兜底；无权限访问管理接口 403；应用 / 部署日志、能力列表、审计查询、开发会话列表可查；**模型配置管理仅平台管理员可操作、key 仅掩码、测试连接与默认配置生效** |
 | 基座 | F9 | 平台部署与运维 | P1 | 平台自身 Docker Compose：api + worker + postgres(PG17+pgvector) + Nginx/Caddy；`api`/`worker` 分开；pg-boss 队列；`/healthz` `/readyz`；CI（lint / typecheck / test / build + 许可证 / 密钥扫描）；备份脚本；**平台前端（ADR-11）：2 个独立前端应用 `apps/web-dev`（`/dev/*`）+ `apps/web-portal`（`/portal/*` 与 `/login*`），同域路由：单 Caddy 同域不同路径（`/dev/*` → web-dev SPA fallback；`/portal/*` 与 `/login*` → web-portal SPA fallback，`/login` 页面归运行端，登录 / 退出 / CSRF 接口仍在 api `/api/v1/auth/*`；`/` → 302 `/login`（Web 登录页调 `/me` 按 D-A 落地）；`/api/*`、`/app/*`、`/healthz`、`/readyz` → api）；单 caddy 容器多阶段构建把 web-dev/dist 与 web-portal/dist 打进同一镜像（不新增 compose 服务，`docker compose up -d` 一条命令不变）；Cookie `xingyu_session` Path=/ 同源共享、Cookie / CSRF 零改动；无服务端路径门禁，无权限走应用内 NoAccess**| 一条命令起平台` 之前补）：`；**桌面端（Electron，ADR-12）**：`apps/desktop` Electron 壳（P1 内部测试包；electron-vite / tsc 编 main + 最小 preload，electron-builder 出 macOS dmg + zip（arm64 + x64）与 Windows nsis（x64）、未签名；`XINGYU_PLATFORM_URL` env 注入 + 地址页；不进 compose、不增服务，`docker compose up -d` 一条命令不变；打包见 W3–W4、CI `desktop-package` job） | 一条命令起平台；空库迁移到 head；CI 绿 |
 | 基座 | F0 | 创建者交付路径（最小版） | P1 | **模板化、规约驱动的代码生成：CLI / 离线脚本即可，不进运行时，不做自由 AI 改代码**。生成器 = `packages/generator-core`（F0 CLI 与 F20 共用）+ `templates/app-base` + `@xingyu/app-sdk`（业务应用经 app-sdk 写同事务审计）；一份模块规约（字段 / 角色 / 权限点 / 状态机 / 必填校验）→ 生成器产出：Prisma 模型 + RLS 策略、Nest 模块 / 接口、React 页面（4 类固定页面 list / form / detail / action）、权限用例、能力清单草稿、**应用清单 manifest**；**artifact-validator 校验：路径 / 扩展名 / 大小 / 依赖白名单 / 禁脚本禁 eval / 权限码 ⊆ 规约**；`templateVersion` 绑定 CodeVersion / TestRun / Deployment 与镜像 tag；出差申请单纵切由 F0 初稿再手改；可读、可手改、可回退、可导出；**出口 = 平台内应用 + 一键部署，不以合入客户仓库 PR 为唯一出口**；规约驱动不写死出差申请；不做通用模板市场 | 用出差申请规约从 0 生成初稿再手改并部署；工程师改一条业务规则后权限用例全过；应用清单可被 F16 消费；越界产物（非法路径 / 依赖 / 脚本 / eval / 权限码）被 validator 拒绝 |
 | 基座 | F16 | 应用管理与一键部署 | P1 | 应用清单（key / 版本 / 入口 / 迁移 / 健康检查）；**业务应用由标准基座模板生成独立容器（D1：不发布端口，经平台网关 `/app/:appKey/*` 访问，共享 PG（每应用独立 schema app_<key> + 每应用运行角色 xingyu_app_<key>，仅本 schema + 平台白名单最小权限）+ 相同 RLS 契约，同事务审计经 app-sdk）**；网关剥离 Cookie / Authorization 头、不转发应用容器（应用容器只认网关签名上下文头，每应用独立 HMAC 密钥）；**一键部署（架构 v1.1）**：CodeVersion 物化 → builder 离线构建（依赖预烧，不 npm install）→ 迁移前 `pg_dump` 备份 + 只许加法迁移（记 `app_schema_migrations`）→ 起新容器 1C / 1GB → `/healthz` → 单事务切 `active_deployment_id` + **自动发布 + 能力 / 别名注册（DEPLOYED→PUBLISHED→PORTAL_MATCHABLE，D2，无二次发布按钮）** → 停旧容器；状态机 pending→building→migrating→starting→healthy/failed；部署状态与日志；升级；**回滚 = 新建 `mode=rollback` 记录复用旧制品（P1-M：回滚 = 切回上一成功版本，不做「任意历史版本选择」UI；下线按钮保留）**；同应用并发部署互斥（部分唯一索引 + advisory lock）；「下线」为管理动作；部署目标单机 Docker Compose，K8s 后置 P3；失败时旧版本继续服务 | 出差申请应用一键部署成功并可访问、经网关 `/app/:appKey/*` 可达；失败时旧版本仍可访问、日志可查；迁移非加法被拒；升级与回滚（mode=rollback）各成功一次；健康检查通过并切活跃指针后自动发布、能力注册无需人工录入、门户可匹配；重复点击部署不产生并行重复构建 |
@@ -472,7 +489,7 @@ stateDiagram-v2
 | 智能门户 | F4 | 智能门户（超级门户智能体） | P1 | **运行端**入口（§1 端规划，`/portal/*`；桌面端 Electron 壳同用运行端入口）：全局命令框（⌘K）→ `POST /portal/route`；对所有已发布应用的能力统一匹配（P1 只有出差申请也走同一机制）；P1 召回 = 别名 / 名称确定性快路径 + 词法（pg_trgm）；向量召回放 P2（F25）；LLM 只从授权候选里选并返回结构化 JSON（Zod 校验）；五态返回（navigate / confirm_action / clarify / denied / fallback；denied 命中无权已发布能力用通用文案，不泄露能力名称 / 细节）；`GET /portal/menu` 兜底；模型超时 / 异常降级 `degraded`；随 F4 交付最小 golden set（≥20 条，含越权 / 歧义 / 写诱导 / 提示注入） | 输入「我想看我的出差申请」「通过一下这张出差申请」行为正确；无权限能力不入候选、不执行；模型故障不 500 且可走菜单；golden set 报告 top1 / recall / 误跳率 / 错误执行率 |
 | 智能门户 | F5 | 动作确认与执行 | P1 | `prepare` 生成一次性 token（只存哈希，5min，绑定用户 / 会话 / 能力版本 / 参数哈希，摘要服务端生成）；`execute` 原子占用、二次鉴权、同事务执行 + 审计、幂等重试返回缓存结果；不接受客户端改参 | 重复点 execute 只产生一次副作用；过期为 0；并发仅一次成功 |
 | 智能门户 | F8 | 门户反馈 | P1.5 | **P1-M 降级：顺延 P1.5，P1 不设反馈入口**；`POST /feedback` 记录 up/down 与纠正的能力（脱敏） | P1.5 交付；P3 RSI 数据集来源 |
-| AI 开发 | F17 | AI 对话开发 | P1 | 多轮访谈 / 澄清 → 结构化 ModuleSpec 草稿（字段 / 角色 / 权限点 / 状态机 / 必填校验 / 页面清单），可人工修改，与 F0 规约格式一致；G1 规约确认；对话与编辑留痕；LLM 只做规约抽取 / 澄清（架构 v1.1）；失败可重试 / 改人工填写 | 出差申请需求经对话产出 ModuleSpec 草稿并确认；F18 / F20 可消费；审计记录版本与 hash |
+| AI 开发 | F17 | AI 对话开发 | P1 | 多轮访谈 / 澄清 → 结构化 ModuleSpec 草稿（字段 / 角色 / 权限点 / 状态机 / 必填校验 / 页面清单），可人工修改，与 F0 规约格式一致；G1 规约确认；对话与编辑留痕；LLM 只做规约抽取 / 澄清（架构 v1.1）；失败可重试 / 改人工填写；**E23：入口 = 开发端会话工作台首屏显眼「新建会话」→ 输入需求 → AI 追问澄清 → ModuleSpec 草稿（可编辑 / 手工编辑 `PATCH spec` 新 draft 版本）→ G1（`missing_items` 非空 409 阻止）；对话同步 LLM，未配置 / 失败 503 `model_unavailable` 不落新行、已有草稿保留；不新增会话状态（`DRAFT` 即对话 + 草稿，`module_specs.status=draft`）** | 出差申请需求经「新建会话 → 对话 → 草稿」产出 ModuleSpec 并确认；首屏「新建会话」入口可见；F18 / F20 可消费；审计记录版本与 hash |
 | AI 开发 | F18 | 设计图与方案生成 | P1 | **P1-M：模板确定性输出**（ER / 状态机 Mermaid、接口清单、权限矩阵、3 类页面线框）+ 可选 LLM 说明文本；**不做方案在线编辑**（修改走 F17 对话 / 规约 → 重新生成）；声明式渲染：图用 Mermaid，**线框用声明式 JSON schema + 4 类固定页面（list / form / detail / action）（线框 DSL 由小乔 + 鲁班 + 曹操在 W1 定稿，D6 ④）**；**P1-M 线框只读渲染 3 类固定页面（list / form / detail + action-dialog 定义）**；页面查看保留（Markdown 渲染）；**方案导出顺延 P1.5**（D6 ③ 的 Markdown + HTML 导出不在 P1 验收）；方案有版本；缺项阻止确认 | 出差申请方案含 ER / 线框（3 类只读）/ 状态机图 / 接口 / 权限矩阵；只读渲染正确；缺项阻止确认 |
 | AI 开发 | F19 | 方案确认门 | P1 | 需求方 / 业务客户确认，可提修改意见 → 重新生成 / 调整；确认后冻结版本才可进入生成代码；未确认服务端拒绝 F20 | 未确认方案调 F20 返回 409；确认后修改需新版本 + 重新确认；审计绑定 plan_version + hash |
 | AI 开发 | F20 | 基于基座生成代码 | P1 | 只能基于标准基座（`packages/generator-core` + `templates/app-base` + `@xingyu/app-sdk`）的目录 / 模板 / 能力清单 / manifest 生成，产物对应 F0 / F16；**生成方式 = 基座模板 + 规约驱动，F20 零 LLM**（LLM 只在 F17 规约抽取与 F18 方案文本）；**artifact-validator：路径 / 扩展名 / 大小 / 依赖白名单 / 禁脚本禁 eval / 权限码 ⊆ 规约**；**版本链 P1 默认 DB 表 + 文本 diff 存 CodeVersion（不依赖外部 Git 服务）**；`templateVersion` 绑定 CodeVersion；可手改、可回退；生成物越界（非法依赖 / 脚本）拒绝 | 从冻结方案生成 CodeVersion + 应用清单 + templateVersion；手改形成新版本；回退可用；越界产物被 validator 拒绝 |
@@ -507,18 +524,18 @@ stateDiagram-v2
 | 开源与交付 | OS3 | 演示数据与重置 | P1 | 出差申请单示例应用、种子账号（管理员 / 申请人 / 审批人）、种子能力；可一键重置 | 一条命令重置 demo 数据后全流程可演示 |
 | 开源与交付 | OS4 | CONTRIBUTING / 行为准则 / Issue & PR 模板 | P1 | 开发环境、分支 / 提交规范、PR 检查、模块规约与能力接入贡献指南、行为准则 | 文件齐备 |
 | 开源与交付 | OS5 | SECURITY | P1 | 漏洞报告渠道、支持版本、响应时限 | 文件齐备；仓库启用私密漏洞报告 |
-| 开源与交付 | OS6 | 密钥不入库 + .env.example + 密钥扫描 | P1 | `.env.example` 只列变量名；模型 API 由使用者自配（BYO key）；CI 密钥扫描 | 仓库与 CI 无密钥；泄露扫描通过 |
+| 开源与交付 | OS6 | 密钥不明文入库 + .env.example + 密钥扫描 | P1 | `.env.example` 只列变量名；模型 API 由使用者自配（BYO key）；CI 密钥扫描；**E22：模型 key 由平台管理员（`platform.model.manage`）在开发端设置页配置；API key 只写不读、仅掩码显示（`hasApiKey` + `apiKeyLast4`）并 AES-256-GCM 密文存 `model_configs`（`MODEL_CONFIG_SECRET` 仅 api/worker 持有，不明文入库）；仓库 / demo 种子 / 日志 / 审计 / 响应不含明文 key** | 仓库与 CI 无密钥；泄露扫描通过；key 掩码与密文存储验收通过 |
 | 开源与交付 | OS7 | 文档 | P1 | 架构、部署、开发标准、能力接入、FAQ、CHANGELOG | 与首个可运行版本同时发布 |
 | 开源与交付 | OS8 | CI | P1 | lint / typecheck / test / build + 许可证扫描 + 密钥扫描 | 全绿 |
 | 开源与交付 | OS9 | 社区文档与贡献流程增强 | P2 | 路线图公示、good first issue、release 流程、社区模板贡献指引、贡献者指南完善 | 社区可按流程提交模板 / PR 并发布 |
-| 非功能 | NFR1 | 安全 | P1 | 模型 key 只在服务端；用户输入与检索内容是数据不是指令；LLM 输出严格校验；上传白名单；限流与熔断；`$queryRaw` 全参数化；门户查询原文不落日志（哈希 / 脱敏）；**桌面端（Electron）安全基线**：contextIsolation: true、nodeIntegration: false、sandbox: true、webSecurity: true、CSP（平台响应头单一来源）、禁 remote、preload 仅 `window.xingyu.openExternal`、IPC 白名单仅 `xingyu:openExternal`、不暴露 require / fs / process / ipcRenderer、权限请求默认拒绝、外链系统浏览器（http/https/mailto/tel）、导航白名单、证书错误默认拒绝无一键绕过（§5.3 桌面端，ADR-12 D-4） | 安全用例、提示注入用例通过 |
+| 非功能 | NFR1 | 安全 | P1 | 模型 key 只在服务端（**E22：仅平台管理员在开发端设置页配置（`platform.model.manage`）；API key 仅掩码显示（`hasApiKey` + `apiKeyLast4`）、服务端 AES-256-GCM 加密存储（`MODEL_CONFIG_SECRET`）；日志 / 审计 / 接口不回显明文；非管理员 403**）；用户输入与检索内容是数据不是指令；LLM 输出严格校验；上传白名单；限流与熔断；`$queryRaw` 全参数化；门户查询原文不落日志（哈希 / 脱敏）；**桌面端（Electron）安全基线**：contextIsolation: true、nodeIntegration: false、sandbox: true、webSecurity: true、CSP（平台响应头单一来源）、禁 remote、preload 仅 `window.xingyu.openExternal`、IPC 白名单仅 `xingyu:openExternal`、不暴露 require / fs / process / ipcRenderer、权限请求默认拒绝、外链系统浏览器（http/https/mailto/tel）、导航白名单、证书错误默认拒绝无一键绕过（§5.3 桌面端，ADR-12 D-4） | 安全用例、提示注入用例通过 |
 | 非功能 | NFR2 | 性能 | P1 | 门户路由总预算 p95 ≤ 2.5s（确定性快路径 ≤50ms + LLM ≤2s；P1 无 embedding 调用）；超时降级；模型 / embedding / rerank 不在数据库事务内调用；部署时长 p95 ≤5 分钟（出差申请单示例）；**参考机（D3，老板 2026-12-20 定）= 4C / 8GB / 40GB SSD，Linux + Docker Compose v2**，「部署 p95 ≤5 分钟」「门户路由 p95 ≤2.5s」均在该参考机口径下；沙箱 app 容器 1C / 1GB | 压测 / 指标达标（参考机口径） |
 | 非功能 | NFR3 | 可靠性 | P1 | 业务表是事实源，pg-boss 只是调度器；outbox 补偿；任务幂等；每日 `pg_dump` + PITR；季度恢复演练；部署失败可回滚、旧版本继续服务 | 备份恢复演练通过；部署失败场景通过 |
 | 非功能 | NFR4 | 兼容性 | P1 | 桌面 Web ≥1280px，Chrome / Edge 最新两个版本；中文；部署环境 Linux + Docker（单机 Docker Compose）；桌面端 Electron：macOS（arm64 + x64）与 Windows（x64）内部测试包（dmg + zip / nsis，未签名）；Linux 桌面不做；窗口初始 1200×800、最小 1024×720；Electron 版本精确锁定 | 兼容性冒烟通过 |
 | 非功能 | NFR5 | 可维护性 | P1 | **平台本体模块化单体；业务应用由标准基座模板生成独立容器，经平台网关 `/app/:appKey/*` 访问**（D1 / ADR-01；不发布端口、共享 PG（每应用独立 schema app_<key> + 每应用运行角色 xingyu_app_<key>，仅本 schema + 平台白名单最小权限）+ 相同 RLS 契约、同事务审计经 app-sdk）；前端拆为两个独立前端应用 `apps/web-dev`（`/dev/*`）与 `apps/web-portal`（`/portal/*`），共享 `packages/ui`（含 PageRenderer）、`packages/api-types`（同一平台域名、共用 `/login` 登录态，§1 端规划）；前后端统一 TypeScript；OpenAPI 生成前端类型；模块边界约束依赖；第二模块零改平台；桌面端 = Electron 壳（`apps/desktop`，仅 main + 最小 preload，electron-vite 或 tsc，不内置 renderer / Web 代码、不新增 UI 技术栈），加载平台同域 Web 两端，不做 Flutter / 原生重写、不做独立账号 / 权限 / 接口（ADR-12） | CI 类型检查 / 构建通过；模块边界评审通过；第二模块零改平台接入 |
 | 非功能 | NFR6 | AI 生成与测试隔离 | P1 | 生成只在基座模板 / 规约内，不执行任意 JS / 脚本；生成代码依赖白名单（**P1 不允许生成代码临时加新依赖**，依赖预烧进沙箱基础镜像，镜像版本与 `templateVersion` 绑定）。**测试沙箱（曹操 2026-12-20 定，P1；架构 v1.1 细化）**：放服务端、与平台同机的 Linux 服务器（**D3：主机最低 4C / 8GB / 40GB SSD，Linux + Docker Compose v2**），Compose 增加 `sandbox-runner` 串行消费测试任务（并发 = 1）；每次测试一次性启动容器组（builder 2C / 2GB / 4min + 临时 Postgres 0.5–1C / 512MB–1GB + app 1C / 1GB + test 2C / 2GB / 5min（含 Playwright），总硬超时 10 分钟），`--internal` 网络（无外网、不映射端口），跑完 `docker rm -f` 清理；非 root、`--read-only` + tmpfs、`--cap-drop=ALL`、`no-new-privileges`、pids / CPU / 内存限额、只挂只读工作副本；平台 DB 凭据（xingyu_app / xingyu_migrator）、应用凭据与模型 key 绝不注入沙箱，**沙箱容器不挂 docker.sock**；**D4（P1 已接受风险）：`sandbox-runner` / `deploy-runner` 自身必须挂载 docker.sock（≈主机 root）**——前提单租户自托管 + 管理端受信 + 沙箱无密钥 / 无外网；退出路径 gVisor（`--runtime=runsc`）或独立 runner 放 P3。**校准**：出差申请示例用例连跑 5–10 次记录峰值内存与耗时，限额取 P95×1.5–2，硬超时取 P95×2。**失败 fail closed**：超时 / 非 0 退出 / 无报告 → TestRun FAILED → G4 不解锁；硬超时先 kill 再 rm -f，日志截断保存 ≤1MB，不留僵尸容器 / 卷；仅基础设施错误最多重试 1 次，测试不通过不自动重试；留痕 run_id、templateVersion / 镜像版本、代码 hash、退出码、耗时、峰值资源。 | 沙箱越界用例被拒；无外网 / 非 root / 只读 / cap-drop / 无秘密挂载检查通过；超时与失败 fail closed；僵尸容器 / 卷 0；资源限额生效（按实测校准）；runner 挂 docker.sock 作为已接受风险记录在案（D4） |
 | 非功能 | NFR7 | 可观测性与审计 | P1 | 结构化日志 + request_id；审计 append-only；审计完整率 100%；P3 由 F30 补监控告警 | 日志可关联；审计完整率 100% |
-| 非功能 | NFR8 | 合规与隐私 | P1 | 不存门户输入原文与出差申请事由原文到分析表（哈希 / 长度）；审计参数脱敏；密钥不入库；演示数据无真实信息；对话原文脱敏、保留期可配置 | 审计 / 埋点脱敏抽查通过 |
+| 非功能 | NFR8 | 合规与隐私 | P1 | 不存门户输入原文与出差申请事由原文到分析表（哈希 / 长度）；审计参数脱敏；密钥不明文入库（**唯一例外（E22 / C8-2026-12-22-01）**：租户模型配置 API key 以 AES-256-GCM 密文存 `model_configs.api_key_ciphertext`，密钥 env `MODEL_CONFIG_SECRET` 仅 api/worker 持有；响应只回 `hasApiKey` / `apiKeyLast4`；明文不入库、不回显、不进日志 / 审计；其余平台密钥仅 env）；演示数据无真实信息；对话原文脱敏、保留期可配置 | 审计 / 埋点脱敏抽查通过 |
 
 ### 7.2 迭代归属汇总（按编号，快速核对）
 
@@ -538,6 +555,7 @@ stateDiagram-v2
 - 同时售卖 Pro-code / Low-code / 智能门户三套产品线
 - 预算 / 差旅标准校验、跨公司审批、对接 OA / 财务系统、写入外部系统（P1 范围）
 - 部署前预览环境与预览中对话调整（P1 不做，P2 的 F37 / F38）
+- 多模型路由 / 自动 fallback 链、模型用量计费 / 配额、非 OpenAI 兼容协议、普通成员自管个人 key（P1-M 模型配置仅平台管理员维护 OpenAI 兼容默认配置；E22）
 - 移动端适配、导出报表、OIDC / SSO、多语言（P1 范围；P3 再做）；邮件 / 第三方通知渠道、IM 聊天不在 P1（站内消息通知 F33 已在 P1）
 
 ## 8. 迭代计划（P1 / P1.5 / P2 / P3）
@@ -548,16 +566,18 @@ stateDiagram-v2
 
 **目标**：从一个自然语言需求对话开始 → 设计图 / 方案确认 → 基于基座生成代码 → 人工 review → 自动化测试 → 测试报告确认 → 一键部署 → 发布后能力自动注册 → 超级门户自然语言匹配。出差申请单示例端到端可演示；开源脚手架就绪。
 
-**P1-M 最小闭环（6 周必交，架构 v1.1 §13.4）**：登录 → 门户 / 工作台 → F17 对话产规约（G1）→ F18 方案只读（G2）→ F20 生成出差申请应用 CodeVersion（零 LLM）→ F21 文件级 review / 手改（G3）→ F22 沙箱关键用例 + F23 报告（G4）→ F16 一键部署（build → migrate → start → health → 切流 → 自动发布 → 能力自动注册）→ 门户别名 / 词法 + LLM 选候选（含 denied）→ `confirm_action` 执行（`trip.request.approve`）→ 失败旧版继续、回滚成功；串起 F1 / F3 / F6 / F7-min / F9 + F32 / F33 / F39 / F40 最小 + OS1–OS8 初版 + CI。
+**P1-M 最小闭环（6 周必交，架构 v1.1 §13.4 + E22 / E23 增补）**：管理员在开发端设置页配置模型（OpenAI 兼容 `base_url` / `model` / API key、测试连接、设为默认；BYO key；key 仅掩码 / AES-256-GCM 密文存储；E22）→ 登录 → 门户 / 工作台首屏「新建会话」→ F17 输入需求 / AI 追问 / ModuleSpec 草稿 → 确认规约（G1；E23）→ F18 方案只读 → 确认方案（G2）→ F20 生成出差申请应用 CodeVersion（零 LLM）→ F21 文件级 review / 手改（G3）→ F22 沙箱关键用例 + F23 报告（G4）→ F16 一键部署（build → migrate → start → health → 切流 → 自动发布 → 能力自动注册）→ 门户别名 / 词法 + LLM 选候选（含 denied）→ `confirm_action` 执行（`trip.request.approve`）→ 失败旧版继续、回滚成功；串起 F1 / F3 / F6 / F7-min / F9 + F32 / F33 / F39 / F40 最小 + OS1–OS8 初版 + CI。
 
 **范围（P1-M · 按现有团队最小范围，架构 v1.1 §13.4）**：保留完整——F0（规约驱动，P1 仅出差单 / 固定模式）、F1、F2、F3、F4、F5、F6、F7（最小只读）、F9、F16（回滚 = 切回上一成功版本）、F17–F24（下列降级除外）、F32、F40（最小）、F33（最小）、F39（最小）、NFR1–NFR8（基线采集）+ OS1–OS8 初版 + CI；**F8 顺延 P1.5**；降级为最小实现的 11 条见下「P1-M 降级清单」。
+
+> **E22 / E23 增补说明（2026-12-22 老板验收反馈）**：P1-M 最小范围追加「开发端设置页模型配置管理（仅平台管理员；BYO key；key 仅掩码 / AES-256-GCM 密文存储；测试连接 / 默认配置）」与「工作台首屏『新建会话』自然对话最小闭环入口」两项，**不扩多模块、不改变既有 11 条降级清单 / P1.5 / 再砍清单口径**；模型配置以曹操契约 C3/C7/C8-2026-12-22-01 为准（解析顺序：租户启用默认配置 → env `LLM_*` → 无；`platform.model.manage`；`model_configs` 表 #30；`module_specs.missing_items`）。E22 / E23 验收随 W4 全链路门禁执行（不新增门禁条数）。
 
 **周计划 / 里程碑**
 
 | 周 | 里程碑 | 主要工作 | 负责人 |
 |---|---|---|---|
 | W1 | 规范与骨架 + 开源脚手架（P1-M 最小集） | **W1 最小集（架构 v1.1 §13.4 / W1 契约冻结清单 §3.1）**：契约冻结 C1–C8 + 线框 DSL 定稿 + 数据模型与枚举定稿 + 契约评审 sign-off（W1-01..10）；pnpm workspace、NestJS + Fastify 基线、Prisma 基线 + init-db + RLS 集成测试、Compose 最小（caddy / api / worker / migrate / postgres）、前端骨架（W1-11 / 12 / 13 / 15 / 21；W1-21 拆两端骨架 apps/web-dev + apps/web-portal）；CI 工作流草稿、OS1–OS8 初版（草稿）、交互稿第一版、W1 验收脚本（W1-23 / 24 / 25 / 26）；**W1 文件与 issue 草稿只留草稿目录，不落库、不建 GitHub issue（D5，commit / push 由老板决定）**；顺延 W2：W1-14 → W2 第 2 天，W1-16~20 / 22 → W2 前半，W1-27 暂停；**桌面端（ADR-12）**：W1-11 占位 `apps/desktop` 目录 + W1-23 草稿加 CI `desktop-package` job 骨架（张良；W1 不写壳代码；不占鲁班 W1 4.0–4.75 天；曹操 ADR-12 0.25 仍在 W1 缓冲内） | 曹操 / 后羿 / 鲁班 / 小乔 / 大乔 / 盾山 / PM / 张良 |
-| W2 | 基座身份 + 对话开发 + 规约 / 应用清单 | F1 身份权限 / 会话 / CSRF / RLS；F2 出差申请模型与接口起步；**F40 文件表 / F33 通知 / F39 待办基础表与上传接口起步**；**F17 AI 对话开发**（访谈 → ModuleSpec 草稿 → G1）；F0 规约 + 生成器（`packages/generator-core` + `templates/app-base` + `@xingyu/app-sdk` 起步）；F16 应用清单 + 部署骨架（builder 离线构建 / deploy-runner 骨架，D1）；前端：登录 `/login`（共用，页面归运行端）、出差申请列表 / 新建（运行端）、对话开发页（开发端）；**桌面端**：`apps/desktop` 独立入口 + 壳骨架 + 安全基线（preload 最小 `openExternal`、IPC 白名单、导航 / 外链含 mailto / tel、权限 / 证书拒绝、单实例、窗口 1200×800 / 最小 1024×720 记忆、错误页 / 地址页）（张良 FE 0.5–1.0） | 后羿 / 鲁班 / 小乔 / 大乔 / 张良 |
+| W2 | 基座身份 + 对话开发 + 规约 / 应用清单 | F1 身份权限 / 会话 / CSRF / RLS；F2 出差申请模型与接口起步；**F40 文件表 / F33 通知 / F39 待办基础表与上传接口起步**；**F17 AI 对话开发**（首屏「新建会话」入口 → 访谈 → ModuleSpec 草稿 → G1；E23）+ **模型配置管理最小集**（开发端设置页：仅平台管理员；OpenAI 兼容配置 / 测试连接 / 默认；BYO key；key 仅掩码 / AES-256-GCM 密文存储；E22）；F0 规约 + 生成器（`packages/generator-core` + `templates/app-base` + `@xingyu/app-sdk` 起步）；F16 应用清单 + 部署骨架（builder 离线构建 / deploy-runner 骨架，D1）；前端：登录 `/login`（共用，页面归运行端）、出差申请列表 / 新建（运行端）、对话开发页（开发端）；**桌面端**：`apps/desktop` 独立入口 + 壳骨架 + 安全基线（preload 最小 `openExternal`、IPC 白名单、导航 / 外链含 mailto / tel、权限 / 证书拒绝、单实例、窗口 1200×800 / 最小 1024×720 记忆、错误页 / 地址页）（张良 FE 0.5–1.0） | 后羿 / 鲁班 / 小乔 / 大乔 / 张良 |
 | W3 | 方案与确认门 + 代码生成 + 能力注册表 + 审计 | F18 设计图与方案生成（声明式 Mermaid / 线框）；F19 方案确认门 G2；F20 基于基座生成代码（接 generator-core，零 LLM，artifact-validator，D6）；F3 能力注册表；F6 审计；F7 管理后台只读最小页；**F32 附件接入出差申请（行程单 / 证明文件）；F39 待办生成规则（审批 / 确认门 / review）**；**W3 门禁：F20 对出差规约产出 CodeVersion → 经 deploy-runner 完成 build → migrate → start → health → 切流 → 能力注册 → 门户别名 navigate 可到 `trip.request.list`（细化见 §8.1）**；**桌面端**：交互补齐 + 安全基线自检 + electron-builder 配置 + CI `desktop-package` job（macos / windows）跑通产出未签名 artifact（张良 FE 1.5）；W3 门禁不加桌面项 | 后羿 / 鲁班 / 小乔 / 曹操 / 张良 |
 | W4 | Review + 自动化测试 + 报告确认门 | F21 代码 review（P1-M：文件级 diff + 文件级评论 + 通过 / 驳回 + 单文件手改）；F22 自动化测试沙箱（`sandbox-runner` 一次性隔离容器组：builder + 临时 Postgres + app + test 限额，NFR6 / D4）+ 关键 API 用例模板（权限隔离 / 越权 / 并发 / 幂等 / 校验）+ 1–2 条 Playwright 冒烟；F23 测试报告 + G4（页面查看保留；导出顺延 P1.5）；F24 部署解锁与回写（自动发布 D2）**；**W4 门禁见 §8.1（细化）**；**桌面端**：Mac（dmg + zip arm64/x64）+ Win（nsis x64）打包与双平台构建调试、内部安装说明（张良 FE 1.0–1.5）+ 盾山两平台验收（QA 1.0，清单 10 条 × 两平台）+ 回归；W4 末交付可安装包 | 后羿 / 鲁班 / 盾山 / 曹操 / 张良 |
 | W5 | 一键部署 + 门户闭环 | F16 一键部署（物化 → 离线构建 → pg_dump 备份 + 只许加法迁移 → 新容器 → /healthz → 单事务切活跃指针 + 自动发布 + 注册 → 停旧容器）、升级 / 回滚（mode=rollback）、互斥、日志；F3 自动注册（同事务，D2）；F4 门户五态 + 命令框 + golden set；F5 确认执行；（F8 顺延 P1.5）；**F33 站内通知最小集（铃铛 / 未读 / 列表 / 已读）、F39 待办最小集联调、F40 文件最小集、F32 附件在申请详情展示**；端到端联调；桌面端回归 / 缺陷修复与文档收尾（张良 / 盾山；不新增范围） | 后羿 / 鲁班 / 盾山 / 大乔 / 张良 |
@@ -794,18 +814,20 @@ P1 用 golden set + 端到端测试验收；P2/P3 加 RAG / RSI 指标。指标�
 
 ## 10. 核心数据模型（概要）
 
-**P1 表数口径（与架构契约 W1-09 C8 §1 一致）**：29 张新建 / 改造平台表（含 `idempotency_keys`）+ 1 视图（`user_directory`，非表）+ 2 张应用自有表（`trip_requests` / `trip_request_events`，建在应用 schema `app_trip_request`，由应用迁移创建，不计入 29）；既有未改核心表 `tenants`、`sessions` 不计入。
+**P1 表数口径（与架构契约 W1-09 C8 §1 一致；含 C8-2026-12-22-01）**：30 张新建 / 改造平台表（含 `idempotency_keys` 与 C8-2026-12-22-01 新增 #30 `model_configs`）+ 1 视图（`user_directory`，非表）+ 2 张应用自有表（`trip_requests` / `trip_request_events`，建在应用 schema `app_trip_request`，由应用迁移创建，不计入 30）；既有未改核心表 `tenants`、`sessions` 不计入。
 
-**既有（v0.3）**：`Tenant`、`User`、`Role/Permission/Session`、`Capability / CapabilityVersion / CapabilityAlias`、`ActionConfirmation`、`AuditEvent`、`TripRequest / TripRequestEvent`（**应用自有表**，建在 `app_<key>` schema（出差申请为 `app_trip_request`），不计入 29 张平台表）（出差申请单：事由 / 标题、目的地、开始日期、结束日期、预计费用（元）、申请人、审批人、审批意见、状态、version；状态机 PENDING → APPROVED / REJECTED，PENDING → WITHDRAWN）、`Application`（key、名称、版本、应用清单 manifest、状态；扩展：`active_deployment_id`）、`AppDeployment`（应用、版本、状态、日志引用、开始 / 结束时间；扩展：`mode` deploy / rollback、`template_version`、`image_tag`）；P2：`SemanticTable/Field`、`RagDocument / RagChunk / RagDocumentAcl / RagIngestJob / MemoryItem`；P3：`EvalDataset/Case/Run`、`Proposal/Approval/ConfigVersion/Deployment`。所有含 `tenant_id` 的业务表启用 RLS。
+> **E22 模型配置存储注（C8-2026-12-22-01）**：新增平台表 #30 `model_configs`（字段见 C8 §2.9：`name`、`base_url`、`model`、`api_key_ciphertext`、`api_key_last4`、`timeout_ms`、`is_default`、`enabled`、审计字段）；API key 为 AES-256-GCM 密文（`v1:<iv>:<tag>:<ct>`，密钥 env `MODEL_CONFIG_SECRET` 仅 api/worker 持有），`apiKey` 只写不读、不落明文；`module_specs` / `design_plans` 增 `missing_items jsonb not null default '[]'`（缺项非空禁止 G1 / G2）；表数 29 → 30。
+
+**既有（v0.3）**：`Tenant`、`User`、`Role/Permission/Session`、`Capability / CapabilityVersion / CapabilityAlias`、`ActionConfirmation`、`AuditEvent`、`TripRequest / TripRequestEvent`（**应用自有表**，建在 `app_<key>` schema（出差申请为 `app_trip_request`），不计入 30 张平台表）（出差申请单：事由 / 标题、目的地、开始日期、结束日期、预计费用（元）、申请人、审批人、审批意见、状态、version；状态机 PENDING → APPROVED / REJECTED，PENDING → WITHDRAWN）、`Application`（key、名称、版本、应用清单 manifest、状态；扩展：`active_deployment_id`）、`AppDeployment`（应用、版本、状态、日志引用、开始 / 结束时间；扩展：`mode` deploy / rollback、`template_version`、`image_tag`）；P2：`SemanticTable/Field`、`RagDocument / RagChunk / RagDocumentAcl / RagIngestJob / MemoryItem`；P3：`EvalDataset/Case/Run`、`Proposal/Approval/ConfigVersion/Deployment`。所有含 `tenant_id` 的业务表启用 RLS。
 
 **AI 开发链路（P1）**
 
 | 实体 | 关键字段 | 说明 |
 |---|---|---|
 | `DevSession` | id、tenant_id、title、state（DRAFT…PORTAL_MATCHABLE）、created_by、spec_id、plan_id、code_version_id、test_run_id、deployment_id、created_at | 一次开发会话（流程主表） |
-| `DevMessage` | id、session_id、role（user / assistant）、content、created_at | 对话消息（F17 对话留痕） |
-| `ModuleSpec` | id、session_id、version、content jsonb（字段 / 角色 / 权限点 / 状态机 / 页面清单）、status（draft / confirmed / frozen）、content_hash、created_by、confirmed_by、confirmed_at | 规约，版本化 |
-| `DesignPlan` | id、spec_id、spec_version、version、content jsonb（ER / 线框 / 状态机图 / 接口 / 权限矩阵）、status、content_hash、created_by、confirmed_by、confirmed_at | 方案，版本化，确认后冻结 |
+| `DevMessage` | id、session_id、role（user / assistant / system）、content、created_at | 对话消息（F17 对话留痕） |
+| `ModuleSpec` | id、session_id、version、content jsonb（字段 / 角色 / 权限点 / 状态机 / 页面清单）、missing_items jsonb（缺项 / 待澄清，缺省 `[]`）、status（draft / confirmed / superseded）、content_hash、created_by、confirmed_by、confirmed_at | 规约，版本化；`missing_items` 非空禁止 G1（C8-2026-12-22-01） |
+| `DesignPlan` | id、spec_id、spec_version、version、content jsonb（ER / 线框 / 状态机图 / 接口 / 权限矩阵）、missing_items jsonb（缺项，缺省 `[]`）、status、content_hash、created_by、confirmed_by、confirmed_at | 方案，版本化，确认后冻结 |
 | `CodeVersion` | id、plan_id、plan_version、version、template_version、diff_ref、artifacts jsonb（文件列表 / hash / manifest）、status、content_hash、created_by | 代码版本，绑定 plan / spec / templateVersion |
 | `CodeVersionFile` | id、code_version_id、path、content_hash、size、diff_ref | CodeVersion 的文件明细（P1 文本 diff） |
 | `CodeReview` | id、code_version_id、plan_version、reviewer_id、decision（approved / rejected）、comments jsonb（行级）、diff_hash、created_at | 人工 review 记录 |
@@ -813,10 +835,11 @@ P1 用 golden set + 端到端测试验收；P2/P3 加 RAG / RSI 指标。指标�
 | `TestReport` | id、test_run_id、code_version_id、summary jsonb（pass / fail、coverage、security cases）、content_hash、exported_at | 测试报告 |
 | `DevConfirmation` | id、gate（G1–G4）、artifact_type、artifact_id、artifact_version、content_hash、confirmed_by、confirmed_at、comment | 确认门记录（通用） |
 | `AuditEvent`（扩展） | 增加 `spec_version` / `plan_version` / `code_version` / `test_run_id` / `deployment_id` | 审计串联 |
+| `ModelConfig` | id、tenant_id、name、base_url、model、api_key_ciphertext、api_key_last4、timeout_ms、is_default、enabled、created_by、updated_by、created_at、updated_at | 租户级模型配置（表 #30，C8-2026-12-22-01）；API key 仅 AES-256-GCM 密文、只写不读；每租户至多 1 个默认 |
 | `AppSchemaMigration` | id、app_key、version、name、applied_at | 只许加法迁移；迁移前 pg_dump 备份 |
 | `Department` | id、tenant_id、name、parent_id | 部门（审批人数据范围：本部门） |
 
-> 具体字段与索引由曹操 / 后羿在架构修订里定稿；本表只锁实体与版本链关系。**P1 默认：版本链落 DB 表 + 文本 diff 存进 CodeVersion（不依赖外部 Git 服务）；曹操可改。** 架构 v1.1 表名（snake_case，P1 默认，与上表一一对应）：dev_sessions、dev_messages、module_specs、design_plans、code_versions、code_version_files、code_reviews、test_runs、test_reports、dev_confirmations、applications、app_deployments、app_schema_migrations、departments、file_objects、todo_tasks、notifications。另：29 张平台表含内部表 `idempotency_keys`（唯一 `(tenant_id, key)`）；`user_directory` 为视图（非表）；`trip_requests` / `trip_request_events` 在应用 schema `app_trip_request`。
+> 具体字段与索引由曹操 / 后羿在架构修订里定稿；本表只锁实体与版本链关系。**P1 默认：版本链落 DB 表 + 文本 diff 存进 CodeVersion（不依赖外部 Git 服务）；曹操可改。** 架构 v1.1 表名（snake_case，P1 默认，与上表一一对应）：dev_sessions、dev_messages、module_specs、design_plans、code_versions、code_version_files、code_reviews、test_runs、test_reports、dev_confirmations、applications、app_deployments、app_schema_migrations、departments、file_objects、todo_tasks、notifications。另：30 张平台表含内部表 `idempotency_keys` 与 `model_configs`（C8-2026-12-22-01）（唯一 `(tenant_id, key)`）；`user_directory` 为视图（非表）；`trip_requests` / `trip_request_events` 在应用 schema `app_trip_request`。
 
 **数据库隔离（W1-05 C4 §0；PM 2026-12-20 决定采纳，排进 W2 最前端、不晚于 F16 实现）**
 
@@ -873,7 +896,7 @@ P1 用 golden set + 端到端测试验收；P2/P3 加 RAG / RSI 指标。指标�
 | # | 问题 | 结论 | 状态 / 谁定 |
 |---|---|---|---|
 | 1 | **P1 是否接受 6 周？** 如要更快，砍什么？ | **接受 6 周**（老板 2026-12-20）。P1 保持 6 周时间盒；按 D7 执行 **P1-M 最小范围**（§8.1，架构 v1.1 §13.4）：**11 条降级 + 细化的 W3 / W4 门禁 + 再砍清单 A–E**（门禁不过 PM 24h 内拍板；最后手段工期 +1–2 周需老板 / PM 明确批准）；原砍单顺序已细化为再砍清单 A–E（F33 + F39 → F40 → F21 手改 → F18 线框 → F16 下线 / 回滚 UI）；降级掉的 UI / 能力顺延 **P1.5（W7–W8，需老板 / PM 知情）**。 | 已定（老板 2026-12-20；P1-M 架构冻结 2026-12-20） |
-| 2 | **AI 生成代码 / 自动化测试的模型与沙箱算力预算？** | 模型：**试点使用老板本地部署的 DeepSeek，不设月预算上限**（老板 2026-12-20）；开源场景使用者自配（BYO key）；保留可关闭模型降级。代码生成 = 基座模板 + 规约驱动，F20 零 LLM（LLM 只在 F17 规约抽取与 F18 方案文本；老板 2026-12-20 确认 + 架构 v1.1）；沙箱形态 = 服务端同机 `sandbox-runner` 一次性隔离容器组；主机按 D3（主机最低 4C / 8GB / 40GB SSD，Linux + Docker Compose v2，沙箱 app 1C / 1GB）；人力按 D7（现有团队 + 新增张良负责桌面端；2026-12-20 老板定）；P1-M：沙箱只跑关键 API 用例 + 1–2 条 Playwright 冒烟，覆盖率只记基线（§8.1）；本地 DeepSeek 主机 / GPU 算力列入依赖（§13）。 | 已定（老板 2026-12-20；架构 v1.1 P1-M 细化已并入） |
+| 2 | **AI 生成代码 / 自动化测试的模型与沙箱算力预算？** | 模型：**试点使用老板本地部署的 DeepSeek，不设月预算上限**（老板 2026-12-20）；开源场景使用者自配（BYO key）——平台管理员在开发端设置页配置 OpenAI 兼容模型（`base_url` / `model` / API key；测试连接 / 默认；key 仅掩码 / AES-256-GCM 密文存储；E22）；保留可关闭模型降级。代码生成 = 基座模板 + 规约驱动，F20 零 LLM（LLM 只在 F17 规约抽取与 F18 方案文本；老板 2026-12-20 确认 + 架构 v1.1）；沙箱形态 = 服务端同机 `sandbox-runner` 一次性隔离容器组；主机按 D3（主机最低 4C / 8GB / 40GB SSD，Linux + Docker Compose v2，沙箱 app 1C / 1GB）；人力按 D7（现有团队 + 新增张良负责桌面端；2026-12-20 老板定）；P1-M：沙箱只跑关键 API 用例 + 1–2 条 Playwright 冒烟，覆盖率只记基线（§8.1）；本地 DeepSeek 主机 / GPU 算力列入依赖（§13）。 | 已定（老板 2026-12-20；架构 v1.1 P1-M 细化已并入） |
 | 3 | **代码 review / 测试确认由谁做——客户方工程师还是我方？** | **由使用方（客户 / 用户方）用户做**：G3 代码 review 由使用方开发者 / 工程师或指定 reviewer（`dev.code.review`），G4 测试报告确认由有 `dev.test.confirm` 权限的使用方用户；我方只提供引导与工具（review checklist、测试报告解读、培训），不代做 review。P1 内部自测由团队自己扮演使用方。 | 已定（老板 2026-12-20） |
 | 4 | **是否接受首期 AI 开发只对出差申请单示例走通（P1 不做通用多模块）？** | 接受（老板 2026-12-20 答「是」）；P1 只做出差申请单一条纵切，P2 再接第二个非演示模块验证可复制。 | 已定（老板 2026-12-20） |
 | 5 | 首批哪 3 家试点中小企业？数据与预算？ | **无客户名单，先内部自测**（老板 2026-12-20 答「没有名单，先自己做产品测试」）：P1 不开客户试点，团队自己扮演申请人 / 审批人 / 需求方，用测试数据把出差申请单全流程走通；开源后招募试点（3 家左右）放 P1 之后。试点数据全为测试数据。 | 已定（老板 2026-12-20） |
@@ -899,7 +922,7 @@ P1 用 golden set + 端到端测试验收；P2/P3 加 RAG / RSI 指标。指标�
 
 **外部依赖**
 
-- 模型（对话 / 方案 / 代码生成 / 门户选候选；不可用时走别名 / 菜单降级）—— **试点 = 老板本地部署的 DeepSeek，不设月预算上限（老板 2026-12-20 已定）**；开源使用者自配（BYO key）。**主机 / GPU 算力**：本地 DeepSeek 所需的 GPU 主机与显存 / 并发规格列为依赖（§12 第 2、15 条）。
+- 模型（对话 / 方案 / 代码生成 / 门户选候选；不可用时走别名 / 菜单降级）—— **试点 = 老板本地部署的 DeepSeek，不设月预算上限（老板 2026-12-20 已定）**；开源使用者自配（BYO key，管理员在开发端设置页配置 OpenAI 兼容模型；E22）。**主机 / GPU 算力**：本地 DeepSeek 所需的 GPU 主机与显存 / 并发规格列为依赖（§12 第 2、15 条）。
 - 测试沙箱 / 部署 runner（P1 已定，曹操 2026-12-20；架构 v1.1 细化）：服务端同机 `sandbox-runner` 一次性隔离容器组（NFR6）+ `deploy-runner`（D1 / D2，挂 docker.sock，D4）；不单独开沙箱服务器（P3）；主机按 D3 已定——最低 4C / 8GB / 40GB SSD，Linux + Docker Compose v2，沙箱 app 容器 1C / 1GB，沙箱峰值 ≈4–4.5GB。
 - 试点 / 自测：**P1 不开客户试点，先内部自测**（团队扮演申请人 / 审批人 / 需求方，测试数据）；开源后招募试点（3 家左右，P1 之后）—— PM / 大乔，W6 起；内部自测需一台 Linux 服务器。
 - 开源治理：License **MIT**、仓库归**个人 GitHub 组织**、**仓库从零开始（旧仓库清除掉所有内容重 0 开始，旧代码不保留，D5 老板 2026-12-20 已定）**、一直公开；DCO / 接受外部 PR / 1–2 名 maintainer 默认执行（§12 第 11、17、21 条）—— 开源前落 `LICENSE` / `CONTRIBUTING`。
@@ -922,7 +945,7 @@ P1 用 golden set + 端到端测试验收；P2/P3 加 RAG / RSI 指标。指标�
 | 门户 LLM 误路由（尤其写动作） | 正确性 / 安全事故 | 白名单候选 + 别名快路径 + 写操作确认 + golden set 回归；错误执行率必须 0 | 后羿 / 每次迭代 |
 | 一键部署失败损坏环境或数据 | 服务不可用 / 数据丢失 | 迁移前 pg_dump 备份 + 只许加法迁移（app_schema_migrations）；单事务切活跃指针 + 自动发布；失败状态 failed、保留旧版本继续服务；回滚新建 mode=rollback 记录复用旧制品（P1-M：回滚 = 切回上一成功版本，不做任意历史版本选择 UI）；同应用部署互斥（部分唯一索引 + advisory lock） | 后羿 / 盾山 / W4–W5 |
 | 部署目标环境差异 | 装不上 / 跑不起来 | P1 限定 Linux + Docker 单机 Compose；参考机 = 4C / 8GB / 40GB SSD，Linux + Docker Compose v2（D3）；快速开始脚本 + 环境检查 | 后羿 / W1 |
-| 开源泄露密钥或客户数据 | 安全事故 | 密钥不入库、`.env.example`、CI 密钥扫描、demo 数据无真实信息、SECURITY.md | 大乔 / 后羿 / W1 起 |
+| 开源泄露密钥或客户数据 | 安全事故 | 密钥不明文入库（E22 模型 key 仅 AES-256-GCM 密文入 `model_configs`）、`.env.example`、CI 密钥扫描、demo 数据无真实信息、SECURITY.md | 大乔 / 后羿 / W1 起 |
 | License / 版权归属（MIT） | 开源合规 | 已定 **MIT**（老板 2026-12-20）；只用自有代码与 MIT 兼容依赖；依赖许可证扫描进 CI | 大乔 / 后羿 / W1 起 |
 | 语义元数据缺失导致 P2 跑偏 | 识别不准 | 质量门禁 + owner 签字；先精雕 2–3 个示例模块 | 后羿 / P2 |
 | 内部自测效果有限（无真实客户 / 无真实数据） | 验证强度不足 | P1 先内部自测（团队扮演申请人 / 审批人 / 需求方，测试数据）；开源后招募试点（3 家左右，P1 之后）用真实客户校准 | 大乔 / PM / P1 之后 |

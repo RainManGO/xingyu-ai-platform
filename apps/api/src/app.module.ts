@@ -12,6 +12,9 @@ import { FilesController } from './files/files.controller';
 import { FilesService } from './files/files.service';
 import { FILE_STORAGE, LocalDiskStorage } from './files/storage';
 import { HealthController } from './health.controller';
+import { ModelConfigsController } from './model-configs/model-configs.controller';
+import { ModelConfigService } from './model-configs/model-configs.service';
+import { ModelConfigResolver } from './model-configs/model-config.resolver';
 import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
 import { AppDeploymentsController, AppsController } from './admin/apps.controller';
@@ -50,9 +53,12 @@ import { PortalService } from './portal/portal.service';
     AdminController,
     AppsController,
     AppDeploymentsController,
+    ModelConfigsController,
   ],
   providers: [
     DatabaseService,
+    ModelConfigResolver,
+    ModelConfigService,
     AuthService,
     DevSessionsService,
     FilesService,

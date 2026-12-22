@@ -192,7 +192,7 @@ model Department {
 }
 
 model Permission {
-  // code 值集 = C3 的 24 个权限码（含点号，无法用 Prisma enum 表达），以 String 存，TS 侧出常量。
+  // code 值集 = C3 的 25 个权限码（含点号，无法用 Prisma enum 表达），以 String 存，TS 侧出常量。
   id          String @id @default(uuid()) @db.Uuid
   code        String @unique
   name        String
@@ -375,6 +375,7 @@ model ModuleSpec {
   content      Json
   status       ArtifactStatus @default(draft)
   contentHash  String         @map("content_hash")
+  missingItems Json           @default("[]") @map("missing_items")
   createdBy    String         @map("created_by") @db.Uuid
   confirmedBy  String?        @map("confirmed_by") @db.Uuid
   confirmedAt  DateTime?      @map("confirmed_at") @db.Timestamptz
@@ -668,4 +669,25 @@ model IdempotencyKey {
 
   @@unique([tenantId, key])
   @@map("idempotency_keys")
+}
+
+model ModelConfig {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  name            String
+  baseUrl         String   @map("base_url")
+  model           String
+  apiKeyCiphertext String? @map("api_key_ciphertext")
+  apiKeyLast4     String?  @map("api_key_last4")
+  timeoutMs       Int      @default(30000) @map("timeout_ms")
+  isDefault       Boolean  @default(false) @map("is_default")
+  enabled         Boolean  @default(true)
+  createdBy       String   @map("created_by") @db.Uuid
+  updatedBy       String   @map("updated_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([tenantId, name])
+  @@index([tenantId, createdAt], map: "model_configs_tenant_created_idx")
+  @@map("model_configs")
 }

@@ -9,7 +9,7 @@
 ### Added
 
 - **文档基线**
-  - `docs/prd.md` v1.3（唯一需求基线，含 E1–E21）
+  - `docs/prd.md` v1.4（唯一需求基线，含 E1–E23；E22 模型配置管理 / E23 自然对话开发入口，2026-12-22 增补；对齐 C3/C7/C8-2026-12-22-01：`platform.model.manage`、表 #30 `model_configs`、`module_specs.missing_items`）
   - `docs/architecture.md` v1.0.1（2026-12-21 W1-10 定稿冻结；v1.0.1 契约变更 C7-2026-12-21-01：门户 execute body `{ confirmationId, comment? }`、§8.4 五态字段说明；C8-2026-12-21-01：`action_confirmations` 增 `params` / `summary`；架构决策、数据模型、接口契约、安全架构、6 周计划）
   - `docs/development.md` 最终稿（目录与环境、后端 / 前端 / 桌面端开发详解、测试与验收对照、W1 issue 映射）
 - **开源与交付文档（OS1–OS7 初版）**
@@ -20,7 +20,7 @@
 - **W2 产品 / 文档草案（大乔，2026-12-21）**
   - `docs/acceptance-trip-request.md`：出差申请单端到端验收用例清单（71 条新增 + 31 条引用；映射 E1–E21、PRD §5.3 / §5.4、W3 / W4 门禁；含 L-02 审批授权 TRIP-07）
   - `docs/copy-guide.md`：用户可见文案规范（22 错误码中文文案 + 下一步建议、字段级模板、门户五态、空态 / 登录 / 状态徽标、禁用词）
-  - `docs/demo-data.md`：演示数据与重置说明（OS3；3 账号 / 2 部门 / 24 权限码 / 5 角色 / 7 能力 / 出差申请书签 / 与 W1-22 对齐清单）
+  - `docs/demo-data.md`：演示数据与重置说明（OS3；3 账号 / 2 部门 / 25 权限码 / 5 角色 / 7 能力 / 出差申请书签 / 与 W1-22 对齐清单）
   - `docs/w3-gate-record-template.md`：W3 门禁演练验收记录表模板（W3 末门禁 6 条 → 用例 / 判定证据 / 缺陷登记 / 结论签字）
   - `docs/user-guide.md`：用户指南（公开文档 A；登录与落地、运行端门户五态与确认框、出差申请、开发端 G1 → 部署分阶段、待办 / 通知 / 文件、权限白话、桌面端、术语小抄）
   - `docs/architecture-overview.md`：架构总览导读（公开文档 B；五段闭环 → 7 服务拓扑、核心概念速查 / 术语表并入、门户请求生命周期、数据与隔离、版本链与护栏、推荐阅读顺序、ADR-01..12 索引）
@@ -59,6 +59,7 @@
 
 ### Changed
 
+- **文档基线更新（2026-12-22，PRD v1.4 / E22–E23，模型配置管理与自然对话开发入口；对齐 C3/C7/C8-2026-12-22-01）**：`docs/prd.md` → 997 行 / 205,863 字节 / md5 `3de3635e237d52eb4f8f5774001f446e`（P1-M 最小范围追加 E22 管理员在开发端设置页配置 OpenAI 兼容模型、测试连接、默认配置、BYO key、API key 只写不读 / 仅 `hasApiKey` + `apiKeyLast4` 掩码 / AES-256-GCM 密文存库（`MODEL_CONFIG_SECRET`），以及 E23 工作台首屏「新建会话」→ 输入需求 → AI 追问 → ModuleSpec 草稿 → G1 → F18 → G2，不扩多模块；对齐 `platform.model.manage`（24→25）、表 #30 `model_configs`（29→30）、`module_specs.missing_items`、F17 同步 LLM 503 不落库；不新增 `SPEC_DRAFT`，`DRAFT` 即对话 + 草稿）；`docs/user-guide.md` v0.5（§3.0 模型配置可照做步骤 + `timeoutMs` / 掩码 / 测试已保存配置 / `MODEL_CONFIG_SECRET` / 删除默认回落；§3.1/§3.2 自然对话步骤与 `missingItems` / 503 保留说明）；`docs/demo-data.md` v0.7（demo 不预置模型 key、25 权限码、契约对齐）；`docs/acceptance-trip-request.md` v0.6（SEED-01 25 权限码 / SEED-04 30 表、E2E-01 / DEV-01 / DEV-08 / NFR-04 对齐契约，§14 增 E22–E23 映射、§15 30 条，不新增用例条数）；`docs/development.md` / `docs/dev-standard.md` / `docs/architecture-overview.md` / `README.md` 当前基线引用同步 v1.4 + 25 权限 / 30 表 + 架构 v1.0.2（工作树实测 2073 行 / 251,927 字节 / md5 `5bf27682d8381c8e33982d53e8f8dba9`；data-model 248 行 / 31,150 字节 / md5 `90ea09ed4ee32e3a416db79d05d453d7`）。`docs/architecture.md` 仍引用 v1.3 基线行，待曹操 / PM 同步。
 - 基线更新：PRD → 974 行 / 189,418 字节 / md5 `40ea8cb27c39b91ea7d26cbeb53b175c`（F1 密码哈希记 Node 内置 scrypt P1 偏差；E21 附件超限状态码：非法类型 422 `validation_failed`、单文件超限 413 `file_too_large`、附件数量 / 租户配额超限 422 `quota_exceeded`）；架构 → v1.0.1（2026-12-21，2037 行 / 232,317 字节 / md5 `df864d0b0a6947b5262f2f89a6add44f`；契约变更 C7-2026-12-21-01、C8-2026-12-21-01，见下条）；开发文档 → 最终稿（DG-01..DG-13 全部关闭，Logo A1 图标段）。
 - **契约变更 C7-2026-12-21-01 / 架构 v1.0.1（2026-12-21，PM 裁决方案 a，PR #165 R-7 / R-9）**：`POST /api/v1/portal/actions/execute` body 定为 `{ confirmationId, comment? }`；`comment` trim 后 ≤500 字（超长 → 422 `validation_failed`，field `comment` code `max_length`），按 ModuleSpec `stateMachine.transitions[].commentField` 映射写入内部 tool `params`（C6 §3 内部 tool body 不变），**不参与 `params_hash`**；`commentRequired: true`（如 reject）缺 / 空白 → 422 `validation_failed`（field `comment` code `required`），不消耗确认单；未声明 `commentField` 时忽略 `comment`；`comment` 计入 `Idempotency-Key` body 比较（同 key 不同 `comment` → 409 `conflict`）；除 `comment` 外不接受客户端改参。架构 §8.4 五态 `confirm_action` 写清 `params` / `summary` / `expiresAt` 必填、`capabilityName?` / `commentRequired?` 为可选说明字段；C7 §3 / §5 变更记录同步（`docs/architecture/contracts/errors.md`，不涉及 C6 / C2 内部 tool 协议）。
 - **契约变更 C8-2026-12-21-01 / 架构 v1.0.1 补记（2026-12-21，曹操 `663585c`）**：`docs/architecture/contracts/data-model.md` §2.8 `action_confirmations` 增列 `params jsonb not null default '{}'`、`summary text not null default ''`（§6 第 10 条 + §7 变更记录）；prepare 写入 `params`（与 `params_hash` 自洽）与 `summary`，execute 从 `params` 读取调 tool、客户端 body 仅 `confirmationId` + 可选 `comment`（C7 §3）；对应迁移 `20261221000200_action_confirmation_params`；架构 §10.5 同步。基线：data-model 201 行 / 22,804 字节 / md5 `609aec6c2949d04df00afcbb7eaa2a68`；architecture 2037 行 / 232,317 字节 / md5 `df864d0b0a6947b5262f2f89a6add44f`（原 `63522b3a…` 过时）。

@@ -27,7 +27,8 @@ import {
   LEXICAL_RECALL_THRESHOLD,
   type ScoredCandidate,
 } from './decision';
-import { llmConfigFromEnv, selectCandidateWithLlm, type LlmDecision } from './llm';
+import { selectCandidateWithLlm, type LlmDecision } from './llm';
+import { ModelConfigResolver, type ResolvedLlmConfig } from '../model-configs/model-config.resolver';
 
 export interface PortalMenuItemDto {
   key: string;
@@ -105,6 +106,7 @@ export class PortalService {
   constructor(
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(ActionsService) private readonly actions: ActionsService,
+    @Inject(ModelConfigResolver) private readonly resolver: ModelConfigResolver,
   ) {}
 
   async getMenu(auth: AuthContext): Promise<{ items: PortalMenuItemDto[] }> {
@@ -315,8 +317,13 @@ export class PortalService {
       });
     }
 
-    // Phase B：LLM 可选选候选（2s 超时 + 严格 Zod），失败/未配置降级到确定性词法。
-    const cfg = llmConfigFromEnv();
+    // Phase B：LLM 可选选候选（resolver：DB 默认 → env → null；2s 硬上限 + 严格 Zod），失败/未配置降级到确定性词法。
+    let cfg: ResolvedLlmConfig | null = null;
+    try {
+      cfg = await this.resolver.resolve(auth);
+    } catch {
+      cfg = null;
+    }
     let degraded = false;
     let model = 'lexical';
     let confidence = 0;

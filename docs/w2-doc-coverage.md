@@ -8,7 +8,7 @@
 | W2 功能 / issue（参考 `development.md` §11） | 用户 / 操作说明 | 验收用例 | 文案 | demo 数据 | 架构 / 契约 | 覆盖 | 缺口与下一步 |
 |---|---|---|---|---|---|---|---|
 | F1 身份 / 登录 / 会话 / CSRF（`/login`、D-A 落地） | `user-guide.md` §1.2–1.3 | `acceptance` UI-01、UI-03；K01 | `copy-guide.md` §5 登录 / 过期 | `demo-data.md` §2.1 3 账号 | C6 §2、C7 §3、ADR-11 | 🟡 | `/login` 截图与错误提示实测文案随 W2 落库回填 `user-guide` §1.2 |
-| F6 RBAC / 24 权限码 / 5 角色种子 | `user-guide.md` §4 | `acceptance` SEED-01/03、TRIP-03、UI-03 | — | `demo-data.md` §2.2 | C3 §3 `permissions-roles.md` | ✅ | — |
+| F6 RBAC / 25 权限码 / 5 角色种子 | `user-guide.md` §4 | `acceptance` SEED-01/03、TRIP-03、UI-03 | — | `demo-data.md` §2.2 | C3 §3 `permissions-roles.md` | ✅ | — |
 | F3 能力注册表 + 别名（种子 7 能力 + 部署自动注册） | `user-guide.md` §2.3；`capability-guide.md` | `acceptance` SEED-02、PORTAL-01..11 | `copy-guide.md` §4 五态 | `demo-data.md` §2.3 | C1、C8 §2.7、ADR-08 | 🟡 | 能力管理只读页字段（`/dev/admin/*`）待 F7 落库后校 `user-guide` §3.4 |
 | F17 对话 → ModuleSpec（G1） | `user-guide.md` §3.2 DRAFT 行 | `acceptance` DEV-01..03、E2E-01 | `copy-guide.md` §6 状态徽标 | — | C3 `module-spec.md`、ADR-03 | 🟡 | G1 失败 / 缺项提示文案待实测补 `copy-guide` §3 |
 | F18 DesignPlan（G2，含模板降级） | `user-guide.md` §3.2 PLAN_GENERATED 行 | `acceptance` DEV-04..05、E2E-03 | — | — | C3 `design-plan.md`、W1-04 | 🟡 | 方案页各产物展示（ER / 状态机 / 接口 / 权限矩阵 / 线框）与 `missingItems` 列表的界面文案待补 |
@@ -49,3 +49,5 @@
 |---|---|---|
 | 2026-12-21 | W2 初版 v0.1 | 首版 W2 功能 → 文档对照与缺口清单（15 项功能 + 8 个缺口） |
 | 2026-12-21 | G-7 关闭 | 桌面端安装说明并入 `deploy.md` §10 / `user-guide.md` §3.5；桌面端行 🟡 → ✅ |
+
+> 2026-12-22：权限码 24 → 25（`platform.model.manage`，C3-2026-12-22-01）；覆盖表历史条目其余计数以 PRD v1.4 / 当前文档为准。

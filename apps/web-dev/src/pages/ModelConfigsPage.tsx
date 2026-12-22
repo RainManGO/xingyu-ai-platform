@@ -1,0 +1,295 @@
+import * as React from 'react';
+import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, NoAccess, Table } from '@xingyu/ui';
+import type { ModelConfig, ModelConfigInput, ModelConfigTestResult, Page } from '@xingyu/api-types';
+import { apiFetch, ApiError, ERROR_MESSAGES } from '../api/client';
+import { useAuth } from '../auth';
+import { ENDPOINTS, MODEL_CONFIG_PERMISSION } from './endpoints';
+
+/** 展示掩码：后端只给 hasApiKey + apiKeyLast4，明文永不回显。 */
+function displayKey(cfg: ModelConfig): string {
+  return cfg.hasApiKey ? `••••••••${cfg.apiKeyLast4 ?? ''}` : '未设置';
+}
+
+/** 去尾部斜杠，避免 baseUrl 与 /chat/completions 拼接出双斜杠。 */
+function normalizeBaseUrl(value: string): string {
+  return value.trim().replace(/\/+$/, '');
+}
+
+/** 表单校验：与服务端 strict 边界一致（前端能拦的先拦），apiKey 省略=无鉴权/不变。 */
+function validateInput(input: ModelConfigInput, editing: boolean): string | null {
+  const name = input.name.trim();
+  if (!name || name.length > 100) return '名称须为 1–100 个字符';
+  const baseUrl = input.baseUrl.trim();
+  if (!baseUrl || !/^https?:\/\//i.test(baseUrl) || baseUrl.length > 500) return 'Base URL 须以 http:// 或 https:// 开头且不超过 500 字符';
+  const model = input.model.trim();
+  if (!model || model.length > 200) return '模型标识须为 1–200 个字符';
+  if (input.apiKey !== undefined && input.apiKey !== '') {
+    const key = input.apiKey.trim();
+    if (!key || key.length > 500) return 'API Key 须为 1–500 个字符';
+  }
+  if (input.timeoutMs !== undefined && (!Number.isInteger(input.timeoutMs) || input.timeoutMs < 1000 || input.timeoutMs > 60000)) {
+    return '超时须为 1000–60000 毫秒之间的整数';
+  }
+  void editing;
+  return null;
+}
+
+/** 422 errors[] → 逐字段文案；其余按 RFC7807 code 映射。保留 detail 便于展示后端中文原因。 */
+function formErrorOf(err: unknown): string {
+  if (!(err instanceof ApiError)) return '保存失败，请稍后重试';
+  if (err.fieldErrors?.length) return err.fieldErrors.map((e) => `${e.field}: ${e.message}`).join('；');
+  if (err.code === 'conflict') return '名称已存在，请更换后重试';
+  if (err.code === 'not_found') return '配置不存在或已被删除，请刷新后重试';
+  if (err.code === 'forbidden') return ERROR_MESSAGES.forbidden;
+  if (err.code === 'model_unavailable') return err.message; // 含「缺少 MODEL_CONFIG_SECRET」等中文 detail
+  return ERROR_MESSAGES[err.code] ?? err.message;
+}
+
+export { displayKey, normalizeBaseUrl, validateInput, formErrorOf };
+
+const EMPTY_INPUT: ModelConfigInput = { name: '', baseUrl: '', model: '', timeoutMs: 30000, isDefault: false, enabled: true };
+
+export function ModelConfigsPage() {
+  const { permissions } = useAuth();
+  const [configs, setConfigs] = React.useState<ModelConfig[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [cursor, setCursor] = React.useState<string | null>(null);
+  const [editing, setEditing] = React.useState<ModelConfig | 'new' | null>(null);
+
+  const load = React.useCallback(async (nextCursor?: string) => {
+    const qs = nextCursor ? `?cursor=${encodeURIComponent(nextCursor)}` : '';
+    return apiFetch<Page<ModelConfig>>(`${ENDPOINTS.modelConfigs}${qs}`);
+  }, []);
+
+  const refresh = React.useCallback(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    load()
+      .then((r) => { if (active) { setConfigs(r.items); setCursor(r.nextCursor); } })
+      .catch((err: unknown) => { if (active) setError(err instanceof ApiError ? err.message : '模型配置加载失败'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [load]);
+
+  React.useEffect(() => {
+    if (!permissions.includes(MODEL_CONFIG_PERMISSION)) return;
+    return refresh();
+  }, [permissions, refresh]);
+
+  async function loadMore() {
+    if (!cursor) return;
+    try {
+      const r = await load(cursor);
+      setConfigs((prev) => [...prev, ...r.items]);
+      setCursor(r.nextCursor);
+    } catch (err: unknown) {
+      setError(err instanceof ApiError ? err.message : '模型配置加载失败');
+    }
+  }
+
+  async function remove(cfg: ModelConfig) {
+    const extra = cfg.isDefault ? '删除后租户无默认模型，将回落环境配置或降级。' : '';
+    if (!window.confirm(`确认删除模型配置「${cfg.name}」？此操作不可撤销。${extra}`)) return;
+    setError(null);
+    try {
+      // DELETE → 200 { ok: true }；不解析 body，成功即刷新。
+      await apiFetch(ENDPOINTS.modelConfig(cfg.id), { method: 'DELETE' });
+      refresh();
+    } catch (err: unknown) {
+      setError(err instanceof ApiError ? (ERROR_MESSAGES[err.code] ?? err.message) : '删除失败');
+    }
+  }
+
+  async function patch(cfg: ModelConfig, patchBody: Partial<ModelConfigInput>) {
+    setError(null);
+    try {
+      await apiFetch(ENDPOINTS.modelConfig(cfg.id), { method: 'PATCH', body: JSON.stringify(patchBody) });
+      refresh();
+    } catch (err: unknown) {
+      setError(formErrorOf(err));
+    }
+  }
+
+  if (!permissions.includes(MODEL_CONFIG_PERMISSION)) {
+    return <NoAccess title="无权限查看" description={`当前账号缺少平台权限 ${MODEL_CONFIG_PERMISSION}。`} />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-semibold">模型配置</h1>
+          <p className="mt-1 text-sm text-muted-foreground">租户级模型接入配置；API Key 仅写不读，页面不展示明文。</p>
+        </div>
+        <Button size="sm" onClick={() => setEditing('new')}>新增配置</Button>
+      </div>
+
+      {error && <Alert tone="danger" title={error}>请稍后重试。</Alert>}
+
+      <Card>
+        <CardHeader><CardTitle>配置列表</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <Table<ModelConfig>
+            columns={[
+              { key: 'name', header: '名称' },
+              { key: 'baseUrl', header: 'Base URL' },
+              { key: 'model', header: '模型' },
+              { key: 'apiKey', header: 'API Key', render: (row) => displayKey(row) },
+              { key: 'timeoutMs', header: '超时(ms)', render: (row) => row.timeoutMs },
+              { key: 'flags', header: '状态', render: (row) => (
+                <span className="flex flex-wrap gap-1">
+                  {row.isDefault && <Badge tone="info">默认</Badge>}
+                  <Badge tone={row.enabled ? 'success' : 'neutral'}>{row.enabled ? '启用' : '停用'}</Badge>
+                </span>
+              ) },
+              { key: 'updatedAt', header: '更新时间' },
+              { key: 'actions', header: '操作', render: (row) => (
+                <span className="flex flex-wrap gap-1">
+                  <Button variant="outline" size="sm" onClick={() => setEditing(row)}>编辑</Button>
+                  <Button variant="outline" size="sm" disabled={row.isDefault} onClick={() => void patch(row, { isDefault: true })}>设为默认</Button>
+                  <Button variant="outline" size="sm" onClick={() => void patch(row, { enabled: !row.enabled })}>{row.enabled ? '停用' : '启用'}</Button>
+                  <Button variant="outline" size="sm" onClick={() => void patch(row, { isDefault: false })}>取消默认</Button>
+                  <TestConnectionButton cfg={row} onError={setError} />
+                  <Button variant="danger" size="sm" onClick={() => void remove(row)}>删除</Button>
+                </span>
+              ) },
+            ]}
+            rows={configs}
+            loading={loading}
+            emptyText="暂无模型配置"
+          />
+          {cursor && !loading && <Button variant="outline" size="sm" onClick={() => void loadMore()}>加载更多</Button>}
+        </CardContent>
+      </Card>
+
+      {editing && (
+        <ConfigForm
+          editing={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); refresh(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** 测试连接：成功仅 200 { ok:true, latencyMs, model }；失败一律 503 model_unavailable（RFC7807）。 */
+function TestConnectionButton({ cfg, onError }: { cfg: ModelConfig; onError: (msg: string) => void }) {
+  const [testing, setTesting] = React.useState(false);
+  const [result, setResult] = React.useState<ModelConfigTestResult | null>(null);
+
+  async function test() {
+    if (testing) return;
+    setTesting(true);
+    setResult(null);
+    try {
+      const r = await apiFetch<ModelConfigTestResult>(ENDPOINTS.testModelConfig(cfg.id), { method: 'POST', body: '{}' });
+      setResult(r);
+    } catch (err: unknown) {
+      const msg = err instanceof ApiError ? err.message : '测试连接失败';
+      // 503 detail 为中文原因；补一句排查提示但不回显上游原文 / key。
+      onError(`${msg}（请检查 Base URL、模型标识是否正确，或更新 API Key 后重试）`);
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  return (
+    <span>
+      <Button variant="outline" size="sm" onClick={() => void test()} disabled={testing}>{testing ? '测试中…' : '测试连接'}</Button>
+      {result && (
+        <span className="ml-2 text-xs" aria-live="polite">
+          连接成功（{result.latencyMs}ms · {result.model}）
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** 新增/编辑表单；编辑时 apiKey 留空 = 不变（不发送该字段），成功后清空输入。 */
+function ConfigForm({ editing, onClose, onSaved }: {
+  editing: ModelConfig | 'new';
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const isNew = editing === 'new';
+  const [input, setInput] = React.useState<ModelConfigInput>(() => isNew ? { ...EMPTY_INPUT } : {
+    name: editing.name, baseUrl: editing.baseUrl, model: editing.model,
+    timeoutMs: editing.timeoutMs, isDefault: editing.isDefault, enabled: editing.enabled,
+  });
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+
+  function set<K extends keyof ModelConfigInput>(key: K, value: ModelConfigInput[K]) {
+    setInput((prev) => ({ ...prev, [key]: value }));
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    const validationError = validateInput(input, !isNew);
+    if (validationError) { setFormError(validationError); return; }
+    setSaving(true);
+    setFormError(null);
+    try {
+      const body: ModelConfigInput = {
+        name: input.name.trim(),
+        baseUrl: normalizeBaseUrl(input.baseUrl),
+        model: input.model.trim(),
+        timeoutMs: input.timeoutMs ?? 30000,
+        isDefault: input.isDefault ?? false,
+        enabled: input.enabled ?? true,
+      };
+      const key = input.apiKey?.trim();
+      if (key) body.apiKey = key; // 省略 = 无鉴权/不变；空串绝不发送（后端 422）
+      if (isNew) {
+        await apiFetch(ENDPOINTS.modelConfigs, { method: 'POST', body: JSON.stringify(body) });
+      } else {
+        await apiFetch(ENDPOINTS.modelConfig((editing as ModelConfig).id), { method: 'PATCH', body: JSON.stringify(body) });
+      }
+      setInput({ ...EMPTY_INPUT });
+      onSaved();
+    } catch (err: unknown) {
+      setFormError(formErrorOf(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader><CardTitle>{isNew ? '新增模型配置' : `编辑：${editing.name}`}</CardTitle></CardHeader>
+      <CardContent>
+        <form onSubmit={(e) => void submit(e)} className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span>名称 *</span>
+            <input className="w-full rounded-md border border-input bg-background px-3 py-2" value={input.name} onChange={(e) => set('name', e.target.value)} required />
+          </label>
+          <label className="space-y-1 text-sm"><span>模型标识 *</span>
+            <input className="w-full rounded-md border border-input bg-background px-3 py-2" value={input.model} onChange={(e) => set('model', e.target.value)} required />
+          </label>
+          <label className="space-y-1 text-sm sm:col-span-2"><span>Base URL *</span>
+            <input className="w-full rounded-md border border-input bg-background px-3 py-2" value={input.baseUrl} onChange={(e) => set('baseUrl', e.target.value)} placeholder="https://api.example.com/v1" required />
+          </label>
+          <label className="space-y-1 text-sm sm:col-span-2">
+            <span>API Key {isNew ? '（可选，留空 = 无鉴权内网端点）' : '（留空 = 不修改）'}</span>
+            <input type="password" autoComplete="off" className="w-full rounded-md border border-input bg-background px-3 py-2" value={input.apiKey ?? ''} onChange={(e) => set('apiKey', e.target.value)} />
+          </label>
+          <label className="space-y-1 text-sm"><span>超时（ms，1000–60000）</span>
+            <input type="number" min={1000} max={60000} className="w-full rounded-md border border-input bg-background px-3 py-2" value={input.timeoutMs ?? ''} onChange={(e) => set('timeoutMs', e.target.value === '' ? undefined : Number(e.target.value))} />
+          </label>
+          <div className="flex items-end gap-4 text-sm">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!input.enabled} onChange={(e) => set('enabled', e.target.checked)} />启用（停用后不参与模型解析）</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!input.isDefault} onChange={(e) => set('isDefault', e.target.checked)} />设为默认</label>
+          </div>
+          {formError && <div className="sm:col-span-2"><Alert tone="danger">{formError}</Alert></div>}
+          <div className="flex gap-2 sm:col-span-2">
+            <Button type="submit" disabled={saving}>{saving ? '保存中…' : '保存'}</Button>
+            <Button type="button" variant="outline" onClick={onClose}>取消</Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

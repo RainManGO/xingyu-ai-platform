@@ -1,7 +1,7 @@
 # 出差申请单端到端验收用例清单（W2 草案）
 
-> 状态：**W2 已审（PM 2026-12-21 按映射表复核无异议）· v0.4**，作为 **W3 / W4 门禁依据**（对应 PRD §8.1 门禁与开发详细文档 §9.9 / §9.10）。Q-01 / Q-02 / Q-03（L-02 审批授权，方案 B）口径已裁定（见 §17）。v0.4 同步 templateVersion 口径。
-> 依据：`docs/prd.md` v1.3 §5.3 / §5.4 / §1 端规划 / §9.4；`docs/development.md` §9.2–§9.10；契约 C1–C8（`docs/architecture/contracts/`）。口径冲突时以契约为准，发现的冲突列在 §17。
+> 状态：**W2 已审（PM 2026-12-21 按映射表复核无异议）· v0.6**，作为 **W3 / W4 门禁依据**（对应 PRD §8.1 门禁与开发详细文档 §9.9 / §9.10）。Q-01 / Q-02 / Q-03（L-02 审批授权，方案 B）口径已裁定（见 §17）。v0.4 同步 templateVersion 口径；v0.5 同步 PRD v1.4 E22–E23（模型配置管理 / 自然对话入口）到既有 E2E-01、DEV-01 / 02、NFR-04，不新增用例条数；v0.6 对齐曹操契约补丁 C3/C7/C8-2026-12-22-01（25 权限码 / 30 表 / `hasApiKey` + `apiKeyLast4` / `missing_items` / 503 不落库）。
+> 依据：`docs/prd.md` v1.4 §5.3 / §5.4 / §1 端规划 / §9.4（v1.3 + E22–E23）；`docs/development.md` §9.2–§9.10；契约 C1–C8（`docs/architecture/contracts/`）。口径冲突时以契约为准，发现的冲突列在 §17。
 > 出差申请单是 P1 验收整体平台的**示例 / 测试夹具**；本清单验收的是平台本体（生成、护栏、沙箱、部署、能力注册、门户、权限、审计）。
 
 ## 0. 编号与执行约定
@@ -18,7 +18,7 @@
 | 组 | 前缀 | 范围 | 新增条数 | 主门禁 | 执行层 | 主责 |
 |---|---|---|---|---|---|---|
 | A 端到端主链路 | `E2E` | 全链路走通、降级链路、W3 最小链路 | 4 | W3-4 / W4-1 | L8 | 盾山 / 全体 |
-| B 种子与权限矩阵 | `SEED` | 24 权限码 / 5 角色 / 表数口径 / 撤权即时 | 4 | W3-2 | L2 | 盾山 / 后羿 |
+| B 种子与权限矩阵 | `SEED` | 25 权限码 / 5 角色 / 表数口径（30 平台表）/ 撤权即时 | 4 | W3-2 | L2 | 盾山 / 后羿 |
 | C 出差申请业务规则 | `TRIP` | commentRequired、ownerOnly、数据范围、审批授权（L-02）、审计链、字段校验 | 7 | W4-1 | L3 | 盾山 / 后羿 |
 | D AI 开发链路与护栏 | `DEV` | G1–G4、冻结、驳回、缺项、改派、超时、旧报告作废 | 10 | W4-1 / W4-2 | L3 | 盾山 / 后羿 / 鲁班 |
 | E 生成与制品 | `GEN` | F20 零 LLM、artifact-validator、迁移加法、templateVersion | 5 | W3-3 | L1 / L2 | 后羿 / 盾山 |
@@ -37,7 +37,7 @@
 
 | ID | 优先级 | 用例 | 步骤 / 输入 | 期望 | 依据 |
 |---|---|---|---|---|---|
-| E2E-01 | P0 | W4-1 全链路走通 | `demo:reset` → `admin` 登录 `/dev/` → 发起对话「我们要做一个出差申请单，员工能提交出差申请、看审批进度；部门负责人审批通过或驳回并填写审批意见」→ G1 确认规约 → F18 生成方案 → G2 确认 → F20 生成代码 → `admin` 做 G3 review 通过 → 触发 F22 测试 → F23 报告 → G4 确认 → 一键部署 → 退出登录 → `employee` 登录 `/portal/` 确认有列表入口 → `approver` 登录 `/portal/` 说「通过一下这张出差申请」→ 确认执行 | 每步有审计事件与版本绑定（spec→plan→code→test→report→deployment）；全程无手改 DB / 注册表；终态 APPROVED 且有 `audit_events`；门户可匹配 | PRD §5.3 全链路、§8.1 W4-1 |
+| E2E-01 | P0 | W4-1 全链路走通 | `demo:reset` → `admin` 登录 `/dev/` → （E22）先到「设置」→「模型配置」新增 OpenAI 兼容模型（名称 / Base URL / 模型标识 / API Key；BYO key；`timeoutMs` 可选默认 30000）→「保存」→ 点「测试连接」（测试已保存配置）通过 →「设为默认」；列表 API Key 仅末 4 位掩码（`hasApiKey` + `apiKeyLast4`）→ 回工作台首屏点「新建会话」（可选标题 →「创建并进入」）→ 在「对话（G1 规约）」输入「我们要做一个出差申请单，员工能提交出差申请、看审批进度；部门负责人审批通过或驳回并填写审批意见」并发送 → 回答 AI 追问 → 查看 / 编辑「规约草稿（G1）」→「G1 确认规约」→「生成方案」→ 查看只读方案 →「G2 确认方案」→ F20 生成代码 → `admin` 做 G3 review 通过 → 触发 F22 测试 → F23 报告 → G4 确认 → 一键部署 → 退出登录 → `employee` 登录 `/portal/` 确认有列表入口 → `approver` 登录 `/portal/` 说「通过一下这张出差申请」→ 确认执行 | 模型配置仅管理员可操作（`platform.model.manage`，非平台管理员入口不可见或 NoAccess + 接口 403）；响应仅 `hasApiKey` + `apiKeyLast4`（末 4 位掩码），DB 中 key 为 AES-256-GCM 密文（`MODEL_CONFIG_SECRET`）、无明文回显 / 日志 / 审计不含明文；首屏「新建会话」入口显眼可见；对话 → AI 追问 → ModuleSpec 草稿 → G1 → F18 → G2 走通；每步有审计事件与版本绑定（spec→plan→code→test→report→deployment）；全程无手改 DB / 注册表；终态 APPROVED 且有 `audit_events`；门户可匹配 | PRD §5.3 全链路 / E22–E23、§8.1 W4-1 |
 | E2E-02 | P0 | W3-4 最小链路 | F20 对出差规约产出 CodeVersion → 经 `deploy-runner` 完成 build → migrate → start → health → 切流 → 能力注册 → 门户用别名说「我想看我的出差申请」 | 门户 navigate 到 `/app/trip-request/trips`（`trip.request.list`）；部署日志可见；能力状态 `published` | PRD §8.1 W3-4、§5.3 发布→可匹配 |
 | E2E-03 | P0 | 降级链路（无 LLM） | `LLM_ENABLED=false`（或模型端点不可达）→ 重复 E2E-01 的菜单 / 确定性命令路径：登录 → 门户菜单进列表 → 新建申请 → 菜单进待我审批 → 审批通过 | 全流程可完成；`fallback` / `degraded` 不 500；菜单可用率 100%；F20 代码生成零 LLM | PRD §5.3 降级、§5.4-8、§9.4 |
 | E2E-04 | P2 | 第二模块零改平台（方向） | 仅记录：以第二份 ModuleSpec 走生成 → 测试 → 部署 → 门户匹配 | P1 **不做验收**（P1 只做出差申请单一条纵切）；作为 P2 通用性验收方向记录，不列入 P1 门禁 | PRD §1 定位澄清、§5.5 |
@@ -46,10 +46,10 @@
 
 | ID | 优先级 | 用例 | 步骤 / 输入 | 期望 | 依据 |
 |---|---|---|---|---|---|
-| SEED-01 | P0 | 权限码 24 / 角色 5 种子一致 | 种子后查 `permissions` / `roles` / `role_permissions` / `user_roles` | 24 个权限码（业务 5 + 开发 12 + 应用 3 + 平台 4）与 5 个角色矩阵逐项等于 C3 §3；`trip.request.read_all`、`platform.todo.reassign` 仅 `platform_admin` | C3 §3、PRD §2.5、E5–E10 |
+| SEED-01 | P0 | 权限码 25 / 角色 5 种子一致 | 种子后查 `permissions` / `roles` / `role_permissions` / `user_roles` | 25 个权限码（业务 5 + 开发 12 + 应用 3 + 平台 5，含 `platform.model.manage`）与 5 个角色矩阵逐项等于 C3 §3；`trip.request.read_all`、`platform.todo.reassign`、`platform.model.manage` 仅 `platform_admin`（`platform.audit.read` 不满足模型配置接口） | C3 §3、C3-2026-12-22-01、PRD §2.5、E5–E10、E22 |
 | SEED-02 | P0 | 撤权立即生效 | `approver` 登录后由管理员移除其 `trip.request.approve`（DB / 管理接口）→ 同一会话下一请求调审批 | 下一请求即 403 `forbidden`；无长缓存；写审计 | PRD §5.2、dev §4.2 / §5.3 |
 | SEED-03 | P1 | 种子幂等 / demo:reset | 连续执行 `pnpm demo:reset` 两次；对比两次后数据 | 两次结果一致；无重复权限码 / 角色 / 用户 / 能力；`demo:reset` 清业务与开发链表后重建种子、重新登记已部署示例 | dev §9.6、PRD §7.1 OS3 |
-| SEED-04 | P1 | 表数口径与 schema 隔离（E11 / E12） | 空库迁移到 head 后查 `pg_tables` / `pg_views` / `pg_namespace` / `pg_roles` | `public` 平台表 29 张（含 `idempotency_keys`）+ `user_directory` 视图（非表）；应用自有表 `trip_requests` / `trip_request_events` 在 `app_trip_request`（不计入 29）；`xingyu_app` 非 owner、`rolbypassrls=false`；`xingyu_app_trip_request` 仅 `app_trip_request` + 平台白名单最小权限 | C4 §0、C8 §1、E11、E12 |
+| SEED-04 | P1 | 表数口径与 schema 隔离（E11 / E12） | 空库迁移到 head 后查 `pg_tables` / `pg_views` / `pg_namespace` / `pg_roles` | `public` 平台表 30 张（含 `idempotency_keys`、`model_configs`）+ `user_directory` 视图（非表）；`module_specs` / `design_plans` 含 `missing_items jsonb not null default '[]'`；应用自有表 `trip_requests` / `trip_request_events` 在 `app_trip_request`（不计入 30）；`xingyu_app` 非 owner、`rolbypassrls=false`；`xingyu_app_trip_request` 仅 `app_trip_request` + 平台白名单最小权限（对 `model_configs` 无权限） | C4 §0、C8 §1、C8-2026-12-22-01、E11、E12、E22 |
 
 ## 4. C · 出差申请业务规则
 
@@ -69,14 +69,14 @@
 
 | ID | 优先级 | 用例 | 步骤 / 输入 | 期望 | 依据 |
 |---|---|---|---|---|---|
-| DEV-01 | P0 | G1 规约确认与冻结 | DRAFT 会话让 F17 产 ModuleSpec → 修改 → 确认 G1；再尝试原地编辑已确认规约 | 确认 → `SPEC_CONFIRMED`；缺必填 / schema 不合法 → 422 `validation_failed`（确认按钮禁用仅辅助）；冻结后原地改 → 409 `artifact_immutable`；修改走新版本 | PRD §5.3 规约、§6.10、C3 §5 |
-| DEV-02 | P0 | G2 方案确认 / 缺项 / 修改 | F18 产方案 → 制造缺项（缺字段 / 缺权限矩阵）看 `missingItems`；确认；提修改意见 → 重新生成；确认新版本 | `missingItems` 非空禁止确认（422 `validation_failed` 或 409）；确认 → `PLAN_CONFIRMED` 冻结；提意见 → 新版本方案待确认、旧版保留可对比；原确认记录保留 | PRD §5.3、§5.4-16/17、dev §7.1 G2 |
+| DEV-01 | P0 | G1 规约确认与冻结 | 工作台首屏「新建会话」→ 进入 DRAFT 会话 → 输入需求「做一个出差申请」→ AI 追问 → 生成 ModuleSpec 草稿 → 编辑草稿 / 继续对话修改 → 确认 G1；再尝试原地编辑已确认规约；再测未配置模型时发送消息；再测 `missing_items` 非空时确认 G1 | 入口首屏可见；`DRAFT` 即对话 + 草稿（不新增 `SPEC_DRAFT`），草稿可编辑（每次新 draft 版本、旧 draft `superseded`）；确认 → `SPEC_CONFIRMED`；`missing_items` 非空 → 409 `conflict` + 写 `dev.guard.violation`；schema 不合法 → 422 `validation_failed`（确认按钮禁用仅辅助）；冻结后原地改 → 409 `artifact_immutable`；修改走新版本；未配置模型 / 失败 503 `model_unavailable`、本轮不落消息 / 规约，已有草稿 / 输入保留，可重试或手动编辑规约 | PRD §5.3 规约 / E23、§6.10、C3 §5、C7-2026-12-22-01 |
+| DEV-02 | P0 | G2 方案确认 / 缺项 / 修改 | `SPEC_CONFIRMED` → 点「生成方案」→ 查看只读方案 → 制造缺项（缺字段 / 缺权限矩阵）看 `missingItems`；点「G2 确认方案」；提修改意见 → 重新生成；确认新版本 | 方案页「G2 确认方案」入口在 `PLAN_GENERATED` 清晰可见；`missingItems` 非空禁止确认（422 `validation_failed` 或 409）；确认 → `PLAN_CONFIRMED` 冻结；提意见 → 新版本方案待确认、旧版保留可对比；原确认记录保留 | PRD §5.3 / E23、§5.4-16/17、dev §7.1 G2 |
 | DEV-03 | P0 | G3 文件级 review / 驳回 | `CODE_GENERATED` 会话：看文件级 diff、加文件级评论（锚点 path）；驳回（需填意见）→ 重新生成 / 单文件手改 → 新 CodeVersion；对新版本通过 | 驳回需意见；被驳回版本终态，不能进测试通过；新 CodeVersion `parent` 指向旧版并回到 `CODE_GENERATED`；通过 → `CODE_REVIEWED`；记录绑定 plan_version + code_version | PRD §5.3 review、§5.4-23、F21 |
 | DEV-04 | P0 | G4 报告确认与旧报告作废 | `TESTED` → G4 确认 → `TEST_CONFIRMED`；再改代码 → 新 CodeVersion；拿旧报告确认 / 部署 | 确认后 `TEST_CONFIRMED`，报告绑定 `code_version` + `content_hash`；改代码后旧报告失效 → 409 `stale_report`，必须对新 CodeVersion 重测重确认 | PRD §5.4-23、dev §9.3 |
 | DEV-05 | P0 | 三条护栏直调 API（G01–G03） | 绕过 UI 直接调：① 未确认 G2 调 F20；② 未确认 G4 调部署；③ review 驳回版本进测试 / 旧报告部署新代码 | ① 409 `guard_plan_not_confirmed`；② 409 `guard_test_not_confirmed`；③ 409 `guard_code_not_reviewed` / 409 `stale_report`；均写审计 `dev.guard.violation`；护栏违反 0 | G01–G03、PRD §5.3 护栏、§5.4-21 |
 | DEV-06 | P1 | 产物篡改 / 哈希绑定 | 冻结后篡改 spec / plan / CodeVersion 文件字节，再调确认或部署 | 409 `hash_mismatch` 或 `stale_report`；确认记录与产物 `content_hash` 不一致则拒绝；写审计 | PRD §6.10、C3 §5、C7 |
 | DEV-07 | P1 | 确认人失权 / 改派 | 管理员改派待确认单（API）：原待办移除、新待办新增、`reassigned_from` 留痕；新确认人确认 | 审计 `dev.confirmation.reassigned`；新确认人可确认；旧确认人再确认被拒 | T02、PRD §5.4-22、C8 §2.4 |
-| DEV-08 | P1 | 对话模型失败可继续 | F17 对话时断开 LLM / 超时 | 503 `model_unavailable` 可重试；草稿保留；可人工直接填写 F0 规约继续；不 500、不丢会话 | PRD §5.4-15 |
+| DEV-08 | P1 | 对话模型失败可继续 | F17 对话时断开 LLM / 超时 / 未配置模型 | 503 `model_unavailable` 且本轮不落消息 / 规约；已有草稿保留；可重试，或 `PATCH /dev/sessions/:id/spec` 手工编辑（新 draft 版本）继续；可人工直接填写 F0 规约；不 500、不丢会话 | PRD §5.4-15 / #28、C7-2026-12-22-01 |
 | DEV-09 | P1 | review 超时只提醒不自动通过 | 代码待 review 超过 SLA | 触发待办 / 通知提醒；不自动通过；review 驳回版本不进测试通过 | PRD §5.4-18、§7.1 F33/F39 |
 | DEV-10 | P1 | 测试失败可重跑 | F22 失败 / 超时 → 查日志 → 重跑（`trigger=rerun`）→ 通过 | 失败状态 `failed` 保留日志；不自动重试；重跑成功产新 TestReport；不影响线上 | PRD §5.3 测试、§5.4-19 |
 
@@ -171,9 +171,9 @@
 | NFR-01 | P1 | 门户路由延迟 p95 | 参考机 4C/8GB/40GB SSD 压测 `POST /api/v1/portal/route` | p95 ≤2.5s（确定性快路径 ≤50ms + LLM ≤2s 超时）；**需压测实测** | PRD §9.1、dev §9.8.0 |
 | NFR-02 | P1 | 部署时长 / 发布可匹配 | 记录点击部署 → healthy；部署成功 → 门户可匹配 | 部署 p95 ≤5 分钟；发布 → 门户可匹配 ≤60s；门户可发现率 100%；首次部署成功率 100%（含 1 次失败注入可恢复）；**需实测** | PRD §9.1、dev §9.8.0 |
 | NFR-03 | P1 | 备份与恢复演练 | 执行每日全库 `pg_dump -Fc` + `/data` 归档；按 [`deploy.md`](deploy.md) §8 恢复；记录演练 | 备份成功、权限 0600；P1 内至少 1 次恢复演练并留档（日期、备份文件、耗时、结果）；部署前备份保留 3 份 | PRD NFR3、deploy.md §8 |
-| NFR-04 | P1 | 隐私与密钥合规（NFR8） | 抽查分析表 / `dev_messages` / `audit_events` / 日志 / 前端包 / 仓库 | 门户输入原文与事由原文不落分析表（哈希 / 长度）；`dev_messages` 脱敏 + 保留期可配；审计参数脱敏；密钥不入库、不进日志 / 前端包；gitleaks 无命中；demo 数据无真实信息 | PRD NFR8、§9.4、dev §4.4 |
+| NFR-04 | P1 | 隐私与密钥合规（NFR8） | 抽查分析表 / `dev_messages` / `audit_events` / 日志 / 前端包 / 仓库；管理员在开发端「设置」→「模型配置」保存 / 编辑 / 测试连接后抽查 DB、API 响应、日志、审计；非平台管理员访问模型配置入口 / 接口；`demo:reset` 后检查无预置模型 key | 门户输入原文与事由原文不落分析表（哈希 / 长度）；`dev_messages` 脱敏 + 保留期可配；审计参数脱敏；模型配置 API Key 仅掩码显示（`hasApiKey` + `apiKeyLast4` 末 4 位）、服务端以 AES-256-GCM 密文存库（非明文；`MODEL_CONFIG_SECRET` 仅 api / worker 持有），响应 / 日志 / 审计 / 前端包 / 仓库无明文 key 或密文，非平台管理员（含 `platform.audit.read`）不可操作（入口不可见或 NoAccess；接口 403）；demo 数据无真实信息、无预置 key；gitleaks 无命中 | PRD NFR8 / E22、§9.4、dev §4.4 |
 
-## 14. E1–E21 映射（PRD v1.3 勘误项 → 验收 / 核对方式）
+## 14. E1–E23 映射（PRD v1.3 勘误项 + v1.4 增补 → 验收 / 核对方式）
 
 > E1–E21 是 PRD 修订点（见 PRD v1.3 文首修订记录与 v1.1-errata 留档）。其中多数可落到运行用例，少数是文档 / 工时口径，只能在评审时核对文本，不产生运行用例。
 
@@ -183,9 +183,9 @@
 | E2 | §5.3 补能力注册验收（F3） | 可测 | 部署后自动注册并匹配；无权不出现候选 | PORTAL-01、PORTAL-03 |
 | E3 | 审批意见 `commentRequired`（通过可选、驳回必填） | 可测 | approve 无意见 200 / reject 无意见 422 | TRIP-01 |
 | E4 | 驳回未填审批意见 → 422 | 可测 | 同上 | TRIP-01、K05 |
-| E5–E7、E9–E10 | §2.5 角色权限码同步（24 权限码 / 5 角色种子；E8 已删除） | 可测 | 种子表逐项等于 C3 §3 | SEED-01、TRIP-03 |
+| E5–E7、E9–E10 | §2.5 角色权限码同步（v1.3 为 24 权限码 / 5 角色种子；PRD v1.4 / C3-2026-12-22-01 起为 25 权限码，含 `platform.model.manage`；E8 已删除） | 可测 | 种子表逐项等于 C3 §3 | SEED-01、TRIP-03 |
 | E8 | （已删除）平台管理员 / 开发者共用行 | 不适用 | — | — |
-| E11 | §10 表数口径（29 平台表 + 1 视图 + 2 应用表） | 可测 | `pg_tables` / `pg_views` / schema 核对 | SEED-04 |
+| E11 | §10 表数口径（v1.3 为 29 平台表；PRD v1.4 / C8-2026-12-22-01 起为 30 平台表 + 1 视图 + 2 应用表，新增 `model_configs`） | 可测 | `pg_tables` / `pg_views` / schema 核对 | SEED-04 |
 | E12 | §10 数据隔离（每应用 schema `app_<key>` + 角色 `xingyu_app_<key>`、网关剥离 Cookie / Authorization） | 可测 | 部署容器 env / DB 权限 / 网关剥离头断言 | DEP-02、GW-01、R01、R02 |
 | E12g | NFR6 平台 DB 凭据与模型 key 不进沙箱 | 可测 | `docker inspect` + 容器 env 断言 | SBX-06 |
 | E13 | 失败原因 9 个与 `skipped` 判定（PRD 未列，以 C5 为准） | 可测 | 逐原因注入 + skipped 拒 + 优先级 | SBX-02、SBX-04、SBX-05 |
@@ -198,8 +198,10 @@
 | E19 | FE 余量口径修正 0.75–1.5 | 文档口径 | 评审核对 PRD §8.1 文本（不产生运行用例） | — |
 | E20 | 根路由 `/` → 302 `/login` | 可测 | `curl -I` 根路由；未登录任一端 302 | UI-01 |
 | E21 | 附件超限状态码对齐 C7 §2（非法类型 422 / 单文件 413 / 数量配额 422） | 可测 | 三种超限分别断言状态码与 `code` | F01 |
+| E22 | 模型配置管理（v1.4 增补；C3/C7/C8-2026-12-22-01）：仅 `platform_admin`（`platform.model.manage`）；`model_configs` #30；API key 只写不读 / 掩码 / 密文；测试连接 / 默认 / 解析顺序 | 可测 | 模型配置接口 / DB / 审计 / UI 权限与掩码断言 | SEED-01、SEED-04、E2E-01、NFR-04 |
+| E23 | 自然对话开发最小闭环入口（v1.4 增补；不新增 `SPEC_DRAFT`，`DRAFT` 即对话 + 草稿）：首屏「新建会话」→ 输入需求 → AI 追问 → ModuleSpec 草稿 → G1 → F18 → G2 | 可测 | 首屏入口 + 对话 / 草稿 / G1 / G2 流程断言 | E2E-01、DEV-01、DEV-08 |
 
-## 15. PRD §5.4 异常与边界 27 条 → 用例
+## 15. PRD §5.4 异常与边界 30 条 → 用例
 
 | §5.4 | 异常 / 边界 | 用例 ID |
 |---|---|---|
@@ -230,6 +232,9 @@
 | 25 | 通知 / 待办不泄露、自动移出、幂等、改派、`deploy_failure` 闭环 | N01、N02、T01–T03 |
 | 26 | 文件重名 / 重传 / 归档 / 配额 | F02、F01 |
 | 27 | 部署 / 迁移（非加法拒绝、并发 409、回滚 `mode=rollback`、失败旧版继续、D4 已接受风险） | GEN-03、DEP-03、DEP-06、DEP-05、DEP-04 |
+| 28 | 未配置 / 无效模型配置（无启用默认且无 env `LLM_*`、停用、测试失败、key 失效、`MODEL_CONFIG_SECRET` 缺失 503 不落行；F17 503 不落消息 / 规约，已有草稿保留；门户降级；F20 零 LLM） | DEV-08、E2E-03、NFR-04 |
+| 29 | 模型配置越权 / 密钥泄露（非平台管理员 403 / NoAccess；响应仅掩码；DB 密文；日志 / 审计无明文；测试失败不泄露上游原文） | NFR-04、SEED-01 |
+| 30 | 自然对话入口与缺项（首屏入口；`missing_items` 非空 G1 409 `conflict` 并写 `dev.guard.violation`；G1 未确认不进 F18；G2 缺项禁止确认） | E2E-01、DEV-01、DEV-02 |
 
 ## 16. W3 / W4 门禁 → 用例与证据
 
@@ -272,3 +277,5 @@
 | 2026-12-21 | v0.2（PM 已审） | PM 复核无异议；Q-01 / Q-02 已裁定并写入 UI-03 与 §17 |
 | 2026-12-21 | v0.3 | L-02 已裁定（PM 2026-12-21，方案 B）→ 新增 TRIP-07 审批授权规则（含 e2e 夹具 `approver2`）；TRIP-03 / TRIP-06 同步；新增 1 条，合计 70 → 71；§17 增 Q-03 |
 | 2026-12-21 | v0.4 | templateVersion 口径：GEN-04 与 W3-6 门禁证据改为「当前实际模板版本（2026-12-21 为 `0.1.0+sha256.7f55b01f6e3a`），或固定 fixture `0.1.0+sha256.a4d54d27d0f1`」 |
+| 2026-12-22 | v0.5 | 同步 PRD v1.4 E22–E23：E2E-01 增管理员模型配置（测试连接 / 默认 / 掩码）与首屏「新建会话」→ 输入需求 → AI 追问 → 草稿 → G1 → 生成方案 → G2 步骤；DEV-01 / DEV-02 补入口、草稿编辑 / G2 入口与未配置模型降级；NFR-04 补模型配置权限与密钥检查；不新增用例条数 |
+| 2026-12-22 | v0.6 | 对齐曹操契约补丁 C3/C7/C8-2026-12-22-01：SEED-01 24→25 权限码（平台 5，含 `platform.model.manage` 仅 `platform_admin`）；SEED-04 29→30 表（`model_configs`）并补 `missing_items`；E2E-01 / DEV-01 / DEV-08 / NFR-04 对齐 `hasApiKey` + `apiKeyLast4`、AES-256-GCM 密文 / `MODEL_CONFIG_SECRET`、测试已保存配置、503 不落库与 G1 `missing_items` 409；§14 增 E22 / E23 映射；§15 改为 30 条；不新增用例条数 |

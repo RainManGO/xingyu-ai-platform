@@ -89,13 +89,13 @@ export function runMigrations(opts: { dir: string; migrateDatabaseUrl: string; a
 3. **实现**：
    - `page`：在 `web/` 提供 `/app/<appKey>/...` 路由（线框 DSL + `PageRenderer`，4 类固定页面 + 7 块白名单；或模板页面）；
    - `tool`：在 `src/` 提供 `POST /app/<appKey>/internal/tools/<capabilityKey>` handler（按 §3 事务模板：验签 → `withUserContext` → 二次权限校验 → 状态机条件更新 → `auditRecord` → 返回 `{ ok, result, auditId }`）。
-4. **数据**：需要新表时写加法迁移（`migrations/NNNN_*.sql`，DDL 白名单；含 RLS `ENABLE/FORCE` + `CREATE POLICY` + `GRANT`）——建在应用自有 schema `app_<key>`，不计入 29 张平台表。
+4. **数据**：需要新表时写加法迁移（`migrations/NNNN_*.sql`，DDL 白名单；含 RLS `ENABLE/FORCE` + `CREATE POLICY` + `GRANT`）——建在应用自有 schema `app_<key>`，不计入 30 张平台表（C8-2026-12-22-01 新增 #30 `model_configs`）。
 5. **测试**：在 `tests/critical/` 补固定关键用例（permission / security / concurrency / idempotency），断言来自规约、不由 AI 生成；`report.json` 判定由 `sandbox-runner` 执行（fail closed）。
 6. **走门禁**：G3 人工 review → F22 沙箱测试 → G4 确认测试报告 → 一键部署（G5，需 `app.deploy` 权限）；部署成功即同事务自动发布并注册能力（`published`）；下线为管理动作（`deprecated`）。
 
 ## 5. 权限码与角色
 
-- **24 个权限码**（C3 §3，冻结口径）：业务 5（示例 `trip.request.create` / `cancel` / `approve` / `reject` / `read_all`）；开发链路 12（`dev.*`）；应用 3（`app.deploy` / `rollback` / `offline`）；平台 4（`platform.capability.write` / `audit.read` / `identity.manage` / `todo.reassign`）。
+- **25 个权限码**（C3 §3，冻结口径；C3-2026-12-22-01 增 `platform.model.manage`，仅 `platform_admin`）：业务 5（示例 `trip.request.create` / `cancel` / `approve` / `reject` / `read_all`）；开发链路 12（`dev.*`）；应用 3（`app.deploy` / `rollback` / `offline`）；平台 5（`platform.capability.write` / `audit.read` / `identity.manage` / `todo.reassign` / `model.manage`）。
 - **5 个角色种子**（可编辑）：`platform_admin`（全部 `platform.*` + `app.*` + `dev.*` + 全部业务权限，示例 `trip.request.*`，含 `read_all`）、`developer`、`requester`、`employee`、`approver`。
 - **业务权限通用判定**：权限码前缀非 `dev.*` / `app.*` / `platform.*` 即业务权限——不要写死示例权限码；平台模块不得出现 `trip.request` / 出差专用判断。
 - 权限**即查即用**（每请求从 DB 加载，撤权立即生效）；数据范围由应用服务端校验 + RLS 双重实现；跨租户 / 跨部门资源按 404 语义。

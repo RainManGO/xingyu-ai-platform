@@ -74,10 +74,70 @@ export interface DevSessionMessageRequest {
 export interface DevSessionMessage {
   id: string;
   sessionId: string;
-  role: string;
+  role: 'user' | 'assistant' | 'system';
   content: string;
   createdAt: string;
 }
+
+// ===== 模型配置 / 会话对话 G1 增量类型（C3/C7/C8-2026-12-22-01 权威契约） =====
+
+/** 租户级模型配置（仅 platform_admin，权限 platform.model.manage）。响应永不回显 apiKey / 密文，只给 hasApiKey + apiKeyLast4。 */
+export interface ModelConfig {
+  id: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  hasApiKey: boolean;
+  apiKeyLast4: string | null;
+  timeoutMs: number;
+  isDefault: boolean;
+  enabled: boolean;
+  createdBy: string;
+  updatedBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 新增/编辑请求体；apiKey 只写不读，省略 = 无鉴权/不变（空串非法，前端省略）。 */
+export interface ModelConfigInput {
+  name: string;
+  baseUrl: string;
+  model: string;
+  apiKey?: string;
+  timeoutMs?: number;
+  isDefault?: boolean;
+  enabled?: boolean;
+}
+
+/** POST /admin/model-configs/:id/test 成功响应；失败为非 2xx 的 503 model_unavailable（RFC7807）。 */
+export interface ModelConfigTestResult {
+  ok: true;
+  latencyMs: number;
+  model: string;
+}
+
+/** POST /dev/sessions/:id/messages 响应：顶层字段即本轮用户消息（兼容旧单条响应），另带 assistant/spec/missingItems。 */
+export interface MessagesSendResult extends DevSessionMessage {
+  assistant: DevSessionMessage;
+  spec: ModuleSpecVersionDto | null;
+  missingItems: string[];
+}
+
+/** GET /dev/sessions/:id/spec 与规约写入响应；content 为 JSON 对象，status 仅 draft/confirmed。 */
+export interface ModuleSpecVersionDto {
+  id: string;
+  sessionId: string;
+  version: number;
+  status: 'draft' | 'confirmed';
+  content: Record<string, unknown>;
+  contentHash: string;
+  missingItems: string[];
+  createdBy: string;
+  createdAt: string;
+}
+
+/** 兼容别名：旧导出名继续指向最终 DTO。 */
+export type ModuleSpecDraft = ModuleSpecVersionDto;
 
 /** GET /api/v1/files 列表项 / 上传 / 重命名 / 归档响应（apps/api/src/files）。 */
 export interface FileObject {

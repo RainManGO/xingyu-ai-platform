@@ -41,7 +41,8 @@
 | `MIGRATE_DATABASE_URL` | 迁移角色 `xingyu_migrator`；仅 `migrate` / `deploy-runner` 使用 |
 | `SESSION_SECRET` | 会话 / CSRF 签名；≥32 字节随机：`openssl rand -hex 32`；仅 `api` |
 | `GATEWAY_MASTER_SECRET` | 网关 HMAC 主密钥；≥32 字节随机；仅 `api` 持有，不入库不入日志；轮换后需全量重新部署（P1 不做双密钥平滑轮换） |
-| `LLM_ENABLED` / `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` / `LLM_TIMEOUT_MS` | OpenAI 兼容端点；`LLM_API_KEY` 可空（走降级；空值语义 Q-4 待定，见 development §9.12）；仅 `api` / `worker`；compose 两服务均透传（`acc4126`，Q-2） |
+| `LLM_ENABLED` / `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` / `LLM_TIMEOUT_MS` | OpenAI 兼容端点；`LLM_API_KEY` 可空（走降级；空值语义 Q-4 待定，见 development §9.12）；仅 `api` / `worker`；compose 两服务均透传（`acc4126`，Q-2）；模型解析顺序：租户启用默认 DB 配置 → env `LLM_*` → 无（C8-2026-12-22-01） |
+| `MODEL_CONFIG_SECRET` | 32 字节（64 位 hex 或 base64）：加密 `model_configs.api_key_ciphertext`（AES-256-GCM，C8-2026-12-22-01）；仅 `api` / `worker` 持有；缺失 / 非法且带 `apiKey` 保存 → 503 `model_unavailable` 不落行；服务启动不因缺失失败（实现待落库） |
 | `APP_ORIGIN` | 外部访问 origin，默认 `http://localhost:8080` |
 | `FILE_MAX_SIZE_MB` / `FILE_MIME_ALLOWLIST` / `ATTACHMENT_MAX_COUNT_PER_REF` / `TENANT_FILE_QUOTA_MB` / `FILE_STORAGE_BACKEND` | 附件限额与白名单（默认 10MB / jpg,png,webp,pdf / 单业务对象 ≤5 / 租户 1GB / P1 仅 `local`） |
 | `XINGYU_DATA_DIR` / `DEPLOY_BACKUP_KEEP` | `/data`；部署前备份保留份数默认 3 |
@@ -81,7 +82,7 @@ docker compose up -d      # migrate 一次性 + 种子数据
 
 ## 5. 演示数据与重置（OS3）
 
-- 种子：2 部门 3 账号（管理员 / 申请人 / 审批人，**demo 数据均为测试数据**）+ 24 权限码 / 5 角色种子 + 能力种子 + 出差申请书签（预走正常生成 / 部署管线得到 CodeVersion + 活跃部署 + 示例数据 + 待办 / 通知样例）。
+- 种子：2 部门 3 账号（管理员 / 申请人 / 审批人，**demo 数据均为测试数据**）+ 25 权限码 / 5 角色种子（含 `platform.model.manage`）+ 能力种子 + 出差申请书签（预走正常生成 / 部署管线得到 CodeVersion + 活跃部署 + 示例数据 + 待办 / 通知样例）。
 - 演示路径：开发端对话开发 → G1 → G2 → 生成 → G3 review → 沙箱测试 → G4 报告确认 → 一键部署 → 运行端门户「我想看我的出差申请」→ `confirm_action` 审批。
 - 重置（清业务与开发链表、重建种子、重新登记已部署示例）：
 
