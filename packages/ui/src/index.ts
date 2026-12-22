@@ -66,6 +66,28 @@ export {
   AlertDialogAction, AlertDialogCancel,
 } from './components/ui/alert-dialog';
 
+export { useIsMobile } from './components/ui/use-mobile';
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from './components/ui/tooltip';
+export { Collapsible, CollapsibleTrigger, CollapsibleContent } from './components/ui/collapsible';
+export {
+  Sheet, SheetPortal, SheetOverlay, SheetTrigger, SheetClose, SheetContent,
+  SheetHeader, SheetFooter, SheetTitle, SheetDescription,
+} from './components/ui/sheet';
+export {
+  Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbPage,
+  BreadcrumbSeparator, BreadcrumbEllipsis,
+} from './components/ui/breadcrumb';
+export {
+  SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, SidebarFooter,
+  SidebarContent, SidebarGroup, SidebarGroupLabel, SidebarGroupAction, SidebarGroupContent,
+  SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarMenuAction, SidebarMenuBadge,
+  SidebarMenuSkeleton, SidebarMenuSub, SidebarMenuSubItem, SidebarMenuSubButton,
+  SidebarSeparator, SidebarInput, useSidebar,
+  SIDEBAR_COOKIE_NAME, SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_WIDTH, SIDEBAR_WIDTH_MOBILE,
+  SIDEBAR_WIDTH_ICON, SIDEBAR_KEYBOARD_SHORTCUT,
+} from './components/ui/sidebar';
+export type { SidebarMenuButtonProps } from './components/ui/sidebar';
+
 export {
   PageRenderer,
   render,
