@@ -8,6 +8,15 @@ import {
   CardHeader,
   CardTitle,
   hasDevPermission,
+  Input,
+  Label,
+  Textarea,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogFooter,
+  DialogTitle,
+  DialogDescription,
 } from '@xingyu/ui';
 import type {
   ConfirmExecuteRequest,
@@ -182,10 +191,10 @@ export function PortalHome() {
       <form onSubmit={submit} className="space-y-2" role="search">
         <div className="flex items-center gap-2 rounded-md border border-input bg-card px-3 py-2 focus-within:ring-2 focus-within:ring-ring">
           <span aria-hidden="true">⌕</span>
-          <input
+          <Input
             ref={inputRef}
             aria-label="描述你想做的事"
-            className="w-full bg-transparent text-sm outline-none"
+            className="w-full border-0 bg-transparent shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
             placeholder="说出你想做的事，例如：我想看我的出差申请 / 通过一下这张出差申请"
             value={query}
             maxLength={500}
@@ -355,13 +364,7 @@ function ConfirmDialog({
     onCancel();
   }
 
-  React.useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') cancel();
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  // Esc/遮罩关闭由 Radix Dialog 的 onOpenChange 统一处理（见下）。
 
   async function execute() {
     if (expired) {
@@ -401,43 +404,41 @@ function ConfirmDialog({
   const seconds = String(remaining % 60).padStart(2, '0');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="confirm-dialog-title"
-        className="w-full max-w-md space-y-4 rounded-lg border bg-card p-6 shadow-lg"
-      >
-        <h2 id="confirm-dialog-title" className="text-base font-semibold">确认执行</h2>
+    <Dialog open onOpenChange={(open) => { if (!open && !submitting) cancel(); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>确认执行</DialogTitle>
+          <DialogDescription>
+            {confirmation.capabilityName ?? confirmation.capabilityKey}
+          </DialogDescription>
+        </DialogHeader>
         <div className="space-y-1 text-sm">
-          <p className="font-medium">{confirmation.capabilityName ?? confirmation.capabilityKey}</p>
           <p className="text-muted-foreground">参数摘要</p>
-          <p>{confirmation.summary ?? JSON.stringify(confirmation.params ?? {}, null, 2)}</p>
+          <p className="whitespace-pre-wrap">{confirmation.summary ?? JSON.stringify(confirmation.params ?? {}, null, 2)}</p>
         </div>
-        <label className="block space-y-1 text-sm">
+        <Label className="block space-y-1 text-sm">
           <span>
             审批意见{confirmation.commentRequired ? ' *' : '（可选）'}
           </span>
-          <textarea
-            className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          <Textarea
             maxLength={500}
             placeholder={confirmation.commentRequired ? '请填写驳回意见，最多 500 字' : '可选，最多 500 字'}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
           />
-        </label>
+        </Label>
         <p className="text-xs text-muted-foreground" aria-live="polite" aria-atomic="true">
           确认单 5 分钟内有效（剩余 {minutes}:{seconds}）
         </p>
         {expired && <Alert tone="danger" title="确认已过期，请重新发起" />}
         {error && <div role="alert" aria-live="assertive"><Alert tone="danger">{error}</Alert></div>}
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button variant="outline" onClick={cancel} disabled={submitting}>取消</Button>
           <Button onClick={() => void execute()} disabled={submitting || expired}>
             {submitting ? '执行中…' : '确认执行'}
           </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,5 +1,10 @@
 import * as React from 'react';
 import { Alert, Badge, Button, Card, Skeleton, Table } from './components';
+import { Input } from './components/ui/input';
+import { Textarea } from './components/ui/textarea';
+import { Checkbox } from './components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/ui/select';
+import { Dialog, DialogContentInline, DialogHeader, DialogTitle } from './components/ui/dialog';
 import { cn } from './cn';
 
 /**
@@ -578,8 +583,7 @@ function renderFields(
   );
 }
 
-const INPUT_CLASS =
-  'w-full rounded-md border border-input bg-background px-3 py-2 text-sm read-only:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const INPUT_CLASS = 'read-only:bg-muted/40';
 
 function FieldControl({
   id,
@@ -600,12 +604,12 @@ function FieldControl({
 }) {
   switch (type) {
     case 'text':
-      return <textarea id={id} className={cn(INPUT_CLASS, 'min-h-20')} value={String(value)} readOnly={readOnly} placeholder={placeholder} />;
+      return <Textarea id={id} className={cn('min-h-20', INPUT_CLASS)} value={String(value)} readOnly={readOnly} placeholder={placeholder} />;
     case 'date':
-      return <input id={id} type="date" className={INPUT_CLASS} value={formatDate(value)} readOnly={readOnly} required={required} />;
+      return <Input id={id} type="date" className={INPUT_CLASS} value={formatDate(value)} readOnly={readOnly} required={required} />;
     case 'datetime':
       return (
-        <input
+        <Input
           id={id}
           type="datetime-local"
           className={INPUT_CLASS}
@@ -617,7 +621,7 @@ function FieldControl({
     case 'money':
     case 'integer':
       return (
-        <input
+        <Input
           id={id}
           type="number"
           className={INPUT_CLASS}
@@ -628,26 +632,28 @@ function FieldControl({
         />
       );
     case 'boolean':
-      return <input id={id} type="checkbox" checked={Boolean(value)} readOnly={readOnly} aria-readonly={readOnly || undefined} />;
+      return <Checkbox id={id} checked={Boolean(value)} disabled={readOnly} aria-readonly={readOnly || undefined} />;
     case 'enum': {
       const current = String(value);
+      const options = def?.options ?? [];
+      const all = options.some((o) => o.value === current) ? options : [{ value: current }, ...options];
       return (
-        <select id={id} className={INPUT_CLASS} value={current} aria-readonly={readOnly || undefined} onChange={() => undefined}>
-          {!def?.options?.some((o) => o.value === current) && <option value={current}>{current}</option>}
-          {def?.options?.map((o) => (
-            <option key={o.value} value={o.value}>{o.label ?? o.value}</option>
-          ))}
-        </select>
+        <Select value={current} disabled={readOnly} onValueChange={() => undefined}>
+          <SelectTrigger id={id} aria-readonly={readOnly || undefined}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {all.map((o) => <SelectItem key={o.value} value={o.value}>{o.label ?? o.value}</SelectItem>)}
+          </SelectContent>
+        </Select>
       );
     }
     case 'userRef':
     case 'departmentRef':
-      return <input id={id} type="text" className={INPUT_CLASS} value={valueText(value)} readOnly={readOnly} placeholder={placeholder} required={required} />;
+      return <Input id={id} type="text" className={INPUT_CLASS} value={valueText(value)} readOnly={readOnly} placeholder={placeholder} required={required} />;
     case 'fileRef':
-      return <input id={id} type="text" className={INPUT_CLASS} value={formatFile(value)} readOnly={readOnly} placeholder={placeholder} />;
+      return <Input id={id} type="text" className={INPUT_CLASS} value={formatFile(value)} readOnly={readOnly} placeholder={placeholder} />;
     default:
       return (
-        <input
+        <Input
           id={id}
           type="text"
           className={INPUT_CLASS}
@@ -920,12 +926,13 @@ export function render(page: WireframePage, ctx: RenderContext, spec?: ActionSpe
   const dialog = ctx.openDialog ? findActionDialog(ctx.dialogs, ctx.openDialog) : undefined;
   if (!dialog) return renderPageCard(page, ctx, spec);
   return (
-    <>
+    <Dialog open onOpenChange={(open) => { if (!open) ctx.onCloseDialog?.(); }}>
       {renderPageCard(page, ctx, spec)}
-      <div role="dialog" aria-modal="true" aria-label={dialog.title} className="mt-4">
+      <DialogContentInline aria-label={dialog.title} className="gap-4">
+        <DialogHeader><DialogTitle>{dialog.title}</DialogTitle></DialogHeader>
         {renderPageCard(dialog, ctx, spec)}
-      </div>
-    </>
+      </DialogContentInline>
+    </Dialog>
   );
 }
 

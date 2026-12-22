@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Alert, Button, Card } from '@xingyu/ui';
+import { Alert, Button, Card, Input, Label } from '@xingyu/ui';
 import { resolveLanding } from '@xingyu/ui';
 import type { LoginRequest, MeResponse } from '@xingyu/api-types';
 import { apiFetch, ApiError } from '../api/client';
@@ -79,22 +79,20 @@ export function LoginPage() {
         {unavailable && <Alert tone="warning" title={SERVICE_UNAVAILABLE} />}
         {error && <Alert tone="danger">{error}</Alert>}
         <form onSubmit={submit} className="space-y-4">
-          <label className="block space-y-1 text-sm">
+          <Label className="block space-y-1 text-sm">
             <span>账号</span>
-            <input
-              className="w-full rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Input
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
             />
-          </label>
-          <label className="block space-y-1 text-sm">
+          </Label>
+          <Label className="block space-y-1 text-sm">
             <span>密码</span>
             <span className="flex items-center gap-2">
-              <input
+              <Input
                 type={showPassword ? 'text' : 'password'}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -110,7 +108,7 @@ export function LoginPage() {
                 {showPassword ? '隐藏' : '显示'}
               </Button>
             </span>
-          </label>
+          </Label>
           <Button type="submit" className="w-full" disabled={submitting}>
             {submitting ? '登录中…' : '登录'}
           </Button>

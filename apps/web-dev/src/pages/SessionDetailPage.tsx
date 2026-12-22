@@ -1,6 +1,10 @@
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
-import { Alert, Badge, Button, Card, Skeleton, cn } from '@xingyu/ui';
+import {
+  Alert, Badge, Button, Card, Skeleton, cn, Textarea,
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+} from '@xingyu/ui';
 import type {
   DevSessionDetail, DevSessionMessage, MessagesSendResult, ModuleSpecVersionDto, Page,
 } from '@xingyu/api-types';
@@ -141,6 +145,7 @@ export function SessionDetailPage() {
   const [specSaving, setSpecSaving] = React.useState(false);
   const [specErrors, setSpecErrors] = React.useState<string[]>([]);
   const [confirming, setConfirming] = React.useState(false);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
   // 同一轮确认失败重试复用同一 key（服务端同 key 重放原响应，不同 body 409）。
   const [confirmKey, setConfirmKey] = React.useState<string | null>(null);
@@ -282,6 +287,7 @@ export function SessionDetailPage() {
   async function confirmSpecDraft() {
     if (confirming || !id || hasMissingItems || !spec) return;
     setConfirming(true);
+    setConfirmOpen(false);
     setActionError(null);
     // 新确认轮次生成新 key；失败重试复用同一 key（同 key 重放原响应）。
     const key = confirmKey ?? (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -356,18 +362,15 @@ export function SessionDetailPage() {
           );
           return (
             <React.Fragment key={stage.gate}>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 disabled={!clickable}
                 aria-current={current ? 'step' : undefined}
                 title={done ? '查看历史版本（只读）' : current ? '当前阶段' : '未开始'}
                 onClick={clickable ? () => setActiveStage(i) : undefined}
-                className={cn(
-                  'flex items-center gap-2 rounded-sm px-1 py-1 text-left',
-                  clickable && 'cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  !clickable && 'cursor-default',
-                )}
-              >{label}</button>
+                className={cn('flex items-center gap-2 px-1 py-1 text-left', !clickable && 'cursor-default')}
+              >{label}</Button>
               {i < STAGES.length - 1 && (
                 <span aria-hidden="true" className={cn('mx-2 h-px w-6 shrink-0', i < currentStage ? 'bg-primary' : 'bg-border')} />
               )}
@@ -395,8 +398,8 @@ export function SessionDetailPage() {
         {sendError && <Alert tone="danger">{sendError}</Alert>}
         {isDraft && !usingMock ? (
           <div className="space-y-2">
-            <textarea
-              className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Textarea
+              className="min-h-20"
               placeholder="描述你要开发的应用…（Enter 发送，Shift+Enter 换行）"
               value={input}
               maxLength={4000}
@@ -428,8 +431,8 @@ export function SessionDetailPage() {
           </p>
         ) : specEditing ? (
           <div className="space-y-2">
-            <textarea
-              className="min-h-32 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+            <Textarea
+              className="min-h-32 font-mono text-xs"
               value={specDraft}
               onChange={(e) => setSpecDraft(e.target.value)}
               aria-label="规约草稿内容"
@@ -457,7 +460,7 @@ export function SessionDetailPage() {
             )}
             <div className="flex flex-wrap gap-2">
               {canEditSpec && <Button size="sm" variant="outline" onClick={() => { setSpecDraft(JSON.stringify(spec.content, null, 2)); setSpecErrors([]); setSpecEditing(true); }}>编辑草稿</Button>}
-              {canConfirmSpec && <Button size="sm" onClick={() => void confirmSpecDraft()} disabled={confirming || hasMissingItems} title={hasMissingItems ? '请先补全缺失项' : undefined}>{confirming ? '确认中…' : 'G1 确认规约'}</Button>}
+              {canConfirmSpec && <Button size="sm" onClick={() => setConfirmOpen(true)} disabled={confirming || hasMissingItems} title={hasMissingItems ? '请先补全缺失项' : undefined}>{confirming ? '确认中…' : 'G1 确认规约'}</Button>}
               {spec.status === 'confirmed' && <Badge tone="success">规约已确认并冻结，下一步：生成技术方案</Badge>}
             </div>
           </div>
@@ -478,6 +481,21 @@ export function SessionDetailPage() {
           当前允许动作：{session.allowedActions.length ? session.allowedActions.join('、') : '无'}
         </div>
       </Card>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认规约（G1）</AlertDialogTitle>
+            <AlertDialogDescription>
+              确认后规约将冻结（版本 v{spec?.version}），后续修改需走正式退回流程。是否继续？
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void confirmSpecDraft()} disabled={confirming}>{confirming ? '确认中…' : '确认规约'}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
