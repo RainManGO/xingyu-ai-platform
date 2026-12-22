@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Alert, Button, Card, CardContent, CardHeader, CardTitle, NoAccess, Table, type TableColumn } from '@xingyu/ui';
+import { Alert, Button, Card, CardContent, CardHeader, CardTitle, NoAccess, Table, Input, type TableColumn } from '@xingyu/ui';
 import type {
   AdminApplication, AdminAuditEvent, AdminCapability, AdminDeployment, AdminPermission, AdminRole,
   AdminTodo, AdminUser, DevSession, DeploymentLogs, FileObject, Page,
@@ -90,9 +90,9 @@ function ReadOnlyTableCard<T extends object>({
     <Card>
       <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
-        <input
+        <Input
           aria-label={`${title}筛选`}
-          className="w-full max-w-xs rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="max-w-xs"
           placeholder={filterPlaceholder}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}

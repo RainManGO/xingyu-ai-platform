@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, NoAccess, Table } from '@xingyu/ui';
+import {
+  Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, NoAccess, Table,
+  Input, Label, Checkbox, AlertDialog, AlertDialogContent, AlertDialogHeader,
+  AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+} from '@xingyu/ui';
 import type { ModelConfig, ModelConfigInput, ModelConfigTestResult, Page } from '@xingyu/api-types';
 import { apiFetch, ApiError, ERROR_MESSAGES } from '../api/client';
 import { useAuth } from '../auth';
@@ -56,6 +60,7 @@ export function ModelConfigsPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [cursor, setCursor] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<ModelConfig | 'new' | null>(null);
+  const [deleting, setDeleting] = React.useState<ModelConfig | null>(null);
 
   const load = React.useCallback(async (nextCursor?: string) => {
     const qs = nextCursor ? `?cursor=${encodeURIComponent(nextCursor)}` : '';
@@ -89,13 +94,13 @@ export function ModelConfigsPage() {
     }
   }
 
-  async function remove(cfg: ModelConfig) {
-    const extra = cfg.isDefault ? '删除后租户无默认模型，将回落环境配置或降级。' : '';
-    if (!window.confirm(`确认删除模型配置「${cfg.name}」？此操作不可撤销。${extra}`)) return;
+  async function remove() {
+    if (!deleting) return;
     setError(null);
     try {
       // DELETE → 200 { ok: true }；不解析 body，成功即刷新。
-      await apiFetch(ENDPOINTS.modelConfig(cfg.id), { method: 'DELETE' });
+      await apiFetch(ENDPOINTS.modelConfig(deleting.id), { method: 'DELETE' });
+      setDeleting(null);
       refresh();
     } catch (err: unknown) {
       setError(err instanceof ApiError ? (ERROR_MESSAGES[err.code] ?? err.message) : '删除失败');
@@ -152,7 +157,7 @@ export function ModelConfigsPage() {
                   <Button variant="outline" size="sm" onClick={() => void patch(row, { enabled: !row.enabled })}>{row.enabled ? '停用' : '启用'}</Button>
                   <Button variant="outline" size="sm" onClick={() => void patch(row, { isDefault: false })}>取消默认</Button>
                   <TestConnectionButton cfg={row} onError={setError} />
-                  <Button variant="danger" size="sm" onClick={() => void remove(row)}>删除</Button>
+                  <Button variant="destructive" size="sm" onClick={() => setDeleting(row)}>删除</Button>
                 </span>
               ) },
             ]}
@@ -163,6 +168,21 @@ export function ModelConfigsPage() {
           {cursor && !loading && <Button variant="outline" size="sm" onClick={() => void loadMore()}>加载更多</Button>}
         </CardContent>
       </Card>
+
+      <AlertDialog open={!!deleting} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除模型配置「{deleting?.name}」</AlertDialogTitle>
+            <AlertDialogDescription>
+              此操作不可撤销。{deleting?.isDefault ? '删除后租户无默认模型，将回落环境配置或降级。' : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => void remove()}>确认删除</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {editing && (
         <ConfigForm
@@ -263,25 +283,25 @@ function ConfigForm({ editing, onClose, onSaved }: {
       <CardHeader><CardTitle>{isNew ? '新增模型配置' : `编辑：${editing.name}`}</CardTitle></CardHeader>
       <CardContent>
         <form onSubmit={(e) => void submit(e)} className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm"><span>名称 *</span>
-            <input className="w-full rounded-md border border-input bg-background px-3 py-2" value={input.name} onChange={(e) => set('name', e.target.value)} required />
-          </label>
-          <label className="space-y-1 text-sm"><span>模型标识 *</span>
-            <input className="w-full rounded-md border border-input bg-background px-3 py-2" value={input.model} onChange={(e) => set('model', e.target.value)} required />
-          </label>
-          <label className="space-y-1 text-sm sm:col-span-2"><span>Base URL *</span>
-            <input className="w-full rounded-md border border-input bg-background px-3 py-2" value={input.baseUrl} onChange={(e) => set('baseUrl', e.target.value)} placeholder="https://api.example.com/v1" required />
-          </label>
-          <label className="space-y-1 text-sm sm:col-span-2">
+          <Label className="space-y-1 text-sm"><span>名称 *</span>
+            <Input value={input.name} onChange={(e) => set('name', e.target.value)} required />
+          </Label>
+          <Label className="space-y-1 text-sm"><span>模型标识 *</span>
+            <Input value={input.model} onChange={(e) => set('model', e.target.value)} required />
+          </Label>
+          <Label className="space-y-1 text-sm sm:col-span-2"><span>Base URL *</span>
+            <Input value={input.baseUrl} onChange={(e) => set('baseUrl', e.target.value)} placeholder="https://api.example.com/v1" required />
+          </Label>
+          <Label className="space-y-1 text-sm sm:col-span-2">
             <span>API Key {isNew ? '（可选，留空 = 无鉴权内网端点）' : '（留空 = 不修改）'}</span>
-            <input type="password" autoComplete="off" className="w-full rounded-md border border-input bg-background px-3 py-2" value={input.apiKey ?? ''} onChange={(e) => set('apiKey', e.target.value)} />
-          </label>
-          <label className="space-y-1 text-sm"><span>超时（ms，1000–60000）</span>
-            <input type="number" min={1000} max={60000} className="w-full rounded-md border border-input bg-background px-3 py-2" value={input.timeoutMs ?? ''} onChange={(e) => set('timeoutMs', e.target.value === '' ? undefined : Number(e.target.value))} />
-          </label>
+            <Input type="password" autoComplete="off" value={input.apiKey ?? ''} onChange={(e) => set('apiKey', e.target.value)} />
+          </Label>
+          <Label className="space-y-1 text-sm"><span>超时（ms，1000–60000）</span>
+            <Input type="number" min={1000} max={60000} value={input.timeoutMs ?? ''} onChange={(e) => set('timeoutMs', e.target.value === '' ? undefined : Number(e.target.value))} />
+          </Label>
           <div className="flex items-end gap-4 text-sm">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={!!input.enabled} onChange={(e) => set('enabled', e.target.checked)} />启用（停用后不参与模型解析）</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={!!input.isDefault} onChange={(e) => set('isDefault', e.target.checked)} />设为默认</label>
+            <Label className="flex items-center gap-2"><Checkbox checked={!!input.enabled} onCheckedChange={(v) => set('enabled', v === true)} />启用（停用后不参与模型解析）</Label>
+            <Label className="flex items-center gap-2"><Checkbox checked={!!input.isDefault} onCheckedChange={(v) => set('isDefault', v === true)} />设为默认</Label>
           </div>
           {formError && <div className="sm:col-span-2"><Alert tone="danger">{formError}</Alert></div>}
           <div className="flex gap-2 sm:col-span-2">

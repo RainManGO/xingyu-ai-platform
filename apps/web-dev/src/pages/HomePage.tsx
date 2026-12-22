@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState } from '@xingyu/ui';
+import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Label } from '@xingyu/ui';
 import type { DevSession, DevSessionCreateRequest, Page } from '@xingyu/api-types';
 import { apiFetch, ApiError } from '../api/client';
 import { useAuth } from '../auth';
@@ -59,16 +59,15 @@ export function HomePage() {
       {showTitle && canCreate && (
         <Card>
           <CardContent className="flex flex-wrap items-end gap-2 pt-4">
-            <label className="flex-1 space-y-1 text-sm"><span>会话标题（可选）</span>
-              <input
-                className="w-full rounded-md border border-input bg-background px-3 py-2"
+            <Label className="flex-1 space-y-1 text-sm"><span>会话标题（可选）</span>
+              <Input
                 value={title}
                 maxLength={200}
                 placeholder="留空则创建「新会话」"
                 onChange={(e) => setTitle(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') void create(); }}
               />
-            </label>
+            </Label>
             <Button onClick={() => void create()} disabled={creating}>{creating ? '创建中…' : '创建并进入'}</Button>
             <Button variant="outline" onClick={() => setShowTitle(false)}>取消</Button>
           </CardContent>
