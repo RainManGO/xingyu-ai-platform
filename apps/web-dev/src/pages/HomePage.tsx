@@ -1,11 +1,46 @@
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Label } from '@xingyu/ui';
+import {
+  Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle,
+  EmptyState, Input, Label, Skeleton,
+} from '@xingyu/ui';
 import type { DevSession, DevSessionCreateRequest, Page } from '@xingyu/api-types';
 import { apiFetch, ApiError } from '../api/client';
 import { useAuth } from '../auth';
 import { ENDPOINTS } from './endpoints';
-import { PagePlaceholder } from './Placeholder';
+
+const QUICK_LINKS = [
+  { to: '/apps', title: '应用管理', description: '查看已发布应用与部署记录。' },
+  { to: '/settings', title: '模型配置', description: '维护租户级模型与连接配置。' },
+  { to: '/admin/audit', title: '审计', description: '查看平台审计事件（只读）。' },
+];
+
+function HomeSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true">
+      <div className="grid gap-4 md:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <Card key={i}>
+            <CardHeader className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-4 w-1/3" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      <Card>
+        <CardHeader><Skeleton className="h-5 w-32" /></CardHeader>
+        <CardContent><Skeleton className="h-48 w-full" /></CardContent>
+      </Card>
+    </div>
+  );
+}
 
 /** 工作台首页：真实会话列表（GET /dev/sessions）+ 新建会话（POST /dev/sessions，需 dev.request.create）。 */
 export function HomePage() {
@@ -46,7 +81,7 @@ export function HomePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">工作台</h1>
           <p className="mt-1 text-sm text-muted-foreground">AI 开发会话、方案线框预览、代码审查与部署。</p>
@@ -58,7 +93,8 @@ export function HomePage() {
 
       {showTitle && canCreate && (
         <Card>
-          <CardContent className="flex flex-wrap items-end gap-2 pt-4">
+          <CardHeader><CardTitle className="text-base">新建会话</CardTitle></CardHeader>
+          <CardContent className="flex flex-wrap items-end gap-2 pt-0">
             <Label className="flex-1 space-y-1 text-sm"><span>会话标题（可选）</span>
               <Input
                 value={title}
@@ -76,38 +112,70 @@ export function HomePage() {
 
       {error && <Alert tone="danger" title={error}>请稍后重试。</Alert>}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle>最近会话</CardTitle></CardHeader>
-          <CardContent>
-            {loading ? (
-              <p className="text-sm text-muted-foreground" aria-busy="true">加载中…</p>
-            ) : sessions.length === 0 ? (
+      {loading ? (
+        <HomeSkeleton />
+      ) : (
+        <>
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold">最近会话</h2>
+            {sessions.length === 0 ? (
               <EmptyState title="暂无开发会话" description="从需求描述开始一个新的 AI 开发会话。" />
             ) : (
-              <ul className="space-y-2 text-sm">
+              <div className="grid gap-4 md:grid-cols-3">
                 {sessions.slice(0, 10).map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-2 rounded-md border p-2">
-                    <Link className="rounded text-primary underline-offset-4 hover:underline" to={`/sessions/${s.id}`}>
-                      {s.title ?? '未命名会话'}
-                    </Link>
-                    <span className="flex items-center gap-2">
-                      <Badge tone="info">{s.state}</Badge>
-                      <span className="text-xs text-muted-foreground">{new Date(s.updatedAt).toLocaleString()}</span>
-                    </span>
-                  </li>
+                  <Card key={s.id} className="flex flex-col">
+                    <CardHeader className="space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <CardTitle className="text-base leading-snug">
+                          <Link
+                            to={`/sessions/${s.id}`}
+                            className="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {s.title ?? '未命名会话'}
+                          </Link>
+                        </CardTitle>
+                        <Badge tone="info">{s.state}</Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="flex flex-1 flex-col justify-between gap-4 text-sm">
+                      <p className="text-xs text-muted-foreground">更新于 {new Date(s.updatedAt).toLocaleString()}</p>
+                      <Link
+                        to={`/sessions/${s.id}`}
+                        className="rounded text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        进入会话 →
+                      </Link>
+                    </CardContent>
+                  </Card>
                 ))}
-              </ul>
+              </div>
             )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>快捷入口</CardTitle></CardHeader>
-          <CardContent>
-            <PagePlaceholder title="规约 / 方案 / 线框" description="会话详情采用单页分阶段展示当前产物与可执行动作。" />
-          </CardContent>
-        </Card>
-      </div>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold">快捷入口</h2>
+            <div className="grid gap-4 md:grid-cols-3">
+              {QUICK_LINKS.map((item) => (
+                <Card key={item.to}>
+                  <CardHeader className="space-y-1">
+                    <CardTitle className="text-base">
+                      <Link
+                        to={item.to}
+                        className="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {item.title}
+                      </Link>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground">{item.description}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }
