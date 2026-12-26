@@ -3,7 +3,7 @@ import * as React from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ModelConfig } from '@xingyu/api-types';
+import type { ModelConfig, ModelConfigInput } from '@xingyu/api-types';
 import { ModelConfigsPage, displayKey, formErrorOf, normalizeBaseUrl, validateInput } from './ModelConfigsPage';
 import { ApiError, apiFetch } from '../api/client';
 
@@ -176,3 +176,220 @@ describe('删除确认弹窗关闭后焦点归还触发的行删除按钮', () =
     expect(document.activeElement).toBe(deleteBtn);
   });
 });
+
+
+function setInputValue(input: HTMLInputElement, value: string): void {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  act(() => {
+    setter?.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+function findButton(text: string): HTMLButtonElement | undefined {
+  return Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
+}
+
+function mockModelApi(initial: ModelConfig[] = []) {
+  let items = [...initial];
+  vi.mocked(apiFetch).mockImplementation((async (url: string, init?: RequestInit) => {
+    if (url === '/api/v1/admin/model-configs') {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as ModelConfigInput;
+        items = [{ ...base, id: 'new', name: body.name, baseUrl: body.baseUrl, model: body.model }, ...items];
+        return {};
+      }
+      return { items, nextCursor: null };
+    }
+    return {};
+  }) as unknown as typeof apiFetch);
+}
+
+async function renderModelPage(initial: ModelConfig[] = []): Promise<void> {
+  mockModelApi(initial);
+  mount(React.createElement(ModelConfigsPage));
+  await flush();
+  await flush();
+}
+
+async function openAddDialog(): Promise<HTMLButtonElement> {
+  await renderModelPage();
+  const add = findButton('添加模型');
+  expect(add).toBeTruthy();
+  click(add as HTMLButtonElement);
+  await flush();
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  return add as HTMLButtonElement;
+}
+
+async function openEditDialog(): Promise<HTMLButtonElement> {
+  await renderModelPage([base]);
+  const edit = findButton('编辑');
+  expect(edit).toBeTruthy();
+  click(edit as HTMLButtonElement);
+  await flush();
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('编辑模型：x');
+  return edit as HTMLButtonElement;
+}
+
+describe('新增/编辑模型弹窗（Dialog）', () => {
+  it('点击「添加模型」以 Dialog 展示表单；编辑复用同一 Dialog 并回填', async () => {
+    await openAddDialog();
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('添加模型');
+    expect(dialog?.querySelector('form')).not.toBeNull();
+    click(findButton('取消') as HTMLButtonElement);
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    unmountAllForTest();
+    const edit = await openEditDialog();
+    const editDialog = document.querySelector('[role="dialog"]');
+    expect(editDialog?.textContent).toContain('编辑模型：x');
+    expect((editDialog?.querySelector('#model-config-name') as HTMLInputElement).value).toBe('x');
+    click(findButton('取消') as HTMLButtonElement);
+    await flush();
+    await flush();
+    expect(document.activeElement).toBe(edit);
+  });
+
+  it('取消 / Esc / 关闭按钮关闭后焦点归还「添加模型」触发按钮', async () => {
+    const add = await openAddDialog();
+    click(findButton('取消') as HTMLButtonElement);
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(add);
+
+    click(add);
+    await flush();
+    keyDown(document.activeElement ?? document.body, 'Escape');
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(add);
+
+    click(add);
+    await flush();
+    const closeBtn = Array.from(document.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent?.trim() === '关闭') as HTMLButtonElement | undefined;
+    expect(closeBtn).toBeTruthy();
+    click(closeBtn as HTMLButtonElement);
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(add);
+  });
+
+  it('必填项红色星号 + aria-required；校验失败显示 aria-invalid、红色边框与红色错误文案', async () => {
+    await openAddDialog();
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    for (const id of ['model-config-name', 'model-config-model', 'model-config-base-url']) {
+      expect((dialog.querySelector(`#${id}`) as HTMLInputElement).getAttribute('aria-required'), id).toBe('true');
+    }
+    const nameLabel = Array.from(dialog.querySelectorAll('label')).find((l) => l.textContent?.includes('名称'));
+    const star = nameLabel?.querySelector('span[aria-hidden="true"]');
+    expect(star?.textContent).toBe('*');
+    expect(star?.className).toContain('text-destructive');
+
+    click(findButton('保存') as HTMLButtonElement);
+    await flush();
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    for (const [id, message] of [
+      ['model-config-name', '名称须为 1–100 个字符'],
+      ['model-config-model', '模型标识须为 1–200 个字符'],
+      ['model-config-base-url', 'Base URL 须以 http:// 或 https:// 开头且不超过 500 字符'],
+    ] as const) {
+      const input = dialog.querySelector(`#${id}`) as HTMLInputElement;
+      expect(input.getAttribute('aria-invalid'), id).toBe('true');
+      expect(input.className, id).toContain('border-destructive');
+      const error = dialog.querySelector(`#${id}-error`);
+      expect(error?.textContent, id).toContain(message);
+      expect(error?.className, id).toContain('text-destructive');
+    }
+  });
+
+  it('服务端 422 errors[] 映射到对应字段并显示红色错误', async () => {
+    await openAddDialog();
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    setInputValue(dialog.querySelector('#model-config-name') as HTMLInputElement, '有效名称');
+    setInputValue(dialog.querySelector('#model-config-model') as HTMLInputElement, 'gpt-4');
+    setInputValue(dialog.querySelector('#model-config-base-url') as HTMLInputElement, 'https://api.example.com/v1');
+    vi.mocked(apiFetch).mockImplementation((async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/admin/model-configs' && init?.method === 'POST') {
+        throw new ApiError('validation_failed', 'raw', undefined, [
+          { field: 'baseUrl', code: 'format', message: '服务端校验：格式错误' },
+        ], 422);
+      }
+      return { items: [], nextCursor: null };
+    }) as unknown as typeof apiFetch);
+
+    click(findButton('保存') as HTMLButtonElement);
+    await flush();
+    await flush();
+    const baseUrlInput = dialog.querySelector('#model-config-base-url') as HTMLInputElement;
+    expect(baseUrlInput.getAttribute('aria-invalid')).toBe('true');
+    expect(baseUrlInput.className).toContain('border-destructive');
+    expect(dialog.querySelector('#model-config-base-url-error')?.textContent).toContain('服务端校验：格式错误');
+    expect(dialog.querySelector('#model-config-name')?.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('保存成功关闭弹窗并刷新列表；提交中禁用防重复', async () => {
+    let resolvePost!: () => void;
+    const postPromise = new Promise<void>((resolve) => { resolvePost = resolve; });
+    let items: ModelConfig[] = [];
+    let postCount = 0;
+    vi.mocked(apiFetch).mockImplementation((async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/admin/model-configs') {
+        if (init?.method === 'POST') {
+          postCount += 1;
+          await postPromise;
+          const body = JSON.parse(String(init.body)) as ModelConfigInput;
+          items = [{ ...base, id: 'new', name: body.name, baseUrl: body.baseUrl, model: body.model }, ...items];
+          return {};
+        }
+        return { items, nextCursor: null };
+      }
+      return {};
+    }) as unknown as typeof apiFetch);
+    mount(React.createElement(ModelConfigsPage));
+    await flush();
+    await flush();
+    click(findButton('添加模型') as HTMLButtonElement);
+    await flush();
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    setInputValue(dialog.querySelector('#model-config-name') as HTMLInputElement, 'DeepSeek');
+    setInputValue(dialog.querySelector('#model-config-model') as HTMLInputElement, 'deepseek-chat');
+    setInputValue(dialog.querySelector('#model-config-base-url') as HTMLInputElement, 'https://api.deepseek.com/v1/');
+
+    const saveBtn = findButton('保存') as HTMLButtonElement;
+    click(saveBtn);
+    await flush();
+    const savingBtn = findButton('保存中…') as HTMLButtonElement;
+    expect(savingBtn?.disabled).toBe(true);
+    click(savingBtn);
+    await flush();
+    expect(postCount).toBe(1);
+
+    resolvePost();
+    await flush();
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    const calls = vi.mocked(apiFetch).mock.calls;
+    const postCall = calls.find(([, init]) => init?.method === 'POST');
+    const body = JSON.parse(String(postCall?.[1]?.body)) as ModelConfigInput;
+    expect(body.name).toBe('DeepSeek');
+    expect(body.baseUrl).toBe('https://api.deepseek.com/v1');
+    expect(body).not.toHaveProperty('apiKey');
+    expect(document.body.textContent).toContain('DeepSeek');
+  });
+});
+
+function unmountAllForTest(): void {
+  for (const { root, container } of mounted.splice(0)) {
+    act(() => root.unmount());
+    container.remove();
+  }
+  document.body.innerHTML = '';
+}

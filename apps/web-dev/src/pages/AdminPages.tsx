@@ -7,7 +7,6 @@ import type {
 } from '@xingyu/api-types';
 import { apiFetch, ApiError } from '../api/client';
 import { useAuth } from '../auth';
-import { PagePlaceholder } from './Placeholder';
 
 /** 契约 §7.11 / 曹操 R-8 端点路径（单一来源，便于核对与测试）。 */
 export const ADMIN_ENDPOINTS = {
@@ -430,5 +429,3 @@ export function AdminFilesPage() {
     </div>
   );
 }
-
-export function SettingsPage() { return <PagePlaceholder title="设置" description="开发端设置占位。" />; }

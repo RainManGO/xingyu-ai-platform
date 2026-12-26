@@ -153,7 +153,7 @@ describe('HomePage', () => {
     const sessionLinks = Array.from(container.querySelectorAll('a[href="/sessions/s1"]'));
     expect(sessionLinks.length).toBeGreaterThanOrEqual(2);
     expect(container.querySelector('a[href="/apps"]')).not.toBeNull();
-    expect(container.querySelector('a[href="/settings"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/settings/models"]')).not.toBeNull();
     expect(container.querySelector('a[href="/admin/audit"]')).not.toBeNull();
   });
 
