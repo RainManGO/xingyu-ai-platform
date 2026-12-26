@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, protocol, session } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { configureDevBranding, configureUserData } from './branding.mjs'
 import { applySecurityBaseline, loadLocalPage, openExternal } from './security.js'
 import { getWindowBounds, saveWindowBounds } from './windows.js'
 import { DEFAULT_URL, LOCAL_ORIGIN, LOCAL_SCHEME, localPageHtml, localPageUrl } from './pages.mjs'
@@ -20,6 +21,9 @@ import {
 const iconPath = app.isPackaged
   ? join(process.resourcesPath, 'assets/brand/desktop-512.png')
   : fileURLToPath(new URL('../../../../assets/brand/desktop-512.png', import.meta.url))
+
+// Must run before app is ready so Chromium uses the legacy userData directory.
+configureUserData(app)
 
 let mainWindow: BrowserWindow | null = null
 
@@ -203,6 +207,8 @@ if (!shouldTakeSingleInstanceLock(app.requestSingleInstanceLock())) {
   })
 
   app.whenReady().then(() => {
+    configureDevBranding(app, iconPath)
+
     // Serve the shell-local pages over the privileged local scheme.
     protocol.handle(LOCAL_SCHEME, (request) => {
       const url = new URL(request.url)

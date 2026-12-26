@@ -1,5 +1,5 @@
 appId: com.xingyu.platform.desktop
-productName: xingyu-desktop
+productName: 星宇AI 开发平台
 asar: true
 artifactName: xingyu-desktop-${version}-${os}-${arch}.${ext}
 directories:
