@@ -1,6 +1,6 @@
 # @xingyu/desktop
 
-星宇 AI 开发平台的 Electron 桌面壳（P1 内部测试包）。
+星宇AI 开发平台的 Electron 桌面壳（P1 内部测试包）。
 
 ## 边界（重要）
 

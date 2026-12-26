@@ -82,3 +82,12 @@ test('localPageHtml: maps pathnames to pages and ignores value/failed on non-add
   assert.equal(localPageHtml('/certificate-error'), certificateErrorPage())
   assert.equal(localPageHtml('/unknown'), errorPage())
 })
+
+test('local pages: unified product name 星宇AI 开发平台', () => {
+  for (const html of [addressPage(), errorPage(), certificateErrorPage()]) {
+    assert.match(html, /<title>星宇AI 开发平台<\/title>/)
+    assert.ok(!html.includes('星宇 AI'))
+  }
+  assert.match(addressPage(), /请输入星宇AI 开发平台的地址/)
+  assert.match(errorPage(), /暂时无法连接到星宇AI 开发平台/)
+})

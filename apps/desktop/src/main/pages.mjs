@@ -22,7 +22,7 @@ const wrap = (body) => `<!doctype html>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${CSP}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>星宇 AI 开发平台</title>
+<title>星宇AI 开发平台</title>
 <style>
   :root { color-scheme: light; }
   body { margin: 0; height: 100vh; display: grid; place-items: center;
@@ -57,7 +57,7 @@ export function escapeAttr(value) {
 /** Address page: a JS-free native GET form submits platformUrl to a local route. */
 export const addressPage = (current, failed) =>
   wrap(`<h1>设置平台地址</h1>
-<p>请输入星宇 AI 开发平台的地址（仅支持 http / https），保存后会自动连接。</p>
+<p>请输入星宇AI 开发平台的地址（仅支持 http / https），保存后会自动连接。</p>
 ${failed ? '<p class="err">连接失败，请检查地址或网络后重试。</p>' : ''}
 <form method="get" action="${LOCAL_ORIGIN}/connect">
   <input id="platformUrl" name="platformUrl" type="url" value="${escapeAttr(current ?? DEFAULT_URL)}" placeholder="https://your-platform.example.com" required>
@@ -66,7 +66,7 @@ ${failed ? '<p class="err">连接失败，请检查地址或网络后重试。</
 
 export const errorPage = () =>
   wrap(`<h1>无法连接平台</h1>
-<p>暂时无法连接到星宇 AI 开发平台，请检查网络或平台地址后重试。</p>
+<p>暂时无法连接到星宇AI 开发平台，请检查网络或平台地址后重试。</p>
 ${retryForm}${changeAddressForm}`)
 
 export const certificateErrorPage = () =>
