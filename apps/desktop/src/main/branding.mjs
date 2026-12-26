@@ -16,6 +16,9 @@ export function configureUserData(app) {
 /** Dev-only Dock icon and About panel branding; packaged apps use bundle metadata. */
 export function configureDevBranding(app, iconPath) {
   if (app.isPackaged) return
+  // Must run before ready: Electron 31 builds the macOS default app menu at ready
+  // from app.name and does not rebuild it when setName is called later.
+  app.setName(PRODUCT_NAME)
   app.setAboutPanelOptions({ applicationName: PRODUCT_NAME })
   if (process.platform === 'darwin') app.dock.setIcon(iconPath)
 }
