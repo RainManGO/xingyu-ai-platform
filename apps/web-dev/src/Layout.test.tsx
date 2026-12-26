@@ -7,12 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MeResponse } from '@xingyu/api-types';
 import { AuthProvider } from './auth';
 import { Layout, deriveBreadcrumb } from './Layout';
-import { logout } from './api/client';
-
-vi.mock('./api/client', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./api/client')>();
-  return { ...actual, logout: vi.fn() };
-});
 
 const mounted: Array<{ root: Root; container: HTMLElement }> = [];
 
@@ -111,7 +105,6 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
   stubMatchMedia(false);
   document.cookie = 'sidebar_state=; max-age=0; path=/';
-  vi.mocked(logout).mockClear();
 });
 
 afterEach(() => {
@@ -133,8 +126,15 @@ describe('Layout 侧边栏', () => {
     const groupLabels = Array.from(document.querySelectorAll('[data-slot="sidebar-group-label"]')).map((el) => el.textContent);
     expect(groupLabels).toEqual(['平台', '管理']);
 
+    const platformGroup = document.querySelector('[data-slot="sidebar-group"]');
+    expect(platformGroup?.textContent).not.toContain('模型配置');
+
+    const footer = document.querySelector('[data-slot="sidebar-footer"]');
+    expect(footer?.querySelector('a[aria-label="设置"]')?.getAttribute('href')).toBe('/settings');
+    expect(footer?.querySelector('[data-slot="sidebar-menu-button"][href="/settings"]')).toBeNull();
+
     const expectedHrefs = [
-      '/', '/apps', '/settings',
+      '/', '/apps',
       '/admin/audit', '/admin/files', '/admin/todos', '/admin/sessions',
       '/admin/users', '/admin/roles', '/admin/capabilities',
     ];
@@ -147,7 +147,7 @@ describe('Layout 侧边栏', () => {
     expect(active?.getAttribute('data-active')).toBe('true');
   });
 
-  it('active 匹配：/ 精确、/apps 含子路由、/settings 与 /admin/* 对应项', async () => {
+  it('active 匹配：/ 精确、/apps 含子路由、/settings* 齿轮与 /admin/* 对应项', async () => {
     const cases: Array<[string, string]> = [
       ['/', '/'],
       ['/sessions/s1', '/'],
@@ -155,6 +155,8 @@ describe('Layout 侧边栏', () => {
       ['/apps', '/apps'],
       ['/apps/demo', '/apps'],
       ['/settings', '/settings'],
+      ['/settings/models', '/settings'],
+      ['/settings/system', '/settings'],
       ['/admin/users', '/admin/users'],
     ];
     for (const [path, expectedHref] of cases) {
@@ -165,9 +167,44 @@ describe('Layout 侧边栏', () => {
       document.body.innerHTML = '';
       renderLayout(path);
       await flush();
-      const active = document.querySelector('[data-slot="sidebar-menu-button"][aria-current="page"]');
+      const active = document.querySelector('a[aria-current="page"]');
       expect(active?.getAttribute('href'), `path ${path}`).toBe(expectedHref);
+      expect(active?.getAttribute('data-active'), `path ${path}`).toBe('true');
     }
+  });
+
+  it('底部为单行用户信息 + 右侧纯齿轮设置入口（无文字、aria-label/tooltip、active）', async () => {
+    renderLayout('/settings/models');
+    await flush();
+    const footer = document.querySelector('[data-slot="sidebar-footer"]');
+    expect(footer?.textContent).toContain('张三');
+    expect(footer?.textContent).not.toContain('设置');
+    const settingsLink = footer?.querySelector('a[aria-label="设置"]') as HTMLAnchorElement | null;
+    expect(settingsLink).not.toBeNull();
+    expect(settingsLink?.getAttribute('href')).toBe('/settings');
+    expect(settingsLink?.textContent?.trim()).toBe('');
+    expect(settingsLink?.getAttribute('aria-current')).toBe('page');
+    expect(settingsLink?.getAttribute('data-active')).toBe('true');
+    expect(footer?.querySelector('[data-slot="sidebar-menu-button"][href="/settings"]')).toBeNull();
+    expect(footer?.querySelectorAll('a').length).toBe(1);
+
+    if (settingsLink) act(() => settingsLink.focus());
+    await flush();
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('设置');
+  });
+
+  it('折叠为图标栏时齿轮仍可访问并显示 tooltip', async () => {
+    renderLayout('/settings/system');
+    await flush();
+    const trigger = document.querySelector('[data-slot="sidebar-trigger"]');
+    if (trigger) click(trigger);
+    expect(document.querySelector('[data-slot="sidebar"]')?.getAttribute('data-state')).toBe('collapsed');
+    const settingsLink = document.querySelector('[data-slot="sidebar-footer"] a[aria-label="设置"]') as HTMLAnchorElement | null;
+    expect(settingsLink).not.toBeNull();
+    expect(settingsLink?.getAttribute('aria-current')).toBe('page');
+    if (settingsLink) act(() => settingsLink.focus());
+    await flush();
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('设置');
   });
 
   it('面包屑按路由派生并渲染在顶栏', async () => {
@@ -193,7 +230,13 @@ describe('Layout 侧边栏', () => {
       { label: '开发工作台', href: '/' }, { label: '管理' }, { label: '开发会话' },
     ]);
     expect(deriveBreadcrumb('/settings')).toEqual([
-      { label: '开发工作台', href: '/' }, { label: '设置' },
+      { label: '开发工作台', href: '/' }, { label: '设置', href: '/settings' }, { label: '个人设置' },
+    ]);
+    expect(deriveBreadcrumb('/settings/models')).toEqual([
+      { label: '开发工作台', href: '/' }, { label: '设置', href: '/settings' }, { label: '模型设置' },
+    ]);
+    expect(deriveBreadcrumb('/settings/system')).toEqual([
+      { label: '开发工作台', href: '/' }, { label: '设置', href: '/settings' }, { label: '系统设置' },
     ]);
 
     renderLayout('/admin/audit');
@@ -248,16 +291,18 @@ describe('Layout 侧边栏', () => {
     expect(Array.from(document.querySelectorAll('button')).some((b) => b.textContent?.includes('进入门户'))).toBe(true);
   });
 
-  it('显示当前用户信息，点击退出登录调用 logout()', async () => {
+  it('显示当前用户信息与底部设置入口；侧栏不再提供退出登录', async () => {
     renderLayout('/');
     await flush();
     expect(document.body.textContent).toContain('张三');
     expect(document.body.textContent).toContain('zhangsan');
     expect(document.body.textContent).toContain('zhang@example.com');
-    const logoutButton = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.includes('退出登录'));
-    expect(logoutButton).toBeTruthy();
-    if (logoutButton) click(logoutButton);
-    expect(logout).toHaveBeenCalledTimes(1);
+    const footer = document.querySelector('[data-slot="sidebar-footer"]');
+    expect(footer?.querySelector('a[aria-label="设置"]')?.getAttribute('href')).toBe('/settings');
+    expect(footer?.querySelector('[data-slot="sidebar-menu-button"][href="/settings"]')).toBeNull();
+    expect(footer?.textContent).not.toContain('退出登录');
+    expect(document.body.textContent).not.toContain('退出登录');
+    expect(Array.from(document.querySelectorAll('button')).some((b) => b.textContent?.includes('退出登录'))).toBe(false);
   });
 
   it('移动端渲染 Sheet 抽屉并可关闭', async () => {
@@ -271,6 +316,7 @@ describe('Layout 侧边栏', () => {
     expect(dialog).not.toBeNull();
     expect(dialog?.textContent).toContain('导航菜单');
     expect(dialog?.textContent).toContain('工作台');
+    expect(dialog?.querySelector('a[aria-label="设置"]')?.getAttribute('href')).toBe('/settings');
 
     const close = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.includes('关闭'));
     if (close) click(close);

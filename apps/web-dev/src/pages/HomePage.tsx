@@ -11,7 +11,7 @@ import { ENDPOINTS } from './endpoints';
 
 const QUICK_LINKS = [
   { to: '/apps', title: '应用管理', description: '查看已发布应用与部署记录。' },
-  { to: '/settings', title: '模型配置', description: '维护租户级模型与连接配置。' },
+  { to: '/settings/models', title: '模型设置', description: '维护租户级模型与连接配置。' },
   { to: '/admin/audit', title: '审计', description: '查看平台审计事件（只读）。' },
 ];
 

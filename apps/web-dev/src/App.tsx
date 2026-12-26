@@ -6,6 +6,9 @@ import { HomePage } from './pages/HomePage';
 import { SessionDetailPage } from './pages/SessionDetailPage';
 import { ModelConfigsPage } from './pages/ModelConfigsPage';
 import {
+  SettingsPage, PersonalSettingsPage, SystemSettingsPage,
+} from './pages/SettingsPage';
+import {
   AppsPage, AppDetailPage, AdminUsersPage, AdminRolesPage, AdminCapabilitiesPage,
   AdminAuditPage, AdminSessionsPage, AdminTodosPage, AdminFilesPage,
 } from './pages/AdminPages';
@@ -28,7 +31,11 @@ export default function App() {
           <Route path="/admin/sessions" element={<AdminSessionsPage />} />
           <Route path="/admin/todos" element={<AdminTodosPage />} />
           <Route path="/admin/files" element={<AdminFilesPage />} />
-          <Route path="/settings" element={<ModelConfigsPage />} />
+          <Route path="/settings" element={<SettingsPage />}>
+            <Route index element={<PersonalSettingsPage />} />
+            <Route path="models" element={<ModelConfigsPage />} />
+            <Route path="system" element={<SystemSettingsPage />} />
+          </Route>
           <Route path="*" element={
             <NoAccess title="页面不存在" description="未匹配到开发工作台页面。" backHref="/dev/" backLabel="返回工作台" />
           } />

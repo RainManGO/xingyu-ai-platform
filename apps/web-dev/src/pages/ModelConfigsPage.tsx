@@ -3,6 +3,7 @@ import {
   Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, NoAccess, Table,
   Input, Label, Checkbox, AlertDialog, AlertDialogContent, AlertDialogHeader,
   AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@xingyu/ui';
 import type { ModelConfig, ModelConfigInput, ModelConfigTestResult, Page } from '@xingyu/api-types';
 import { apiFetch, ApiError, ERROR_MESSAGES } from '../api/client';
@@ -19,23 +20,48 @@ function normalizeBaseUrl(value: string): string {
   return value.trim().replace(/\/+$/, '');
 }
 
-/** 表单校验：与服务端 strict 边界一致（前端能拦的先拦），apiKey 省略=无鉴权/不变。 */
-function validateInput(input: ModelConfigInput, editing: boolean): string | null {
+type FormField = 'name' | 'baseUrl' | 'model' | 'apiKey' | 'timeoutMs';
+type FieldErrors = Partial<Record<FormField, string>>;
+
+const FIELD_ORDER: FormField[] = ['name', 'baseUrl', 'model', 'apiKey', 'timeoutMs'];
+const FIELD_SET = new Set<string>(FIELD_ORDER);
+
+/** 字段级校验：与服务端 strict 边界一致（前端能拦的先拦），apiKey 省略=无鉴权/不变。 */
+function validateFields(input: ModelConfigInput): FieldErrors {
+  const errors: FieldErrors = {};
   const name = input.name.trim();
-  if (!name || name.length > 100) return '名称须为 1–100 个字符';
+  if (!name || name.length > 100) errors.name = '名称须为 1–100 个字符';
   const baseUrl = input.baseUrl.trim();
-  if (!baseUrl || !/^https?:\/\//i.test(baseUrl) || baseUrl.length > 500) return 'Base URL 须以 http:// 或 https:// 开头且不超过 500 字符';
+  if (!baseUrl || !/^https?:\/\//i.test(baseUrl) || baseUrl.length > 500) errors.baseUrl = 'Base URL 须以 http:// 或 https:// 开头且不超过 500 字符';
   const model = input.model.trim();
-  if (!model || model.length > 200) return '模型标识须为 1–200 个字符';
+  if (!model || model.length > 200) errors.model = '模型标识须为 1–200 个字符';
   if (input.apiKey !== undefined && input.apiKey !== '') {
     const key = input.apiKey.trim();
-    if (!key || key.length > 500) return 'API Key 须为 1–500 个字符';
+    if (!key || key.length > 500) errors.apiKey = 'API Key 须为 1–500 个字符';
   }
   if (input.timeoutMs !== undefined && (!Number.isInteger(input.timeoutMs) || input.timeoutMs < 1000 || input.timeoutMs > 60000)) {
-    return '超时须为 1000–60000 毫秒之间的整数';
+    errors.timeoutMs = '超时须为 1000–60000 毫秒之间的整数';
   }
+  return errors;
+}
+
+function validateInput(input: ModelConfigInput, editing: boolean): string | null {
   void editing;
+  const errors = validateFields(input);
+  for (const field of FIELD_ORDER) {
+    if (errors[field]) return errors[field] as string;
+  }
   return null;
+}
+
+/** 服务端 422 errors[] 映射到已知表单字段；未知字段留给通用错误展示。 */
+function serverFieldErrorsOf(err: unknown): FieldErrors {
+  if (!(err instanceof ApiError)) return {};
+  const errors: FieldErrors = {};
+  for (const item of err.fieldErrors ?? []) {
+    if (FIELD_SET.has(item.field)) errors[item.field as FormField] = item.message;
+  }
+  return errors;
 }
 
 /** 422 errors[] → 逐字段文案；其余按 RFC7807 code 映射。保留 detail 便于展示后端中文原因。 */
@@ -49,7 +75,7 @@ function formErrorOf(err: unknown): string {
   return ERROR_MESSAGES[err.code] ?? err.message;
 }
 
-export { displayKey, normalizeBaseUrl, validateInput, formErrorOf };
+export { displayKey, normalizeBaseUrl, validateInput, formErrorOf, validateFields, serverFieldErrorsOf };
 
 const EMPTY_INPUT: ModelConfigInput = { name: '', baseUrl: '', model: '', timeoutMs: 30000, isDefault: false, enabled: true };
 
@@ -62,6 +88,7 @@ export function ModelConfigsPage() {
   const [editing, setEditing] = React.useState<ModelConfig | 'new' | null>(null);
   const [deleting, setDeleting] = React.useState<ModelConfig | null>(null);
   const deleteTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const formTriggerRef = React.useRef<HTMLButtonElement | null>(null);
 
   const load = React.useCallback(async (nextCursor?: string) => {
     const qs = nextCursor ? `?cursor=${encodeURIComponent(nextCursor)}` : '';
@@ -124,13 +151,21 @@ export function ModelConfigsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">模型配置</h1>
-          <p className="mt-1 text-sm text-muted-foreground">租户级模型接入配置；API Key 仅写不读，页面不展示明文。</p>
-        </div>
-        <Button size="sm" onClick={() => setEditing('new')}>新增配置</Button>
-      </div>
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1.5">
+            <CardTitle>模型设置</CardTitle>
+            <p className="text-sm text-muted-foreground">租户级模型接入配置；API Key 仅写不读，页面不展示明文。</p>
+          </div>
+          <Button
+            size="sm"
+            className="w-full sm:w-auto"
+            onClick={(e) => { formTriggerRef.current = e.currentTarget; setEditing('new'); }}
+          >
+            添加模型
+          </Button>
+        </CardHeader>
+      </Card>
 
       {error && <Alert tone="danger" title={error}>请稍后重试。</Alert>}
 
@@ -153,7 +188,7 @@ export function ModelConfigsPage() {
               { key: 'updatedAt', header: '更新时间' },
               { key: 'actions', header: '操作', render: (row) => (
                 <span className="flex flex-wrap gap-1">
-                  <Button variant="outline" size="sm" onClick={() => setEditing(row)}>编辑</Button>
+                  <Button variant="outline" size="sm" onClick={(e) => { formTriggerRef.current = e.currentTarget; setEditing(row); }}>编辑</Button>
                   <Button variant="outline" size="sm" disabled={row.isDefault} onClick={() => void patch(row, { isDefault: true })}>设为默认</Button>
                   <Button variant="outline" size="sm" onClick={() => void patch(row, { enabled: !row.enabled })}>{row.enabled ? '停用' : '启用'}</Button>
                   <Button variant="outline" size="sm" onClick={() => void patch(row, { isDefault: false })}>取消默认</Button>
@@ -191,13 +226,24 @@ export function ModelConfigsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {editing && (
-        <ConfigForm
-          editing={editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); refresh(); }}
-        />
-      )}
+      <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null); }}>
+        <DialogContent
+          className="max-h-[85vh] overflow-y-auto sm:max-w-lg"
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            const el = formTriggerRef.current;
+            if (el?.isConnected) el.focus();
+          }}
+        >
+          {editing && (
+            <ConfigForm
+              editing={editing}
+              onClose={() => setEditing(null)}
+              onSaved={() => { setEditing(null); refresh(); }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -235,7 +281,7 @@ function TestConnectionButton({ cfg, onError }: { cfg: ModelConfig; onError: (ms
   );
 }
 
-/** 新增/编辑表单；编辑时 apiKey 留空 = 不变（不发送该字段），成功后清空输入。 */
+/** 新增/编辑弹窗表单；编辑时 apiKey 留空 = 不变（不发送该字段），成功关闭并刷新。 */
 function ConfigForm({ editing, onClose, onSaved }: {
   editing: ModelConfig | 'new';
   onClose: () => void;
@@ -246,20 +292,29 @@ function ConfigForm({ editing, onClose, onSaved }: {
     name: editing.name, baseUrl: editing.baseUrl, model: editing.model,
     timeoutMs: editing.timeoutMs, isDefault: editing.isDefault, enabled: editing.enabled,
   });
+  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
   const [formError, setFormError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
 
   function set<K extends keyof ModelConfigInput>(key: K, value: ModelConfigInput[K]) {
     setInput((prev) => ({ ...prev, [key]: value }));
+    setFormError(null);
+    setFieldErrors((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key as FormField];
+      return next;
+    });
   }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
-    const validationError = validateInput(input, !isNew);
-    if (validationError) { setFormError(validationError); return; }
-    setSaving(true);
+    const nextErrors = validateFields(input);
+    setFieldErrors(nextErrors);
     setFormError(null);
+    if (Object.keys(nextErrors).length > 0) return;
+    setSaving(true);
     try {
       const body: ModelConfigInput = {
         name: input.name.trim(),
@@ -279,44 +334,120 @@ function ConfigForm({ editing, onClose, onSaved }: {
       setInput({ ...EMPTY_INPUT });
       onSaved();
     } catch (err: unknown) {
-      setFormError(formErrorOf(err));
+      const mapped = serverFieldErrorsOf(err);
+      setFieldErrors(mapped);
+      const unknown = err instanceof ApiError
+        ? (err.fieldErrors ?? []).filter((item) => !FIELD_SET.has(item.field))
+        : [];
+      if (unknown.length > 0) {
+        setFormError(unknown.map((item) => `${item.field}: ${item.message}`).join('；'));
+      } else if (Object.keys(mapped).length === 0) {
+        setFormError(formErrorOf(err));
+      } else {
+        setFormError(null);
+      }
     } finally {
       setSaving(false);
     }
   }
 
+  function fieldClass(error?: string): string | undefined {
+    return error ? 'border-destructive focus-visible:ring-destructive' : undefined;
+  }
+
+  function fieldError(id: string, error?: string) {
+    if (!error) return null;
+    return <p id={id} className="text-xs text-destructive">{error}</p>;
+  }
+
   return (
-    <Card>
-      <CardHeader><CardTitle>{isNew ? '新增模型配置' : `编辑：${editing.name}`}</CardTitle></CardHeader>
-      <CardContent>
-        <form onSubmit={(e) => void submit(e)} className="grid gap-3 sm:grid-cols-2">
-          <Label className="space-y-1 text-sm"><span>名称 *</span>
-            <Input value={input.name} onChange={(e) => set('name', e.target.value)} required />
-          </Label>
-          <Label className="space-y-1 text-sm"><span>模型标识 *</span>
-            <Input value={input.model} onChange={(e) => set('model', e.target.value)} required />
-          </Label>
-          <Label className="space-y-1 text-sm sm:col-span-2"><span>Base URL *</span>
-            <Input value={input.baseUrl} onChange={(e) => set('baseUrl', e.target.value)} placeholder="https://api.example.com/v1" required />
-          </Label>
-          <Label className="space-y-1 text-sm sm:col-span-2">
-            <span>API Key {isNew ? '（可选，留空 = 无鉴权内网端点）' : '（留空 = 不修改）'}</span>
-            <Input type="password" autoComplete="off" value={input.apiKey ?? ''} onChange={(e) => set('apiKey', e.target.value)} />
-          </Label>
-          <Label className="space-y-1 text-sm"><span>超时（ms，1000–60000）</span>
-            <Input type="number" min={1000} max={60000} value={input.timeoutMs ?? ''} onChange={(e) => set('timeoutMs', e.target.value === '' ? undefined : Number(e.target.value))} />
-          </Label>
-          <div className="flex items-end gap-4 text-sm">
-            <Label className="flex items-center gap-2"><Checkbox checked={!!input.enabled} onCheckedChange={(v) => set('enabled', v === true)} />启用（停用后不参与模型解析）</Label>
-            <Label className="flex items-center gap-2"><Checkbox checked={!!input.isDefault} onCheckedChange={(v) => set('isDefault', v === true)} />设为默认</Label>
-          </div>
-          {formError && <div className="sm:col-span-2"><Alert tone="danger">{formError}</Alert></div>}
-          <div className="flex gap-2 sm:col-span-2">
-            <Button type="submit" disabled={saving}>{saving ? '保存中…' : '保存'}</Button>
-            <Button type="button" variant="outline" onClick={onClose}>取消</Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+    <>
+      <DialogHeader>
+        <DialogTitle>{isNew ? '添加模型' : `编辑模型：${editing.name}`}</DialogTitle>
+        <DialogDescription>
+          {isNew ? '填写模型接入信息，带 * 为必填项。保存后立即生效。' : '修改模型配置；API Key 留空表示不修改。'}
+        </DialogDescription>
+      </DialogHeader>
+      <form onSubmit={(e) => void submit(e)} noValidate className="grid gap-4 sm:grid-cols-2">
+        <Label htmlFor="model-config-name" className="space-y-1 text-sm">
+          <span>名称 <span className="text-destructive" aria-hidden="true">*</span></span>
+          <Input
+            id="model-config-name"
+            value={input.name}
+            onChange={(e) => set('name', e.target.value)}
+            aria-required="true"
+            aria-invalid={fieldErrors.name ? 'true' : undefined}
+            aria-describedby={fieldErrors.name ? 'model-config-name-error' : undefined}
+            className={fieldClass(fieldErrors.name)}
+          />
+          {fieldError('model-config-name-error', fieldErrors.name)}
+        </Label>
+        <Label htmlFor="model-config-model" className="space-y-1 text-sm">
+          <span>模型标识 <span className="text-destructive" aria-hidden="true">*</span></span>
+          <Input
+            id="model-config-model"
+            value={input.model}
+            onChange={(e) => set('model', e.target.value)}
+            aria-required="true"
+            aria-invalid={fieldErrors.model ? 'true' : undefined}
+            aria-describedby={fieldErrors.model ? 'model-config-model-error' : undefined}
+            className={fieldClass(fieldErrors.model)}
+          />
+          {fieldError('model-config-model-error', fieldErrors.model)}
+        </Label>
+        <Label htmlFor="model-config-base-url" className="space-y-1 text-sm sm:col-span-2">
+          <span>Base URL <span className="text-destructive" aria-hidden="true">*</span></span>
+          <Input
+            id="model-config-base-url"
+            value={input.baseUrl}
+            onChange={(e) => set('baseUrl', e.target.value)}
+            placeholder="https://api.example.com/v1"
+            aria-required="true"
+            aria-invalid={fieldErrors.baseUrl ? 'true' : undefined}
+            aria-describedby={fieldErrors.baseUrl ? 'model-config-base-url-error' : undefined}
+            className={fieldClass(fieldErrors.baseUrl)}
+          />
+          {fieldError('model-config-base-url-error', fieldErrors.baseUrl)}
+        </Label>
+        <Label htmlFor="model-config-api-key" className="space-y-1 text-sm sm:col-span-2">
+          <span>API Key {isNew ? '（可选，留空 = 无鉴权内网端点）' : '（留空 = 不修改）'}</span>
+          <Input
+            id="model-config-api-key"
+            type="password"
+            autoComplete="off"
+            value={input.apiKey ?? ''}
+            onChange={(e) => set('apiKey', e.target.value)}
+            aria-invalid={fieldErrors.apiKey ? 'true' : undefined}
+            aria-describedby={fieldErrors.apiKey ? 'model-config-api-key-error' : undefined}
+            className={fieldClass(fieldErrors.apiKey)}
+          />
+          {fieldError('model-config-api-key-error', fieldErrors.apiKey)}
+        </Label>
+        <Label htmlFor="model-config-timeout-ms" className="space-y-1 text-sm">
+          <span>超时（ms，1000–60000）</span>
+          <Input
+            id="model-config-timeout-ms"
+            type="number"
+            min={1000}
+            max={60000}
+            value={input.timeoutMs ?? ''}
+            onChange={(e) => set('timeoutMs', e.target.value === '' ? undefined : Number(e.target.value))}
+            aria-invalid={fieldErrors.timeoutMs ? 'true' : undefined}
+            aria-describedby={fieldErrors.timeoutMs ? 'model-config-timeout-ms-error' : undefined}
+            className={fieldClass(fieldErrors.timeoutMs)}
+          />
+          {fieldError('model-config-timeout-ms-error', fieldErrors.timeoutMs)}
+        </Label>
+        <div className="flex items-end gap-4 text-sm">
+          <Label className="flex items-center gap-2"><Checkbox checked={!!input.enabled} onCheckedChange={(v) => set('enabled', v === true)} />启用（停用后不参与模型解析）</Label>
+          <Label className="flex items-center gap-2"><Checkbox checked={!!input.isDefault} onCheckedChange={(v) => set('isDefault', v === true)} />设为默认</Label>
+        </div>
+        {formError && <div className="sm:col-span-2"><Alert tone="danger">{formError}</Alert></div>}
+        <DialogFooter className="sm:col-span-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>取消</Button>
+          <Button type="submit" disabled={saving}>{saving ? '保存中…' : '保存'}</Button>
+        </DialogFooter>
+      </form>
+    </>
   );
 }

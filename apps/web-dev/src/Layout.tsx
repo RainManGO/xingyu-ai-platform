@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  Badge, Button, Separator,
+  Badge, Button, Separator, Tooltip, TooltipTrigger, TooltipContent, cn,
   SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, SidebarFooter,
   SidebarContent, SidebarGroup, SidebarGroupLabel, SidebarGroupContent,
   SidebarMenu, SidebarMenuItem, SidebarMenuButton,
@@ -10,7 +10,6 @@ import {
   hasBusinessPermission,
 } from '@xingyu/ui';
 import { useAuth } from './auth';
-import { logout } from './api/client';
 
 type IconName = 'home' | 'apps' | 'settings' | 'audit' | 'files' | 'todos' | 'sessions' | 'users' | 'roles' | 'capabilities';
 
@@ -51,16 +50,6 @@ function BellIcon() {
   );
 }
 
-function LogoutIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <path d="m16 17 5-5-5-5" />
-      <path d="M21 12H9" />
-    </svg>
-  );
-}
-
 interface NavItem {
   label: string;
   to: string;
@@ -73,7 +62,6 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { label: '工作台', to: '/', icon: 'home' },
       { label: '应用', to: '/apps', icon: 'apps' },
-      { label: '模型配置', to: '/settings', icon: 'settings' },
     ],
   },
   {
@@ -116,7 +104,10 @@ export function deriveBreadcrumb(pathname: string): BreadcrumbEntry[] {
     const key = decodeURIComponent(pathname.split('/')[2] ?? '');
     return [root, { label: '应用', href: '/apps' }, { label: key || '应用' }];
   }
-  if (pathname === '/settings' || pathname.startsWith('/settings/')) return [root, { label: '设置' }];
+  if (pathname === '/settings') return [root, { label: '设置', href: '/settings' }, { label: '个人设置' }];
+  if (pathname === '/settings/models') return [root, { label: '设置', href: '/settings' }, { label: '模型设置' }];
+  if (pathname === '/settings/system') return [root, { label: '设置', href: '/settings' }, { label: '系统设置' }];
+  if (pathname.startsWith('/settings/')) return [root, { label: '设置', href: '/settings' }];
   if (pathname.startsWith('/admin/')) {
     const section = pathname.split('/').slice(0, 3).join('/');
     const label = ADMIN_LABELS[section];
@@ -146,6 +137,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const secondaryParts = me
     ? [me.username, me.email].filter((v): v is string => Boolean(v) && v !== primaryName)
     : [];
+  const settingsActive = isNavActive('/settings', pathname);
 
   return (
     <SidebarProvider className="bg-background">
@@ -205,31 +197,43 @@ export function Layout({ children }: { children: React.ReactNode }) {
           ))}
         </SidebarContent>
 
-        {me && (
-          <SidebarFooter>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <div className="flex items-center gap-2 rounded-md p-2">
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-xs font-medium text-sidebar-accent-foreground">
-                    {userInitials(primaryName)}
-                  </div>
-                  <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                    <span className="truncate font-medium">{primaryName}</span>
-                    {secondaryParts.length > 0 && (
-                      <span className="truncate text-xs text-sidebar-foreground/70">{secondaryParts.join(' · ')}</span>
-                    )}
-                  </div>
+        <SidebarFooter>
+          <div className="flex items-center gap-2 p-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1 group-data-[collapsible=icon]:p-0">
+            {me && (
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-xs font-medium text-sidebar-accent-foreground">
+                  {userInitials(primaryName)}
                 </div>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton type="button" tooltip="退出登录" onClick={() => { void logout(); }}>
-                  <LogoutIcon />
-                  <span>退出登录</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarFooter>
-        )}
+                <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+                  <span className="truncate font-medium">{primaryName}</span>
+                  {secondaryParts.length > 0 && (
+                    <span className="truncate text-xs text-sidebar-foreground/70">{secondaryParts.join(' · ')}</span>
+                  )}
+                </div>
+              </div>
+            )}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon"
+                  className={cn('ml-auto size-8 shrink-0 group-data-[collapsible=icon]:ml-0', settingsActive && 'bg-sidebar-accent text-sidebar-accent-foreground')}
+                >
+                  <Link
+                    to="/settings"
+                    aria-label="设置"
+                    aria-current={settingsActive ? 'page' : undefined}
+                    data-active={settingsActive ? 'true' : 'false'}
+                  >
+                    <NavIcon name="settings" />
+                  </Link>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right" align="center">设置</TooltipContent>
+            </Tooltip>
+          </div>
+        </SidebarFooter>
       </Sidebar>
 
       <SidebarInset className="flex h-svh flex-col overflow-hidden">
