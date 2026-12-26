@@ -7,7 +7,7 @@
   "main": "./out/main/index.js",
   "scripts": {
     "build": "electron-vite build",
-    "dev": "electron-vite dev",
+    "dev": "node scripts/launch-dev.mjs",
     "dist:mac": "electron-vite build && electron-builder --mac --arm64 --x64",
     "dist:win": "electron-vite build && electron-builder --win --x64",
     "typecheck": "tsc --noEmit",

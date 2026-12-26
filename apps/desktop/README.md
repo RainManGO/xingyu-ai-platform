@@ -20,7 +20,7 @@
 
 ```bash
 pnpm --filter @xingyu/desktop build       # electron-vite build → out/（打包产物在 release/）
-pnpm --filter @xingyu/desktop dev         # 本地开发，可开 devtools
+pnpm --filter @xingyu/desktop dev         # 本地开发，可开 devtools（macOS 通过 scripts/launch-dev.mjs 使用品牌化 Electron.app，顶部菜单栏显示「星宇AI 开发平台」）
 pnpm --filter @xingyu/desktop typecheck   # tsc --noEmit
 pnpm --filter @xingyu/desktop test        # node --test（无需 Electron）
 pnpm --filter @xingyu/desktop dist:mac    # macOS dmg + zip（arm64/x64）
